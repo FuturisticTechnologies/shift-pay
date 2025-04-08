@@ -70,6 +70,7 @@ Each widget folder is one Service Portal widget, split into its component fields
 
 ## Features
 
+
 ### 🏠 Landing page
 - Greets the signed-in user by first name
 - Cards through to the calendar, manager approvals and reports
