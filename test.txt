@@ -6,6 +6,7 @@ If `connection.txt` is missing, stop and ask whoever sent you the ZIP for it.
 
 ## What the ZIP already contains
 
+
 This folder was zipped from a working machine, so it carries files that are
 gitignored and would be absent from a `git clone`. **Do not recreate them.**
 
