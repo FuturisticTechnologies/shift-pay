@@ -207,3 +207,20 @@ export function buildReport({
 
   return { managers: managerRows, weeks: weekRows, lastDay };
 }
+
+const COLUMNS = {
+  managers: ['manager_id', 'manager_name', 'employees', 'employees_with_unlogged', 'unlogged_days',
+    'previous_employees_with_unlogged', 'change_since_last_reminder'],
+  weeks: ['manager_id', 'week_start', 'employees_with_unlogged'],
+};
+
+function csvCell(v) {
+  const s = v === null || v === undefined ? '' : String(v);
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+export function toCsv(rows, columns) {
+  const lines = [columns.join(',')];
+  for (const r of rows) lines.push(columns.map((c) => csvCell(r[c])).join(','));
+  return lines.join('\n') + '\n';
+}
