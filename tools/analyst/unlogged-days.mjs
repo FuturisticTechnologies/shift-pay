@@ -106,3 +106,104 @@ export function isWorkingDay(date, holidays) {
   if (dow === 0 || dow === 6) return false;
   return !holidays.has(date);
 }
+
+/**
+ * Build the report from parsed rows. Pure: no I/O, so the rules can be tested
+ * against small fixtures.
+ */
+export function buildReport({
+  employees,
+  submissions = [],
+  holidays = [],
+  periodStart,
+  periodEnd,
+  cutOff,
+  previous = [],
+}) {
+  requireDate(periodStart, 'periodStart');
+  requireDate(periodEnd, 'periodEnd');
+  requireDate(cutOff, 'cutOff');
+  if (periodStart > periodEnd) throw new Error('periodStart is after periodEnd');
+  if (cutOff < periodStart) throw new Error('cutOff is before periodStart: nothing to report');
+
+  // Only days up to the cut-off count as unlogged; days after it are not yet due.
+  const lastDay = cutOff < periodEnd ? cutOff : periodEnd;
+  const holidaySet = new Set(holidays.map((h) => requireDate(h.date, 'holiday date')));
+
+  const logged = new Set();
+  for (const s of submissions) {
+    if (s.date >= periodStart && s.date <= periodEnd) logged.add(`${s.user_id}|${s.date}`);
+  }
+
+  // Dedupe employees by user_id; the first row wins.
+  const people = new Map();
+  for (const e of employees) {
+    if (!e.user_id || people.has(e.user_id)) continue;
+    if (String(e.active).toLowerCase() === 'false') continue;
+    people.set(e.user_id, {
+      userId: e.user_id,
+      managerId: e.manager_id || UNASSIGNED,
+      managerName: e.manager_name || (e.manager_id ? e.manager_id : 'Unassigned'),
+    });
+  }
+
+  const managers = new Map(); // managerId -> stats
+  const weeks = new Map();    // `${managerId}|${weekStart}` -> Set of userIds
+
+  const ensureManager = (p) => {
+    if (!managers.has(p.managerId)) {
+      managers.set(p.managerId, {
+        managerId: p.managerId,
+        managerName: p.managerName,
+        employees: 0,
+        employeesWithUnlogged: new Set(),
+        unloggedDays: 0,
+      });
+    }
+    return managers.get(p.managerId);
+  };
+
+  for (const p of people.values()) {
+    const stats = ensureManager(p);
+    stats.employees += 1;
+    for (let ms = utcMs(periodStart); ms <= utcMs(lastDay); ms += DAY_MS) {
+      const date = isoDate(ms);
+      if (!isWorkingDay(date, holidaySet)) continue;
+      if (logged.has(`${p.userId}|${date}`)) continue;
+      stats.unloggedDays += 1;
+      stats.employeesWithUnlogged.add(p.userId);
+      const key = `${p.managerId}|${weekStart(date)}`;
+      if (!weeks.has(key)) weeks.set(key, new Set());
+      weeks.get(key).add(p.userId);
+    }
+  }
+
+  const prior = new Map(previous.map((r) => [r.manager_id, Number(r.employees_with_unlogged)]));
+
+  const managerRows = [...managers.values()]
+    .sort((a, b) => a.managerId.localeCompare(b.managerId))
+    .map((m) => {
+      const current = m.employeesWithUnlogged.size;
+      const before = prior.has(m.managerId) ? prior.get(m.managerId) : null;
+      return {
+        manager_id: m.managerId,
+        manager_name: m.managerName,
+        employees: m.employees,
+        employees_with_unlogged: current,
+        unlogged_days: m.unloggedDays,
+        previous_employees_with_unlogged: before,
+        change_since_last_reminder: before === null ? '' : current - before,
+      };
+    });
+
+  const weekRows = [...weeks.entries()]
+    .map(([key, set]) => {
+      const [managerId, week] = key.split('|');
+      return { manager_id: managerId, week_start: week, employees_with_unlogged: set.size };
+    })
+    .sort((a, b) => (a.week_start === b.week_start
+      ? a.manager_id.localeCompare(b.manager_id)
+      : a.week_start.localeCompare(b.week_start)));
+
+  return { managers: managerRows, weeks: weekRows, lastDay };
+}
