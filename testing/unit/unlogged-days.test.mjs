@@ -32,3 +32,17 @@ describe('parseCsv', () => {
     assert.equal(parseCsv('a,b\n1,2\n\n\n').length, 1);
   });
 });
+
+describe('calendar rules', () => {
+  test('weekStart maps a Sunday to the Monday before it', () => {
+    assert.equal(weekStart('2026-01-11'), '2026-01-05');
+    assert.equal(weekStart('2026-01-05'), '2026-01-05');
+  });
+
+  test('weekends and holidays are not working days', () => {
+    const holidays = new Set(['2026-01-07']);
+    assert.equal(isWorkingDay('2026-01-10', holidays), false); // Saturday
+    assert.equal(isWorkingDay('2026-01-07', holidays), false); // holiday
+    assert.equal(isWorkingDay('2026-01-08', holidays), true);
+  });
+});
