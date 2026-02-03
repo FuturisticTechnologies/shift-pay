@@ -224,3 +224,46 @@ export function toCsv(rows, columns) {
   for (const r of rows) lines.push(columns.map((c) => csvCell(r[c])).join(','));
   return lines.join('\n') + '\n';
 }
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const required = ['employees', 'submissions', 'period-start', 'period-end', 'cut-off', 'out-dir'];
+  const missing = required.filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const read = (path) => parseCsv(readFileSync(path, 'utf8'));
+  const report = buildReport({
+    employees: read(args.employees),
+    submissions: read(args.submissions),
+    holidays: args.holidays ? read(args.holidays) : [],
+    previous: args.previous ? read(args.previous) : [],
+    periodStart: args['period-start'],
+    periodEnd: args['period-end'],
+    cutOff: args['cut-off'],
+  });
+
+  mkdirSync(args['out-dir'], { recursive: true });
+  writeFileSync(join(args['out-dir'], 'managers.csv'), toCsv(report.managers, COLUMNS.managers));
+  writeFileSync(join(args['out-dir'], 'weeks.csv'), toCsv(report.weeks, COLUMNS.weeks));
+  console.log(`Unlogged working days counted up to ${report.lastDay}: ` +
+    `${report.managers.length} managers, ${report.weeks.length} manager-weeks.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`unlogged-days: ${err.message}`);
+    process.exit(2);
+  }
+}
