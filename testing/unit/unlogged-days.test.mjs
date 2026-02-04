@@ -86,4 +86,33 @@ describe('buildReport', () => {
     const weeks = r.weeks.map((w) => [w.week_start, w.employees_with_unlogged]);
     assert.deepEqual(weeks, [['2026-01-05', 1], ['2026-01-12', 1]]);
   });
+
+  test('change since last reminder is blank without a previous run', () => {
+    const r = buildReport({ employees: EMPLOYEES, submissions: LOGGED, holidays: HOLIDAY, ...WEEK });
+    const m1 = r.managers.find((m) => m.manager_id === 'M1');
+    assert.equal(m1.previous_employees_with_unlogged, null);
+    assert.equal(m1.change_since_last_reminder, '');
+  });
+
+  test('change since last reminder is current minus the previous snapshot', () => {
+    const r = buildReport({
+      employees: EMPLOYEES, submissions: LOGGED, holidays: HOLIDAY, ...WEEK,
+      previous: [{ manager_id: 'M1', employees_with_unlogged: '3' }],
+    });
+    const m1 = r.managers.find((m) => m.manager_id === 'M1');
+    assert.equal(m1.previous_employees_with_unlogged, 3);
+    assert.equal(m1.change_since_last_reminder, -2);
+  });
+
+  test('rejects impossible dates and an empty window before the cut-off', () => {
+    assert.throws(() => buildReport({ employees: [], periodStart: '2026-02-30', periodEnd: '2026-03-01', cutOff: '2026-03-01' }),
+      /not a real calendar date/);
+    assert.throws(() => buildReport({ employees: [], periodStart: '2026-01-05', periodEnd: '2026-01-11', cutOff: '2026-01-04' }),
+      /cutOff is before periodStart/);
+  });
+
+  test('toCsv quotes cells that contain commas', () => {
+    const csv = toCsv([{ a: 'x, y', b: 2 }], ['a', 'b']);
+    assert.equal(csv, 'a,b\n"x, y",2\n');
+  });
 });
