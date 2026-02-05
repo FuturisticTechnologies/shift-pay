@@ -48,3 +48,108 @@ export function fromMinor(n) {
   const a = neg ? -n : n;
   return `${neg ? '-' : ''}${a / 100n}.${(a % 100n).toString().padStart(2, '0')}`;
 }
+
+const key = (period, currency) => `${period}|${currency}`;
+
+function sum(rows, field) {
+  return rows.reduce((acc, r) => acc + toMinor(r[field]), 0n);
+}
+
+function sumCount(rows) {
+  return rows.reduce((acc, r) => acc + Number(r.row_count || 0), 0);
+}
+
+/**
+ * Reconcile every pay period and currency present in either input.
+ * Returns one row per key with the issues found, in plain words.
+ */
+export function buildReconciliation({ exportFiles, ledger = [] }) {
+  for (const f of exportFiles) {
+    if (!['consolidated', 'split'].includes(f.kind)) {
+      throw new Error(`file "${f.file_name}" has kind "${f.kind}"; expected consolidated or split`);
+    }
+  }
+
+  const groups = new Map();
+  const bucket = (k) => {
+    if (!groups.has(k)) groups.set(k, { files: [], ledger: null });
+    return groups.get(k);
+  };
+  for (const f of exportFiles) bucket(key(f.pay_period, f.currency)).files.push(f);
+  for (const l of ledger) bucket(key(l.pay_period, l.currency)).ledger = l;
+
+  const rows = [];
+  for (const [k, g] of [...groups.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    const [pay_period, currency] = k.split('|');
+    const consolidated = g.files
+      .filter((f) => f.kind === 'consolidated')
+      .sort((a, b) => (a.file_name < b.file_name ? -1 : 1));
+    const splits = g.files.filter((f) => f.kind === 'split');
+
+    const issues = [];
+    const row = {
+      pay_period,
+      currency,
+      consolidated_files: consolidated.length,
+      ledger_total: g.ledger ? fromMinor(toMinor(g.ledger.ledger_total)) : '',
+      export_total: '',
+      difference: '',
+      duplicate_extra: '',
+      residual: '',
+      split_files: splits.length,
+      split_total: '',
+      split_difference: '',
+      status: '',
+      cause: '',
+    };
+
+    if (consolidated.length === 0) {
+      issues.push(['MISSING_EXPORT', 'no consolidated export file for this period']);
+    } else {
+      const exportTotal = sum(consolidated, 'total');
+      const first = toMinor(consolidated[0].total);
+      const duplicateExtra = exportTotal - first;
+      row.export_total = fromMinor(exportTotal);
+      row.duplicate_extra = fromMinor(duplicateExtra);
+
+      if (consolidated.length > 1) {
+        issues.push(['DOUBLE_COUNT', `${consolidated.length} consolidated files for this period; ` +
+          `copies beyond the first total ${fromMinor(duplicateExtra)} (${consolidated.map((f) => f.file_name).join(', ')})`]);
+      }
+
+      if (g.ledger) {
+        const ledgerTotal = toMinor(g.ledger.ledger_total);
+        const difference = exportTotal - ledgerTotal;
+        const residual = difference - duplicateExtra;
+        row.difference = fromMinor(difference);
+        row.residual = fromMinor(residual);
+        if (residual !== 0n) {
+          let cause = `after removing duplicate copies, export differs from ledger by ${fromMinor(residual)}`;
+          const ledgerRows = g.ledger.ledger_row_count;
+          if (ledgerRows !== undefined && ledgerRows !== '' && Number(ledgerRows) !== sumCount(consolidated)) {
+            cause += `; row count export ${sumCount(consolidated)} vs ledger ${ledgerRows}`;
+          }
+          issues.push(['DIFFERENCE', cause]);
+        }
+      } else {
+        issues.push(['MISSING_LEDGER', 'export exists but there is no ledger total for this period']);
+      }
+
+      if (splits.length > 0) {
+        const splitTotal = sum(splits, 'total');
+        row.split_total = fromMinor(splitTotal);
+        const splitDiff = splitTotal - first;
+        row.split_difference = fromMinor(splitDiff);
+        if (splitDiff !== 0n) {
+          issues.push(['SPLIT_MISMATCH', `split files total ${fromMinor(splitTotal)} but consolidated is ` +
+            `${fromMinor(first)} (difference ${fromMinor(splitDiff)})`]);
+        }
+      }
+    }
+
+    row.status = issues.length === 0 ? 'OK' : issues[0][0];
+    row.cause = issues.map(([, text]) => text).join('; ');
+    rows.push(row);
+  }
+  return rows;
+}
