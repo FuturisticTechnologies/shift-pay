@@ -153,3 +153,41 @@ export function buildReconciliation({ exportFiles, ledger = [] }) {
   }
   return rows;
 }
+
+const COLUMNS = ['pay_period', 'currency', 'consolidated_files', 'ledger_total', 'export_total',
+  'difference', 'duplicate_extra', 'residual', 'split_files', 'split_total', 'split_difference',
+  'status', 'cause'];
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const missing = ['export-files', 'out-dir'].filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const rows = buildReconciliation({
+    exportFiles: parseCsv(readFileSync(args['export-files'], 'utf8')),
+    ledger: args.ledger ? parseCsv(readFileSync(args.ledger, 'utf8')) : [],
+  });
+  mkdirSync(args['out-dir'], { recursive: true });
+  writeFileSync(join(args['out-dir'], 'reconciliation.csv'), toCsv(rows, COLUMNS));
+  const bad = rows.filter((r) => r.status !== 'OK').length;
+  console.log(`Reconciled ${rows.length} pay period and currency combinations; ${bad} need attention.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`export-reconcile: ${err.message}`);
+    process.exit(2);
+  }
+}
