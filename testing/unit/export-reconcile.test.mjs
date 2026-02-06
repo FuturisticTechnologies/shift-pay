@@ -81,4 +81,34 @@ describe('buildReconciliation', () => {
     assert.equal(rows[0].status, 'SPLIT_MISMATCH');
     assert.equal(rows[0].split_difference, '-0.01');
   });
+
+  test('a ledger period with no export is MISSING_EXPORT, and an export with no ledger is MISSING_LEDGER', () => {
+    const rows = buildReconciliation({
+      exportFiles: [file('payroll.csv', 'consolidated', '50.00', { pay_period: '2026-09' })],
+      ledger: [{ pay_period: '2026-10', currency: 'INR', ledger_total: '75.00' }],
+    });
+    const byPeriod = Object.fromEntries(rows.map((r) => [r.pay_period, r]));
+    assert.equal(byPeriod['2026-10'].status, 'MISSING_EXPORT');
+    assert.equal(byPeriod['2026-09'].status, 'MISSING_LEDGER');
+  });
+
+  test('each currency is reconciled on its own row', () => {
+    const rows = buildReconciliation({
+      exportFiles: [
+        file('inr.csv', 'consolidated', '100.00'),
+        file('gbp.csv', 'consolidated', '20.00', { currency: 'GBP' }),
+      ],
+      ledger: [
+        { pay_period: '2026-10', currency: 'INR', ledger_total: '100.00' },
+        { pay_period: '2026-10', currency: 'GBP', ledger_total: '20.00' },
+      ],
+    });
+    assert.deepEqual(rows.map((r) => [r.currency, r.status]), [['GBP', 'OK'], ['INR', 'OK']]);
+  });
+
+  test('an unknown file kind is refused rather than guessed', () => {
+    assert.throws(() => buildReconciliation({
+      exportFiles: [file('x.csv', 'summary', '1.00')],
+    }), /expected consolidated or split/);
+  });
 });
