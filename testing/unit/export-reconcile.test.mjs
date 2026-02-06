@@ -26,3 +26,36 @@ describe('money in minor units', () => {
     assert.throws(() => toMinor('abc'), /not a decimal/);
   });
 });
+
+describe('buildReconciliation', () => {
+  test('OK when the export equals the ledger and the splits add up', () => {
+    const rows = buildReconciliation({
+      exportFiles: [
+        file('payroll.csv', 'consolidated', '300.00'),
+        file('payroll_M1.csv', 'split', '100.00', { group: 'M1' }),
+        file('payroll_M2.csv', 'split', '200.00', { group: 'M2' }),
+      ],
+      ledger: [{ pay_period: '2026-10', currency: 'INR', ledger_total: '300.00', ledger_row_count: '10' }],
+    });
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].status, 'OK');
+    assert.equal(rows[0].difference, '0.00');
+    assert.equal(rows[0].split_difference, '0.00');
+  });
+
+  test('a repeated consolidated file is reported as a double count with its copies measured', () => {
+    const rows = buildReconciliation({
+      exportFiles: [
+        file('payroll_run1.csv', 'consolidated', '100.00'),
+        file('payroll_run2.csv', 'consolidated', '100.00'),
+      ],
+      ledger: [{ pay_period: '2026-10', currency: 'INR', ledger_total: '100.00' }],
+    });
+    assert.equal(rows[0].status, 'DOUBLE_COUNT');
+    assert.equal(rows[0].export_total, '200.00');
+    assert.equal(rows[0].duplicate_extra, '100.00');
+    assert.equal(rows[0].difference, '100.00');
+    assert.equal(rows[0].residual, '0.00');
+    assert.match(rows[0].cause, /2 consolidated files/);
+  });
+});
