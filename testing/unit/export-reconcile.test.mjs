@@ -58,4 +58,27 @@ describe('buildReconciliation', () => {
     assert.equal(rows[0].residual, '0.00');
     assert.match(rows[0].cause, /2 consolidated files/);
   });
+
+  test('a difference left after removing duplicates is a DIFFERENCE, with the row counts', () => {
+    const rows = buildReconciliation({
+      exportFiles: [file('payroll.csv', 'consolidated', '500.00', { row_count: '10' })],
+      ledger: [{ pay_period: '2026-10', currency: 'INR', ledger_total: '480.00', ledger_row_count: '9' }],
+    });
+    assert.equal(rows[0].status, 'DIFFERENCE');
+    assert.equal(rows[0].residual, '20.00');
+    assert.match(rows[0].cause, /row count export 10 vs ledger 9/);
+  });
+
+  test('split files that do not add to the consolidated total are a SPLIT_MISMATCH', () => {
+    const rows = buildReconciliation({
+      exportFiles: [
+        file('payroll.csv', 'consolidated', '300.00'),
+        file('payroll_M1.csv', 'split', '100.00', { group: 'M1' }),
+        file('payroll_M2.csv', 'split', '199.99', { group: 'M2' }),
+      ],
+      ledger: [{ pay_period: '2026-10', currency: 'INR', ledger_total: '300.00' }],
+    });
+    assert.equal(rows[0].status, 'SPLIT_MISMATCH');
+    assert.equal(rows[0].split_difference, '-0.01');
+  });
 });
