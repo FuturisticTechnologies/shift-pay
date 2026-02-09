@@ -66,3 +66,34 @@ export function buildAuditLog(runs) {
     };
   });
 }
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const missing = ['runs', 'out-dir'].filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const rows = buildAuditLog(parseCsv(readFileSync(args.runs, 'utf8')));
+  mkdirSync(args['out-dir'], { recursive: true });
+  writeFileSync(join(args['out-dir'], 'export-run-audit.csv'), toCsv(rows, COLUMNS));
+  const flagged = rows.filter((r) => r.flags).length;
+  console.log(`${rows.length} export runs; ${flagged} flagged for review.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`export-run-audit: ${err.message}`);
+    process.exit(2);
+  }
+}
