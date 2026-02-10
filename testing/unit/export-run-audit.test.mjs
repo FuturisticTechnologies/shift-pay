@@ -43,4 +43,15 @@ describe('buildAuditLog', () => {
     ]);
     assert.deepEqual(log.map((r) => r.flags), ['', '']);
   });
+
+  test('missing file name and zero rows are flagged on successful runs', () => {
+    const [r] = buildAuditLog([run('r1', '2026-11-03T09:15:00Z', { file_name: '', row_count: '0' })]);
+    assert.equal(r.flags, 'NO_FILE; ZERO_ROWS');
+  });
+
+  test('bad input is refused rather than logged', () => {
+    assert.throws(() => buildAuditLog([run('r1', 'yesterday')]), /not a date-time/);
+    assert.throws(() => buildAuditLog([run('r1', '2026-11-03T09:15:00Z', { pay_period: '2026/10' })]), /not YYYY-MM/);
+    assert.throws(() => buildAuditLog([run('r1', '2026-11-03T09:15:00Z', { status: 'ok' })]), /not success or failed/);
+  });
 });
