@@ -27,4 +27,20 @@ describe('buildAuditLog', () => {
     assert.equal(log[0].flags, '');
     assert.equal(log[1].flags, 'RUN_TWICE');
   });
+
+  test('a failed run followed by a success is not a double run', () => {
+    const log = buildAuditLog([
+      run('r1', '2026-11-03T09:15:00Z', { status: 'failed', error: 'timeout' }),
+      run('r2', '2026-11-03T10:00:00Z'),
+    ]);
+    assert.equal(log[1].flags, '');
+  });
+
+  test('runs for different periods are not compared with each other', () => {
+    const log = buildAuditLog([
+      run('r1', '2026-11-03T09:15:00Z', { pay_period: '2026-10' }),
+      run('r2', '2026-11-04T09:15:00Z', { pay_period: '2026-09' }),
+    ]);
+    assert.deepEqual(log.map((r) => r.flags), ['', '']);
+  });
 });
