@@ -30,3 +30,14 @@ node tools/analyst/export-reconcile.mjs \
 ```
 
 Writes `reconciliation.csv`. Statuses: `OK`, `DOUBLE_COUNT`, `DIFFERENCE`, `SPLIT_MISMATCH`, `MISSING_EXPORT`, `MISSING_LEDGER`. The ledger source is not yet defined; `ledger.csv` is the agreed input shape until it is.
+
+## Export run audit log (SP-160)
+
+`export-run-audit.mjs` lists every export run in time order with who ran it, when, the file name and the row count, and flags failed runs, a second successful run for the same period, a missing file name and zero rows.
+
+```
+node tools/analyst/export-run-audit.mjs \
+  --runs tools/analyst/samples/export-run-audit/export-runs.csv --out-dir out
+```
+
+Writes `export-run-audit.csv`. Keep it with the source run log, which remains the record.
