@@ -73,3 +73,36 @@ export function parseCsv(text) {
     .filter((r) => r.some((v) => v.trim() !== ''))
     .map((r) => Object.fromEntries(header.map((h, idx) => [h, (r[idx] ?? '').trim()])));
 }
+
+function requireDate(value, label) {
+  if (!DATE_RE.test(value || '')) throw new Error(`${label} must be YYYY-MM-DD, got "${value}"`);
+  const [y, m, d] = value.split('-').map(Number);
+  const check = new Date(Date.UTC(y, m - 1, d));
+  if (check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) {
+    throw new Error(`${label} is not a real calendar date: "${value}"`);
+  }
+  return value;
+}
+
+function utcMs(date) {
+  const [y, m, d] = date.split('-').map(Number);
+  return Date.UTC(y, m - 1, d);
+}
+
+function isoDate(ms) {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+/** Monday of the ISO week containing the date, as YYYY-MM-DD. */
+export function weekStart(date) {
+  const ms = utcMs(date);
+  const dow = new Date(ms).getUTCDay(); // 0 = Sunday
+  const offset = dow === 0 ? 6 : dow - 1;
+  return isoDate(ms - offset * DAY_MS);
+}
+
+export function isWorkingDay(date, holidays) {
+  const dow = new Date(utcMs(date)).getUTCDay();
+  if (dow === 0 || dow === 6) return false;
+  return !holidays.has(date);
+}
