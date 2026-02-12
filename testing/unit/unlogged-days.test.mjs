@@ -46,3 +46,44 @@ describe('calendar rules', () => {
     assert.equal(isWorkingDay('2026-01-08', holidays), true);
   });
 });
+
+describe('buildReport', () => {
+  test('counts unlogged working days per manager, skipping logged days, weekends and holidays', () => {
+    const r = buildReport({ employees: EMPLOYEES, submissions: LOGGED, holidays: HOLIDAY, ...WEEK });
+    const m1 = r.managers.find((m) => m.manager_id === 'M1');
+    // Ana logged all four working days; Ben logged only Monday, so 6, 8 and 9 are unlogged.
+    // Dev is inactive and must not appear in the count.
+    assert.equal(m1.employees, 2);
+    assert.equal(m1.employees_with_unlogged, 1);
+    assert.equal(m1.unlogged_days, 3);
+  });
+
+  test('an employee with no manager is reported under UNASSIGNED, not dropped', () => {
+    const r = buildReport({ employees: EMPLOYEES, submissions: LOGGED, holidays: HOLIDAY, ...WEEK });
+    const u = r.managers.find((m) => m.manager_id === 'UNASSIGNED');
+    assert.equal(u.manager_name, 'Unassigned');
+    assert.equal(u.employees, 1);
+    assert.equal(u.unlogged_days, 4); // Cara logged nothing: 5, 6, 8, 9
+  });
+
+  test('days after the cut-off are not counted', () => {
+    const r = buildReport({
+      employees: EMPLOYEES, submissions: LOGGED, holidays: HOLIDAY,
+      periodStart: '2026-01-05', periodEnd: '2026-01-11', cutOff: '2026-01-06',
+    });
+    assert.equal(r.managers.find((m) => m.manager_id === 'M1').unlogged_days, 1); // Ben, 6 only
+    assert.equal(r.managers.find((m) => m.manager_id === 'UNASSIGNED').unlogged_days, 2); // 5 and 6
+    assert.equal(r.lastDay, '2026-01-06');
+  });
+
+  test('weekly counts put an employee in each week that has an unlogged day', () => {
+    const r = buildReport({
+      employees: [{ user_id: 'B', manager_id: 'M1', manager_name: 'Mona', active: 'true' }],
+      submissions: [],
+      holidays: [],
+      periodStart: '2026-01-05', periodEnd: '2026-01-18', cutOff: '2026-01-18',
+    });
+    const weeks = r.weeks.map((w) => [w.week_start, w.employees_with_unlogged]);
+    assert.deepEqual(weeks, [['2026-01-05', 1], ['2026-01-12', 1]]);
+  });
+});
