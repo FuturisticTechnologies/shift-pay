@@ -1,0 +1,4 @@
+manager_id,manager_name,employees,employees_with_unlogged,unlogged_days,previous_employees_with_unlogged,change_since_last_reminder
+m1,Mohan Iyer,2,1,4,2,-1
+m2,Neha Kapoor,1,1,2,1,0
+UNASSIGNED,Unassigned,1,1,7,1,0
