@@ -620,6 +620,31 @@ api.controller = function ($scope, $element, $timeout) {
     return lines.join('\r\n');
   };
 
+  c.exportFileName = function () {
+    var s = c.statusFilter && c.statusFilter !== 'all' ? '-' + c.statusFilter : '';
+    return 'shiftpay-approvals-' + c.data.year + '-' + pad2(c.data.month + 1) + s + '.csv';
+  };
+
+  c.canExport = function () {
+    return !!(c.data && c.data.exportEnabled && c.visible && c.visible.length);
+  };
+
+  c.downloadCsv = function () {
+    if (!c.canExport()) return;
+    // BOM so Excel reads the file as UTF-8 (names, ₹ never appears but accents do)
+    var blob = new Blob(['﻿' + c.buildCsv()], { type: 'text/csv;charset=utf-8;' });
+    var name = c.exportFileName();
+    if (window.navigator.msSaveBlob) { window.navigator.msSaveBlob(blob, name); return; }
+    var url = window.URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    $timeout(function () { window.URL.revokeObjectURL(url); }, 1000);
+  };
+
   // ───── Internals ──────────────────────────────────────────────────────────
 
   /** sys_id → catalogue row, rebuilt from whatever data the server last sent. */
