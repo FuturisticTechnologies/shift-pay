@@ -111,6 +111,13 @@
               ng-if="c.viewIsCustom()" ng-click="c.resetView()" ng-disabled="c.saving">
         <i class="fa fa-undo" aria-hidden="true"></i> Reset view
       </button>
+      <!-- Export. Offered only when the option is on; disabled with nothing to export.
+           The file is built in the controller from the visible rows, never here. -->
+      <button type="button" class="shift-mgr__resetview" ng-if="c.data.exportEnabled"
+              ng-click="c.downloadCsv()" ng-disabled="!c.canExport() || c.saving"
+              title="Download the rows currently shown as CSV">
+        <i class="fa fa-download" aria-hidden="true"></i> Download CSV
+      </button>
       <!-- Shortcut list. Deliberately not role="dialog": it does not trap focus, and
            the dialog helper treats the last role="dialog" as the one on top. -->
       <span class="shift-mgr__helpwrap">
