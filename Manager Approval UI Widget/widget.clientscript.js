@@ -567,6 +567,59 @@ api.controller = function ($scope, $element, $timeout) {
   };
 
 
+  // ───── CSV export ─────────────────────────────────────────────────────────
+  // Built from c.visible — the rows the current tab, status filter and search
+  // leave, across every page — so the file is what the manager is looking at.
+  // Money is only ever read from row.totalAmounts, which the server omits when
+  // show_pay_amounts is off, so there is nothing to leak and no column to hide.
+
+  /** One CSV cell. Quotes when needed and defuses spreadsheet formulas. */
+  function csvCell(v) {
+    var s = (v === null || v === undefined) ? '' : String(v);
+    if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  /** Header + one line per visible row. Pure: returns text, touches nothing. */
+  c.buildCsv = function () {
+    var rows = c.visible || [], showPay = !!c.data.showPay;
+    var types = [], typeSeen = {}, currencies = [], curSeen = {}, i, j;
+
+    for (i = 0; i < rows.length; i++) {
+      var mix = rows[i].mix || [];
+      for (j = 0; j < mix.length; j++) {
+        if (!typeSeen[mix[j].shiftId]) { typeSeen[mix[j].shiftId] = true; types.push(mix[j]); }
+      }
+      var amts = showPay ? (rows[i].totalAmounts || []) : [];
+      for (j = 0; j < amts.length; j++) {
+        var cur = amts[j].currency || '';
+        if (!curSeen[cur]) { curSeen[cur] = true; currencies.push(cur); }
+      }
+    }
+
+    var head = ['Name', 'Employee ID', 'Status', 'Weekdays logged', 'Weekdays in month'];
+    types.forEach(function (t) { head.push(t.name); });
+    // One column per currency: totals in different currencies are never summed.
+    currencies.forEach(function (cur) { head.push('Total pay (' + (cur || 'no currency') + ')'); });
+    head.push('Submitted', 'Actioned');
+
+    var lines = [head.map(csvCell).join(',')];
+    rows.forEach(function (r) {
+      var counts = {};
+      (r.mix || []).forEach(function (m) { counts[m.shiftId] = m.count; });
+      var line = [r.name, r.employeeId, r.statusLabel || 'Not submitted',
+                  r.weekdaysLogged, c.data.weekdaysInMonth];
+      types.forEach(function (t) { line.push(counts[t.shiftId] || 0); });
+      currencies.forEach(function (cur) {
+        var hit = (r.totalAmounts || []).filter(function (a) { return (a.currency || '') === cur; })[0];
+        line.push(hit ? Math.round(Number(hit.amount) || 0) : '');
+      });
+      line.push(r.submittedOn || '', r.actionedOn || '');
+      lines.push(line.map(csvCell).join(','));
+    });
+    return lines.join('\r\n');
+  };
+
   // ───── Internals ──────────────────────────────────────────────────────────
 
   /** sys_id → catalogue row, rebuilt from whatever data the server last sent. */
