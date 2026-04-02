@@ -1287,6 +1287,11 @@
   .shift-mgr__print * {
     visibility: visible;
   }
+  /* the widget frame would otherwise clip and indent the sheet */
+  .shift-mgr {
+    overflow: visible;
+    border: 0;
+  }
   .shift-mgr__print {
     display: block;
     position: absolute;
