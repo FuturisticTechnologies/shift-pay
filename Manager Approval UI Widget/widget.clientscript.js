@@ -645,6 +645,23 @@ api.controller = function ($scope, $element, $timeout) {
     $timeout(function () { window.URL.revokeObjectURL(url); }, 1000);
   };
 
+  // The print sheet is rendered only while printing: it is a full copy of every
+  // matching row, which is not worth keeping in the DOM the rest of the time.
+  c.printing = false;
+  c.printedOn = '';
+
+  c.printSignoff = function () {
+    if (!c.canExport() || c.printing) return;
+    var d = new Date();
+    c.printedOn = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    c.printing = true;
+    // Wait for the digest to render the sheet, then hand over to the browser.
+    $timeout(function () {
+      window.print();
+      c.printing = false;
+    }, 50);
+  };
+
   // ───── Internals ──────────────────────────────────────────────────────────
 
   /** sys_id → catalogue row, rebuilt from whatever data the server last sent. */
