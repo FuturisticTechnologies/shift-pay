@@ -118,6 +118,11 @@
               title="Download the rows currently shown as CSV">
         <i class="fa fa-download" aria-hidden="true"></i> Download CSV
       </button>
+      <button type="button" class="shift-mgr__resetview" ng-if="c.data.exportEnabled"
+              ng-click="c.printSignoff()" ng-disabled="!c.canExport() || c.saving"
+              title="Print the month as a sign-off sheet">
+        <i class="fa fa-print" aria-hidden="true"></i> Print sign-off
+      </button>
       <!-- Shortcut list. Deliberately not role="dialog": it does not trap focus, and
            the dialog helper treats the last role="dialog" as the one on top. -->
       <span class="shift-mgr__helpwrap">
@@ -361,6 +366,39 @@
         Decisions that still stand. A rejection the employee has since fixed and
         resubmitted is no longer listed.
       </span>
+    </div>
+  </div>
+
+  <!-- Print sign-off ============================================ -->
+  <!-- Hidden on screen. @media print hides the rest of the page and shows only
+       this, built from the same visible rows as the CSV (and, like it, carrying
+       no money when pay amounts are off). -->
+  <div class="shift-mgr__print" ng-if="c.data.exportEnabled && c.printing" aria-hidden="true">
+    <h2>{{c.data.monthLabel}} — timesheet sign-off</h2>
+    <p>{{c.visible.length}} timesheet{{c.visible.length === 1 ? '' : 's'}}
+       <span ng-if="c.statusFilter !== 'all'">· status filter: {{c.statusFilter}}</span>
+       <span ng-if="c.search">· search: “{{c.search}}”</span>
+       · printed {{c.printedOn}}</p>
+    <table>
+      <thead>
+        <tr>
+          <th>Employee</th><th>Status</th><th>Weekdays</th>
+          <th ng-if="c.data.showPay">Total pay</th><th>Submitted</th><th>Actioned</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr ng-repeat="row in c.visible track by row.userId">
+          <td>{{row.name}}<span ng-if="row.employeeId"> ({{row.employeeId}})</span></td>
+          <td>{{row.statusLabel || 'Not submitted'}}</td>
+          <td>{{row.weekdaysLogged}} / {{c.data.weekdaysInMonth}}</td>
+          <td ng-if="c.data.showPay">{{c.moneyList(row.totalAmounts)}}</td>
+          <td>{{row.submittedOn || '—'}}</td>
+          <td>{{row.actionedOn || '—'}}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="shift-mgr__signrow">
+      <span>Manager signature</span><span>Date</span>
     </div>
   </div>
 
