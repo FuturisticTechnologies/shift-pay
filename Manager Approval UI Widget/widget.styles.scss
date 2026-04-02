@@ -1271,3 +1271,63 @@
     flex-wrap: wrap;
   }
 }
+
+/* =========================================================
+   Print sign-off (SP-286)
+   ========================================================= */
+.shift-mgr__print {
+  display: none;
+}
+@media print {
+  /* visibility, not display: the rest of the portal page is not ours to remove */
+  body * {
+    visibility: hidden;
+  }
+  .shift-mgr__print,
+  .shift-mgr__print * {
+    visibility: visible;
+  }
+  .shift-mgr__print {
+    display: block;
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    padding: 24px;
+    background: #FFFFFF;
+    color: #000000;
+  }
+  .shift-mgr__print h2 {
+    font-size: 18px;
+    margin: 0 0 6px;
+  }
+  .shift-mgr__print p {
+    font-size: 11px;
+    margin: 0 0 14px;
+  }
+  .shift-mgr__print table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11px;
+  }
+  .shift-mgr__print th,
+  .shift-mgr__print td {
+    border-bottom: 1px solid #999999;
+    padding: 5px 6px;
+    text-align: left;
+  }
+  .shift-mgr__print tr {
+    page-break-inside: avoid;
+  }
+  .shift-mgr__signrow {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 48px;
+    font-size: 11px;
+  }
+  .shift-mgr__signrow span {
+    width: 45%;
+    border-top: 1px solid #000000;
+    padding-top: 4px;
+  }
+}
