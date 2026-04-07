@@ -96,8 +96,9 @@ api.controller = function ($scope, $element, $timeout) {
   //   data.configError      string — non-empty when the catalogue is misconfigured
   //   data.lastMonthYear, data.lastMonthMonth, data.lastMonthEntries, data.lastMonthSubmitted
   function patchMapsFromData() {
-    c.entries = c.data.entries || {};
+    c.entries       = c.data.entries       || {};
     c.allowedShifts = c.data.allowedShifts || {};
+    c.comments      = c.data.comments      || {};
   }
 
   c.entries       = c.data.entries  || {};
@@ -221,9 +222,10 @@ api.controller = function ($scope, $element, $timeout) {
         c.saveError = r.data.error;
         return;
       }
-      c.allowedShifts           = r.data.allowedShifts || c.allowedShifts;
-      c.entries[c.openCellKey]  = c.draftShift;
-      c.comments[c.openCellKey] = c.draftComment || '';
+      c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
+      c.data.entries       = r.data.entries       || c.data.entries;
+      c.data.comments      = r.data.comments      || c.data.comments;
+      patchMapsFromData();
       c.saveError = '';
       c.closePopover();
       c.refresh();
@@ -240,9 +242,10 @@ api.controller = function ($scope, $element, $timeout) {
         c.saveError = r.data.error;
         return;
       }
-      c.allowedShifts = r.data.allowedShifts || c.allowedShifts;
-      delete c.entries[c.openCellKey];
-      delete c.comments[c.openCellKey];
+      c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
+      c.data.entries       = r.data.entries       || c.data.entries;
+      c.data.comments      = r.data.comments      || c.data.comments;
+      patchMapsFromData();
       c.saveError = '';
       c.closePopover();
       c.refresh();
@@ -295,8 +298,10 @@ api.controller = function ($scope, $element, $timeout) {
         c.bulkError = r.data.error;
         return;
       }
-      c.allowedShifts = r.data.allowedShifts || c.allowedShifts;
-      dates.forEach(function (k) { c.entries[k] = shiftKey; });
+      c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
+      c.data.entries       = r.data.entries       || c.data.entries;
+      c.data.comments      = r.data.comments      || c.data.comments;
+      patchMapsFromData();
       c.selected  = {};
       c.bulkMode  = false;
       c.bulkError = '';
