@@ -18,3 +18,13 @@ test('a file written with a semicolon delimiter is reported as a delimiter chang
   const semi = good.split(',').join(';');
   assert.ok(checkLayout(semi, layout).includes('delimiter_changed'));
 });
+
+import { checkTotals } from '../../tools/payroll/totals.mjs';
+
+test('rows that sum to the run log total pass', () => {
+  assert.deepEqual(checkTotals([{ amount_minor: 12000 }, { amount_minor: 3000 }], { total_minor: 15000 }), []);
+});
+
+test('a total that differs from the run log is reported', () => {
+  assert.deepEqual(checkTotals([{ amount_minor: 12000 }], { total_minor: 15000 }), ['totals_mismatch']);
+});
