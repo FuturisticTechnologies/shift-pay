@@ -120,7 +120,9 @@ Each widget folder is one Service Portal widget, split into its component fields
 
 ### 🏖️ Holiday Awareness
 - Integrates with ServiceNow schedule tables (`cmn_schedule`)
-- Automatically adjusts available shift types on holidays/weekends
+- Automatically adjusts available shift types on holidays/weekends.
+- Make sure every holiday has been updated according to the requirements.
+
 
 ---
 
