@@ -4,7 +4,7 @@ be executed top-to-bottom by a person or an AI agent.
 Credentials are **not** here — they are in `connection.txt` at this same root.
 If `connection.txt` is missing, stop and ask whoever sent you the ZIP for it.
 
-## What the ZIP already contains
+## What ZIP consists of :
 
 --
 
