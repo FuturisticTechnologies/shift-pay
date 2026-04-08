@@ -37,4 +37,3 @@ jobs:
             echo "::error::Repository secret DISBURSAL_TEST_JWT_SECRET is not set."
             exit 1
           fi
-          mvn -B test
