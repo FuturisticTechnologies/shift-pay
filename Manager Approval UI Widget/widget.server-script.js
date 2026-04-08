@@ -167,6 +167,7 @@
   data.actionError = '';
   data.detail  = null;   // populated only by the loadDetail action
   data.history = null;   // populated only by the loadHistory action
+  data.historyMeta = null;   // {total, offset, pageSize, hasMore} for that page
   if (input && input.action) handleAction(input);
 
   // ── Build the queue ──────────────────────────────────────────────────────
@@ -184,7 +185,7 @@
     if (action === 'loadHistory') {
       // Fetched on demand rather than on every load: it is a whole-history
       // query and most visits to this screen never open the tab.
-      data.history = readHistory();
+      data.history = readHistory(inp);
       return;
     }
 
