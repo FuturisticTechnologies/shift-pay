@@ -1,0 +1,8 @@
+# Blocks commits that contain secrets (SP-99). Install once per clone:
+#   pip install pre-commit
+#   pre-commit install
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.18.4
+    hooks:
+      - id: gitleaks
