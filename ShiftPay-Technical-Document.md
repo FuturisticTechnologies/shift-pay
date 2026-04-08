@@ -718,7 +718,8 @@ Findings raised by the pack are carried on the register in Appendix D, each with
 | `actioned_on` | DateTime | When the decision was made |
 | `manager_comment` | String (1000) | Mandatory on rejection |
 
-### `x_1995110_shift_0_shift_co_entitlement`
+### `x_1995110_shift_1_shift_co_entitlement`
+
 
 | Field | Type | Description |
 |---|---|---|
