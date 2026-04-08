@@ -280,9 +280,7 @@ api.controller = function ($scope, $element, $timeout) {
         return;
       }
       c.data          = r.data;
-      c.entries       = r.data.entries  || {};
-      c.comments      = r.data.comments || {};
-      c.allowedShifts = r.data.allowedShifts || {};
+      patchMapsFromData();
       c.refresh();
     }, function () { c.saving = false; });
   };
