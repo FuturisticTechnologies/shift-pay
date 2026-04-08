@@ -1035,6 +1035,11 @@
    * means it needs no reportee gate: the query cannot return anyone else's
    * decisions.
    *
+   * One page of HISTORY_LIMIT rows starting at input.offset, with the true
+   * match count in data.historyMeta so the screen can say "Showing 100 of 240"
+   * instead of silently dropping the older ones. Optional input.from / input.to
+   * ('YYYY-MM', on the timesheet's month) and input.decision narrow the set.
+   *
    * HONEST LIMITATION, inherited from keeping approval state on the timesheet
    * row: `submitMonth` clears approver/actioned_on/manager_comment when an
    * employee resubmits after a rejection. So a rejection that has since been
