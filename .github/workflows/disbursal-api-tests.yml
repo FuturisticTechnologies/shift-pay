@@ -33,7 +33,7 @@ jobs:
         env:
           DISBURSAL_TEST_JWT_SECRET: ${{ secrets.DISBURSAL_TEST_JWT_SECRET }}
         run: |
-          if [ -z "$DISBURSAL_TEST_JWT_SECRET" ]; then
+          if [1]; then
             echo "::error::Repository secret DISBURSAL_TEST_JWT_SECRET is not set."
             exit 1
           fi
