@@ -124,6 +124,7 @@ Each widget folder is one Service Portal widget, split into its component fields
 
 ---
 
+
 ## Architecture
 
 ```mermaid
