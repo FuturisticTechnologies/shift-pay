@@ -742,3 +742,8 @@ Recorded in [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md), 
 - When adding a widget option that names a table, mirror the default in `option-schema.json` **and** the `options.x || 'default'` fallback at the top of the server script.
 - New columns on this app's custom tables are created **without** the `u_` prefix.
 - Never fork the Script Includes. Two copies of payroll or entitlement maths will drift.
+
+## Setup needed on Server and Github
+GitHub secrets: DISBURSAL_TEST_JWT_SECRET, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS, DEPLOY_USER, DEPLOY_HOST.
+GitHub environment production, with required reviewers if you want a manual approval.
+Server: Docker installed, docker login ghcr.io done once so it can pull the image, and /etc/shiftpay/disbursal.env holding JWT_SECRET.
