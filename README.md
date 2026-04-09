@@ -124,6 +124,15 @@ Each widget folder is one Service Portal widget, split into its component fields
 - Automatically adjusts available shift types on holidays/weekends.
 - Make sure every holiday has been updated according to the requirements.
 
+##  Give the app a read-only token
+
+```bash
+vault policy write shiftpay-read tools/vault/policy-shiftpay.hcl
+vault token create -policy=shiftpay-read -period=24h
+```
+
+Use the token it prints as `VAULT_TOKEN` for `load-env.sh`. Do not save the token in the repo or in any file under it. Create a new one each day, or set a longer period if your team agrees.
+
 
 ---
 
