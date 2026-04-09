@@ -17,7 +17,7 @@ jobs:
     defaults:
       run:
         working-directory: disbursal-api
-    steps
+    steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
@@ -40,12 +40,12 @@ jobs:
           docker run --rm -v "$GITHUB_WORKSPACE:/repo" zricethezav/gitleaks:latest \
             detect --source /repo --redact --exit-code 1
 
-  build
+  build:
     needs: [test, scan]
-    runs-on:
+    runs-on: ubuntu-latest
     permissions:
-      contents:
-      packages:
+      contents: real
+      packages: write
     outputs:
       image: ${{ steps.meta.outputs.image }}
     steps:
