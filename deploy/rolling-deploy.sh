@@ -3,7 +3,7 @@
 set -euo pipefail
 
 IMAGE="$1"
-ENV_FILE=/etc/shiftpay/disbursal.
+ENV_FILE=/etc/shiftpay/disbursal.env
 STATE=/var/lib/shiftpay/active-slot
 mkdir -p /var/lib/shiftpay
 
