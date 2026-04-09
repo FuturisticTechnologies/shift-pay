@@ -30,7 +30,7 @@
       </p>
     </div>
 
-    <div class="shift-mgr__headeractions" ng-if="c.data.canManage">
+    <div class="shift-mgr__headeractions" ng-if="c.data.canManage && c.filter !== 'history'">
       <select class="shift-mgr__select" ng-model="c.statusFilter" ng-change="c.onFilterChange()">
         <!-- Each count is the same data.counts value the stat strip shows, so the
              filter and the tile beside it cannot disagree. -->
@@ -70,6 +70,13 @@
               role="tab" aria-selected="{{c.filter === t.key}}">
         <span>{{t.label}}</span>
         <span class="shift-mgr__tabcount" ng-if="t.count">{{c.data.counts[t.count]}}</span>
+      </button>
+      <!-- History spans every month, so it is its own tab rather than a month. -->
+      <button type="button" class="shift-mgr__tab shift-mgr__tab--history"
+              ng-class="{'shift-mgr__tab--on': c.filter === 'history'}"
+              ng-click="c.openHistory()" ng-disabled="c.saving"
+              role="tab" aria-selected="{{c.filter === 'history'}}">
+        <i class="fa fa-history" aria-hidden="true"></i> History
       </button>
     </div>
 
