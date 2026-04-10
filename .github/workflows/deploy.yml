@@ -79,3 +79,16 @@ jobs:
           ssh -i ~/.ssh/deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts \
             "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
             "bash -s -- '${{ needs.build.outputs.image }}'" < deploy/rolling-deploy.sh
+      - name: Smoke test on the host, roll back on failure
+        run: |
+          SSH="ssh -i ~/.ssh/deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}"
+          for i in $(seq 1 12); do
+            if $SSH "curl -fsS http://127.0.0.1/actuator/health/readiness" | grep -q '"status":"UP"'; then
+              echo "Smoke test passed."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Smoke test failed; rolling back." >&2
+          $SSH "bash -s" < deploy/rollback.sh || true
+          exit 1
