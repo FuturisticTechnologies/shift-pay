@@ -112,6 +112,7 @@ api.controller = function ($scope, $element, $timeout) {
 
   // ───── UI state ───────────────────────────────────────────────────────────
   c.bulkMode            = false;
+  c.lastSelectedKey     = null;
   c.selected            = {};      // map<dateKey, true>
   c.openCellKey         = null;
   c.openDate            = null;
@@ -145,6 +146,7 @@ api.controller = function ($scope, $element, $timeout) {
   c.toggleBulk = function () {
     c.bulkMode = !c.bulkMode;
     c.selected = {};
+    c.lastSelectedKey = null;
     c.openCellKey = null;
     c.recalc();
   };
@@ -183,8 +185,24 @@ api.controller = function ($scope, $element, $timeout) {
     if (c.bulkMode) {
       // weekends excluded from bulk selection
       if (cell.weekend) return;
-      c.selected[cell.key] = !c.selected[cell.key];
-      if (!c.selected[cell.key]) delete c.selected[cell.key];
+      if ($event.shiftKey && c.lastSelectedKey) {
+        var startKey = c.lastSelectedKey;
+        var endKey = cell.key;
+        if (startKey > endKey) {
+          var tmp = startKey;
+          startKey = endKey;
+          endKey = tmp;
+        }
+        c.workingDayKeys.forEach(function (k) {
+          if (k >= startKey && k <= endKey) {
+            c.selected[k] = true;
+          }
+        });
+      } else {
+        c.selected[cell.key] = !c.selected[cell.key];
+        if (!c.selected[cell.key]) delete c.selected[cell.key];
+        c.lastSelectedKey = cell.key;
+      }
       c.recalc();
       return;
     }
