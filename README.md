@@ -747,3 +747,23 @@ Recorded in [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md), 
 GitHub secrets: DISBURSAL_TEST_JWT_SECRET, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS, DEPLOY_USER, DEPLOY_HOST.
 GitHub environment production, with required reviewers if you want a manual approval.
 Server: Docker installed, docker login ghcr.io done once so it can pull the image, and /etc/shiftpay/disbursal.env holding JWT_SECRET.
+
+## Rolling back by hand
+
+On the server:
+
+```bash
+sudo bash /path/to/deploy/rollback.sh
+```
+
+This starts the previous slot, checks that it's healthy, and switches traffic back.
+It works only if the previous slot's container still exists. Each deploy keeps it
+(stopped) until the next deploy reuses that slot.
+
+## Known limits
+
+- **One server.** Two slots on one host give zero-downtime restarts. They don't
+  protect against the server itself failing.
+- **Smoke test is basic.** It checks readiness only. Add real end-to-end checks
+  once there are integration tests.
+- **Not yet run.** The first deploy to a real server is the test.
