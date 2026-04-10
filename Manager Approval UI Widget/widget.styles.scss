@@ -1336,3 +1336,37 @@
     padding-top: 4px;
   }
 }
+
+/* =========================================================
+   History tab (SP-287)
+   ========================================================= */
+.shift-mgr__tab--history {
+  margin-left: auto;
+}
+.shift-mgr__histfilters {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--shift-border);
+}
+.shift-mgr__histfield {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--shift-text-mute);
+}
+.shift-mgr__histmore {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 24px;
+  border-top: 1px solid var(--shift-border);
+  background: var(--shift-bg-footer);
+  font-size: 13px;
+  color: var(--shift-text-body);
+}
