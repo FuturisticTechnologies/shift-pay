@@ -1089,6 +1089,11 @@ api.controller = function ($scope, $element, $timeout) {
     c.closeDetail();
     try { window.localStorage.removeItem(storeKey()); } catch (e) { /* nothing to forget */ }
     var home = c.tabs[0];
+    // Leaving History: its filters and loaded pages go with it.
+    if (c.filter === 'history') {
+      c.filter = home.key;
+      c.hist = { from: '', to: '', decision: '', rows: [], meta: null, loaded: false };
+    }
     if (c.data.year !== home.year || c.data.month !== home.month) {
       c.filter = home.key;
       loadMonth(home.year, home.month);
