@@ -191,7 +191,8 @@
     </div>
 
     <!-- Table =================================================== -->
-    <div class="shift-mgr__tablewrap">
+    <!-- Wide layout. On a phone the same rows render as cards below instead. -->
+    <div class="shift-mgr__tablewrap" ng-if="!c.isCompact">
       <table class="shift-mgr__table">
         <thead>
           <tr>
