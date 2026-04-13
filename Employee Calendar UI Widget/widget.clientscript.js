@@ -154,6 +154,7 @@ api.controller = function ($scope, $element, $timeout) {
   c.exitBulk = function () {
     c.bulkMode = false;
     c.selected = {};
+    c.lastSelectedKey = null;
     c.recalc();
   };
 
