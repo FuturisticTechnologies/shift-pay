@@ -503,6 +503,21 @@ api.controller = function ($scope, $element, $timeout) {
     });
   };
 
+  // ───── Card overflow menu (compact layout) ────────────────────────────────
+  // One menu open at a time. Every item calls the same c.openDetail / c.approve /
+  // c.openReject the table buttons do, so the guards and the server checks are
+  // identical on a phone; the menu only changes where the buttons live.
+  c.toggleMenu = function (row) {
+    if (!row || c.saving) return;
+    c.menuFor = c.menuFor === row.userId ? null : row.userId;
+  };
+
+  c.closeMenu = function () { c.menuFor = null; };
+
+  c.menuReview = function (row) { c.menuFor = null; c.openDetail(row); };
+  c.menuApprove = function (row) { c.menuFor = null; c.approve(row); };
+  c.menuReject = function (row) { c.menuFor = null; c.openReject(row); };
+
   c.approve = function (row) {
     if (!row || !row.canAction || c.saving) return;
     // Approving from inside the detail view returns to the queue: the row is
