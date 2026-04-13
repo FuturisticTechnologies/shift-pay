@@ -955,6 +955,7 @@ api.controller = function ($scope, $element, $timeout) {
       }
       return;
     }
+    if (e.key === 'Escape' && c.menuFor) { c.menuFor = null; return; }
     if (e.key === 'Escape' && c.helpOpen) { c.helpOpen = false; return; }
     if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
 
@@ -989,6 +990,14 @@ api.controller = function ($scope, $element, $timeout) {
   var returnStack = [];
 
   rootEl.addEventListener('focusin', function (e) { lastFocused = e.target; });
+
+  // A tap anywhere outside the open card menu closes it.
+  rootEl.addEventListener('click', function (e) {
+    if (!c.menuFor) return;
+    var t = e.target;
+    if (t && t.closest && t.closest('.shift-mgr__menuwrap')) return;
+    $scope.$evalAsync(function () { c.menuFor = null; });
+  });
   $scope.$on('$destroy', function () { returnStack = []; lastFocused = null; });
 
   function rowIdOf(el) {
