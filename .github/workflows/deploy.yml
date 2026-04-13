@@ -41,10 +41,10 @@ jobs:
             detect --source /repo --redact --exit-code 1
 
   build:
-    needs: [test, scan]
+    needs: [ test, scan, scope ]
     runs-on: ubuntu-latest
     permissions:
-      contents: real
+      contents: read
       packages: write
     outputs:
       image: ${{ steps.meta.outputs.image }}
@@ -52,43 +52,66 @@ jobs:
       - uses: actions/checkout@v4
       - id: meta
         run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}/disbursal-api:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image locally, not pushed yet
+        uses: docker/build-push-action@v6
+        with:
+          context: disbursal-api
+          load: true
+          push: false
+          tags: ${{ steps.meta.outputs.image }}
+      - name: Scan the image before it leaves the runner
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ${{ steps.meta.outputs.image }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/build-push-action@v6
-        with:
-          context: disbursal-api
-          push: true
-          tags: ${{ steps.meta.outputs.image }}
+      - name: Push the scanned image
+        run: docker push "${{ steps.meta.outputs.image }}"
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
     environment: production
+    env:
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+      IMAGE: ${{ needs.build.outputs.image }}
     steps:
       - uses: actions/checkout@v4
       - name: Set up SSH
         run: |
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
-          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
       - name: Rolling deploy on host
         run: |
-          ssh -i ~/.ssh/deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts \
-            "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
-            "bash -s -- '${{ needs.build.outputs.image }}'" < deploy/rolling-deploy.sh
+          ssh -i ~/.ssh/deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts -o BatchMode=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" "bash -s -- '$IMAGE'" < deploy/rolling-deploy.sh
       - name: Smoke test on the host, roll back on failure
         run: |
-          SSH="ssh -i ~/.ssh/deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}"
+          ssh_run() {
+            ssh -i ~/.ssh/deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts -o BatchMode=yes \
+              "$DEPLOY_USER@$DEPLOY_HOST" "$@"
+          }
           for i in $(seq 1 12); do
-            if $SSH "curl -fsS http://127.0.0.1/actuator/health/readiness" | grep -q '"status":"UP"'; then
+            if ssh_run "curl -fsS http://127.0.0.1/actuator/health/readiness" | grep -q '"status":"UP"'; then
               echo "Smoke test passed."
               exit 0
             fi
             sleep 5
           done
           echo "Smoke test failed; rolling back." >&2
-          $SSH "bash -s" < deploy/rollback.sh || true
+          ssh_run "bash -s" < deploy/rollback.sh || true
           exit 1
+      - name: Remove SSH key from the runner
+        if: always()
+        run: rm -f ~/.ssh/deploy_key ~/.ssh/known_hosts
