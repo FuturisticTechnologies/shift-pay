@@ -57,6 +57,32 @@ api.controller = function ($scope, $element, $timeout) {
   // never renders.
 
 
+  // ───── Compact (phone) layout ─────────────────────────────────────────────
+  // Below the tablet breakpoint the queue is a list of cards instead of a wide
+  // table. This matches the 767px media query in the styles, so markup and CSS
+  // always switch together. The query is watched, not read once, so rotating a
+  // tablet or resizing a window swaps layouts without a reload.
+  var COMPACT_QUERY = '(max-width: 767px)';
+  var compactMq = window.matchMedia ? window.matchMedia(COMPACT_QUERY) : null;
+  c.isCompact = !!(compactMq && compactMq.matches);
+  c.menuFor = null;   // userId of the card whose overflow menu is open
+
+  function onCompactChange(e) {
+    $scope.$evalAsync(function () {
+      c.isCompact = e.matches;
+      c.menuFor = null;
+    });
+  }
+  if (compactMq) {
+    if (compactMq.addEventListener) compactMq.addEventListener('change', onCompactChange);
+    else if (compactMq.addListener) compactMq.addListener(onCompactChange);   // older Safari
+  }
+  $scope.$on('$destroy', function () {
+    if (!compactMq) return;
+    if (compactMq.removeEventListener) compactMq.removeEventListener('change', onCompactChange);
+    else if (compactMq.removeListener) compactMq.removeListener(onCompactChange);
+  });
+
   // ───── Public API ─────────────────────────────────────────────────────────
 
   c.setFilter = function (key) {
