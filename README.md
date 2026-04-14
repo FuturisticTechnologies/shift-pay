@@ -133,7 +133,40 @@ vault token create -policy=shiftpay-read -period=24h
 
 Use the token it prints as `VAULT_TOKEN` for `load-env.sh`. Do not save the token in the repo or in any file under it. Create a new one each day, or set a longer period if your team agrees.
 
+##  Check Vault before a deploy
 
+```bash
+export VAULT_ADDR=http://127.0.0.1:8200
+export VAULT_TOKEN=<your token>
+bash tools/vault/check-vault.sh
+```
+
+The script confirms Vault is unsealed and that `secret/shiftpay` holds `JWT_SECRET`, `SN_USER` and `SN_PASSWORD`. It prints key names only, never values. Run it before every deploy; a failure stops the deploy.
+
+##  Turn on the audit log (once)
+
+```bash
+export VAULT_ADDR=http://127.0.0.1:8200
+export VAULT_TOKEN=<an admin token>
+bash tools/vault/enable-audit.sh
+```
+
+Every secret read and write is then logged. The log holds request metadata, and Vault hashes secret values inside it. The log is written inside the Vault container, so mount a host folder for it in `docker-compose.yml` if you want it to survive a container restart.
+
+##  Rotate the JWT secret
+
+```bash
+export VAULT_ADDR=http://127.0.0.1:8200
+export VAULT_TOKEN=<your token with write access>
+bash tools/vault/rotate-jwt-secret.sh
+bash tools/vault/load-env.sh
+```
+
+Rotation invalidates every token signed with the old key, so redeploy the disbursal API straight after. The new value is never printed.
+
+## Token handling
+
+Never save a Vault token in the repo, in `.env`, or in a shell profile. Use a token for one session, and revoke it when you're done with `vault token revoke -self`.
 ---
 
 ## Architecture
