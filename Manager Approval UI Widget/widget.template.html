@@ -341,6 +341,92 @@
       </table>
     </div>
 
+    <!-- Cards (compact) ========================================= -->
+    <!-- One card per reportee, drawn from the same c.pageRows as the table, so
+         filters, search, sort, paging and selection behave identically. The
+         actions sit behind one overflow menu to keep the card to a single tap. -->
+    <div class="shift-mgr__cards" ng-if="c.isCompact">
+      <label class="shift-mgr__cardsall" ng-if="c.pageActionable()">
+        <input type="checkbox" ng-checked="c.pageAllSelected()" ng-click="c.togglePage()">
+        Select all awaiting action on this page
+      </label>
+
+      <div class="shift-mgr__card" ng-repeat="row in c.pageRows track by row.userId"
+           data-user="{{row.userId}}"
+           ng-class="{'shift-mgr__card--sel': c.selected[row.userId] && row.canAction}">
+
+        <div class="shift-mgr__cardtop">
+          <label class="shift-mgr__cardcheck" ng-if="row.canAction">
+            <input type="checkbox" ng-checked="c.selected[row.userId]" ng-click="c.toggleRow(row)"
+                   aria-label="Select {{row.name}}'s timesheet">
+          </label>
+          <div class="shift-mgr__person">
+            <span class="shift-mgr__avatar">{{row.initials}}</span>
+            <span class="shift-mgr__personname">
+              <span class="shift-mgr__nm">{{row.name}}</span>
+              <span class="shift-mgr__id" ng-if="row.employeeId">{{row.employeeId}}</span>
+            </span>
+          </div>
+
+          <!-- The only action control on the card -->
+          <span class="shift-mgr__menuwrap" ng-if="row.status">
+            <button type="button" class="shift-mgr__menubtn" ng-click="c.toggleMenu(row)"
+                    ng-disabled="c.saving" aria-haspopup="true"
+                    aria-expanded="{{c.menuFor === row.userId ? 'true' : 'false'}}"
+                    aria-label="Actions for {{row.name}}">
+              <i class="fa fa-ellipsis-v" aria-hidden="true"></i>
+            </button>
+            <div class="shift-mgr__menu" role="menu" ng-if="c.menuFor === row.userId">
+              <button type="button" role="menuitem" class="shift-mgr__menuitem"
+                      ng-click="c.menuReview(row)">Review</button>
+              <button type="button" role="menuitem" class="shift-mgr__menuitem"
+                      ng-if="row.canAction" ng-click="c.menuApprove(row)">Approve</button>
+              <button type="button" role="menuitem" class="shift-mgr__menuitem shift-mgr__menuitem--danger"
+                      ng-if="row.canAction" ng-click="c.menuReject(row)">Reject…</button>
+            </div>
+          </span>
+        </div>
+
+        <div class="shift-mgr__cardstatus">
+          <span class="shift-mgr__pill" ng-class="c.pillClass(row.status)">
+            <span class="shift-mgr__pillglyph" aria-hidden="true">{{c.pillGlyph(row.status)}}</span>
+            {{row.statusLabel || 'Not submitted'}}
+          </span>
+          <span class="shift-mgr__touched" ng-if="row.correctionCount">✎ {{row.correctionCount}} corrected</span>
+        </div>
+
+        <!-- Key figures: days, pay, submitted -->
+        <dl class="shift-mgr__figures">
+          <div>
+            <dt>Weekdays</dt>
+            <dd ng-class="{'shift-mgr__short': row.weekdaysLogged < c.data.weekdaysInMonth}">
+              {{row.weekdaysLogged}} / {{c.data.weekdaysInMonth}}
+            </dd>
+          </div>
+          <div ng-if="c.data.showPay">
+            <dt>Total pay</dt>
+            <dd>{{c.moneyList(row.totalAmounts) || '—'}}</dd>
+          </div>
+          <div>
+            <dt>Submitted</dt>
+            <dd>{{row.submittedOn || '—'}}</dd>
+          </div>
+        </dl>
+
+        <div class="shift-mgr__chips" ng-if="row.mix.length">
+          <span class="shift-mgr__chipset" ng-repeat="m in row.mix track by m.shiftId">
+            <span class="shift-mgr__chip" ng-style="c.chipStyle(m.color_hex)">{{m.name}}</span>
+            <span class="shift-mgr__chipn">{{m.count}}</span>
+          </span>
+        </div>
+        <div class="shift-mgr__reason" ng-if="row.status === 'rejected' && row.managerComment">{{row.managerComment}}</div>
+      </div>
+
+      <div class="shift-mgr__norows" ng-if="!c.visible.length">
+        Nothing here for {{c.data.monthLabel}}<span ng-if="c.search"> matching “{{c.search}}”</span>.
+      </div>
+    </div>
+
     <!-- Pager =================================================== -->
     <div class="shift-mgr__pager" ng-if="c.visible.length > 25 || c.pageCount > 1">
       <label class="shift-mgr__pagesize">
