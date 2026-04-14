@@ -1247,11 +1247,8 @@
     gap: 6px;
     flex-direction: column;
   }
-  /* Ledger below days rather than beside them; the panel fills the screen. */
-  .shift-mgr__panel {
-    width: calc(100% - 16px);
-    max-height: calc(100vh - 24px);
-  }
+  /* Ledger below days rather than beside them. The panel itself becomes a
+     full-screen sheet in the compact block at the end of this file. */
   .shift-mgr__panelbody {
     flex-direction: column;
   }
@@ -1500,4 +1497,34 @@
 }
 .shift-mgr__menuitem--danger {
   color: var(--shift-red);
+}
+
+/* =========================================================
+   Compact: sticky bulk bar (SP-288)
+   ========================================================= */
+@media (max-width: 767px) {
+  /* fixed, not sticky: the widget frame clips overflow, which would pin a sticky
+     bar to the widget's own edge instead of the screen's */
+  .shift-mgr__bulkbar--sticky {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1040;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--shift-border-2);
+    border-bottom: 0;
+    background: var(--shift-surface);
+    box-shadow: 0 -4px 14px rgba(15, 23, 42, 0.12);
+  }
+  /* room so the last card is never hidden behind the bar */
+  .shift-mgr--hasbulk {
+    padding-bottom: 150px;
+  }
+  .shift-mgr__bulkbar--sticky .shift-mgr__spacer {
+    display: none;
+  }
+  .shift-mgr__bulkbar--sticky .shift-mgr__bulkcount {
+    flex: 1 1 100%;
+  }
 }
