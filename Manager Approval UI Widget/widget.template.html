@@ -13,7 +13,9 @@
    - Red is reserved for destructive and error only.
   Classes are namespaced `shift-mgr-` so nothing collides with the calendar.
 -->
-<div class="shift-mgr" ng-class="{'shift-mgr--busy': c.saving}"
+<div class="shift-mgr" ng-class="{'shift-mgr--busy': c.saving,
+                                  'shift-mgr--compact': c.isCompact,
+                                  'shift-mgr--hasbulk': c.isCompact && c.selectedCount()}"
      tabindex="-1" ng-keydown="c.onKeydown($event)">
 
   <!-- Header ==================================================== -->
@@ -164,7 +166,10 @@
     <!-- Appears only with a selection, so the default screen is not carrying a
          permanently disabled toolbar. Counts come from the visible rows, so it
          can never claim to be actioning something filtered out of sight. -->
-    <div class="shift-mgr__bulkbar" ng-if="c.selectedCount()">
+    <!-- Compact: pinned to the bottom of the screen so the actions stay in reach
+         however far down the card list the manager has scrolled. -->
+    <div class="shift-mgr__bulkbar" ng-if="c.selectedCount()"
+         ng-class="{'shift-mgr__bulkbar--sticky': c.isCompact}">
       <span class="shift-mgr__bulkcount">
         <strong>{{c.selectedCount()}}</strong>
         timesheet<span ng-if="c.selectedCount() !== 1">s</span> selected
