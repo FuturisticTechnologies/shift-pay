@@ -7,7 +7,7 @@
  * Models only what the code under test calls: addQuery with =, <, >=, <= and
  * IN, addNullQuery, setLimit, orderBy (ascending), query/next, get/update/
  * deleteRecord on the current row, getValue/getDisplayValue/getUniqueValue,
- * deleteMultiple, and initialize/setValue/insert. Anything else is absent, so
+ * deleteMultiple, orderBy/orderByDesc, and initialize/setValue/insert. Anything else is absent, so
  * code that starts relying on more of the API fails here rather than being
  * quietly mis-simulated.
  *
@@ -37,6 +37,7 @@ export function fakeGlide(tables) {
     // sit in the same list and be combined with the others.
     const NULL = Symbol('null');
     let sortField = null;
+    let sortDesc = false;
     const matches = (row) =>
       filters.every(([field, op, value]) => {
         if (op === NULL) return row[field] == null || row[field] === '';
@@ -59,7 +60,8 @@ export function fakeGlide(tables) {
     this.query = () => {
       results = rows.filter(matches).slice(0, limit);
       if (sortField) {
-        results.sort((a, b) => String(a[sortField] ?? '').localeCompare(String(b[sortField] ?? '')));
+        const dir = sortDesc ? -1 : 1;
+        results.sort((a, b) => dir * String(a[sortField] ?? '').localeCompare(String(b[sortField] ?? '')));
       }
       cursor = -1;
     };
@@ -88,6 +90,11 @@ export function fakeGlide(tables) {
     this.getDisplayValue = (field) => this.getValue(field);
     this.orderBy = (field) => {
       sortField = field;
+      sortDesc = false;
+    };
+    this.orderByDesc = (field) => {
+      sortField = field;
+      sortDesc = true;
     };
     this.getUniqueValue =() => current.sys_id;
     this.deleteMultiple = () => {
