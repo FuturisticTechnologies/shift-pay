@@ -1001,7 +1001,7 @@ api.controller = function ($scope, $element, $timeout) {
   $scope.$on('$destroy', function () { returnStack = []; lastFocused = null; });
 
   function rowIdOf(el) {
-    var tr = el && el.closest ? el.closest('tr[data-user]') : null;
+    var tr = el && el.closest ? el.closest('tr[data-user], .shift-mgr__card[data-user]') : null;
     return tr ? tr.getAttribute('data-user') : '';
   }
 
@@ -1023,7 +1023,7 @@ api.controller = function ($scope, $element, $timeout) {
     if (!entry) return;
     var el = entry.el;
     if (el && document.body.contains(el) && !el.disabled) { el.focus(); return; }
-    var row = entry.rowId ? rootEl.querySelector('tr[data-user="' + entry.rowId + '"]') : null;
+    var row = entry.rowId ? rootEl.querySelector('[data-user="' + entry.rowId + '"]') : null;
     if (row) { row.focus(); return; }
     rootEl.focus();
   }

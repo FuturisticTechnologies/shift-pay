@@ -357,7 +357,7 @@
       </label>
 
       <div class="shift-mgr__card" ng-repeat="row in c.pageRows track by row.userId"
-           data-user="{{row.userId}}"
+           data-user="{{row.userId}}" tabindex="-1"
            ng-class="{'shift-mgr__card--sel': c.selected[row.userId] && row.canAction}">
 
         <div class="shift-mgr__cardtop">
