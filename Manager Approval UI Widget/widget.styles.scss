@@ -1528,3 +1528,64 @@
     flex: 1 1 100%;
   }
 }
+
+/* =========================================================
+   Compact: full-screen review sheet (SP-288)
+   ========================================================= */
+@media (max-width: 767px) {
+  .shift-mgr__panel {
+    top: 0;
+    left: 0;
+    transform: none;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .shift-mgr__panelhead {
+    padding: 12px 14px;
+  }
+  .shift-mgr__panelbody {
+    flex: 1 1 auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .shift-mgr__panelleft,
+  .shift-mgr__panelright {
+    padding: 14px;
+  }
+  .shift-mgr__panelfoot {
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--shift-border-2);
+  }
+}
+
+/* =========================================================
+   Compact: touch targets (SP-288)
+   ========================================================= */
+@media (max-width: 767px) {
+  .shift-mgr__btn,
+  .shift-mgr__quickbtn,
+  .shift-mgr__resetview,
+  .shift-mgr__select {
+    min-height: 44px;
+  }
+  .shift-mgr__tab {
+    min-height: 44px;
+  }
+  .shift-mgr__search {
+    min-height: 44px;
+    max-width: none;
+    flex: 1 1 100%;
+  }
+  .shift-mgr__cards input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+  }
+  /* the shortcut list is for a keyboard */
+  .shift-mgr__helpwrap {
+    display: none;
+  }
+}
