@@ -17,7 +17,6 @@ TMP="$(mktemp "$(dirname "$ENV_FILE")/.disbursal.env.XXXXXX")"
 trap 'rm -f "$TMP"' EXIT
 
 
-
 vault kv get -format=json "$VAULT_PATH" | python3 -c '
 import json, sys
 data = json.load(sys.stdin)["data"]["data"]
