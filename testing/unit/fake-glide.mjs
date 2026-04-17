@@ -57,10 +57,13 @@ export function fakeGlide(tables) {
       limit = n;
     };
     this.query = () => {
-      results = rows.filter(matches).slice(0, limit);
+      // Order before limiting, as a real GlideRecord does: setLimit(1) with
+      // orderBy must return the first row in that order, not the first inserted.
+      results = rows.filter(matches);
       if (sortField) {
         results.sort((a, b) => String(a[sortField] ?? '').localeCompare(String(b[sortField] ?? '')));
       }
+      results = results.slice(0, limit);
       cursor = -1;
     };
     this.next = () => {
