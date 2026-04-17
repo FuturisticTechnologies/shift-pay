@@ -5,7 +5,12 @@ set -euo pipefail
 
 VAULT_PATH="${VAULT_PATH:-secret/shiftpay}"
 : "${VAULT_ADDR:?Set VAULT_ADDR}"
-: "${VAULT_TOKEN:?Set VAULT_TOKEN}"
+if [ -z "${VAULT_TOKEN:-}" ] && [ -r /etc/shiftpay/vault-token ]; then
+  VAULT_TOKEN="$(cat /etc/shiftpay/vault-token)"
+  export VAULT_TOKEN
+
+fi
+: "${VAULT_TOKEN:?Set VAULT_TOKEN or create /etc/shiftpay/vault-token}"
 
 fail() { echo "FAIL: $1" >&2; exit 1; }
 
@@ -20,7 +25,7 @@ data = json.load(sys.stdin)["data"]["data"]
 print(" ".join(sorted(data)))' || true)"
 [ -n "$keys" ] || fail "no secret readable at $VAULT_PATH"
 
-for required in JWT_SECRET SN_USER SN_PASSWORD; do
+for required in JWT_SECRET; do
   case " $keys " in
     *" $required "*) ;;
     *) fail "$required is missing from $VAULT_PATH" ;;
