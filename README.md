@@ -767,3 +767,13 @@ It works only if the previous slot's container still exists. Each deploy keeps i
 - **Smoke test is basic.** It checks readiness only. Add real end-to-end checks
   once there are integration tests.
 - **Not yet run.** The first deploy to a real server is the test.
+
+## Track D — standing the app up on a second PDI
+
+**This repo is not an installer.** It holds widget source, Script Include source
+and a data seeder — not the schema. The tables, the columns, the portal pages and
+the widget *records* have to arrive some other way, and that way is an update set
+you export from the working instance. Do that first; nothing below works without
+it.
+
+Order matters here, because each step assumes the one above it.
