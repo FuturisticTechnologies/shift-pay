@@ -1,14 +1,30 @@
 #!/usr/bin/env bash
 # Start the new image in the idle slot, wait for it to be healthy, then stop the old slot (SP-98).
+# then stop (not remove) the old slot so rollback.sh can start it again
 set -euo pipefail
 
 IMAGE="$1"
 ENV_FILE=/etc/shiftpay/disbursal.env
 STATE=/var/lib/shiftpay/active-slot
+UPSTREAM_FILE=/etc/nginx/shiftpay-upstream.conf
 mkdir -p /var/lib/shiftpay
 
 ACTIVE="$(cat "$STATE" 2>/dev/null || echo none)"
 if [ "$ACTIVE" = "a" ]; then NEW=b; NEW_PORT=8082; OLD=a; else NEW=a; NEW_PORT=8081; OLD=b; fi
+
+point_upstream() {
+  local port="$1" previous
+  previous="$(cat "$UPSTREAM_FILE" 2>/dev/null || true)"
+  echo "server 127.0.0.1:$port;" | sudo tee "$UPSTREAM_FILE" >/dev/null
+  if ! sudo nginx -t >/dev/null 2>&1 || ! sudo nginx -s reload; then
+    echo "nginx rejected the new upstream; restoring the previous one." >&2
+    if [ -n "$previous" ]; then
+      echo "$previous" | sudo tee "$UPSTREAM_FILE" >/dev/null
+    fi
+    sudo nginx -s reload >/dev/null 2>&1 || true
+    return 1
+  fi
+}
 
 docker pull "$IMAGE"
 docker rm -f "disbursal-$NEW" 2>/dev/null || true
