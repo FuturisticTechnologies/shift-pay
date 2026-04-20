@@ -43,10 +43,13 @@ for i in $(seq 1 30); do
   sleep 5
 done
 
-# TODO (decision needed): point the load balancer at $NEW_PORT here.
-# Until that exists, traffic is not moved and this is NOT zero-downtime.
+if ! point_upstream "$NEW_PORT"; then
+  docker rm -f "disbursal-$NEW" >/dev/null
+  exit 1
+fi
+
 echo "$NEW" > "$STATE"
-if docker ps -aq -f "name=disbursal-$OLD" | grep -q .; then
-  docker stop "disbursal-$OLD" && docker rm "disbursal-$OLD"
+if docker inspect "disbursal-$OLD" >/dev/null 2>&1; then
+  docker stop "disbursal-$OLD" >/dev/null
 fi
 echo "Deployed $IMAGE to slot $NEW on port $NEW_PORT."
