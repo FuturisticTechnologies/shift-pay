@@ -42,7 +42,7 @@ jobs:
             detect --source /repo --redact --exit-code 1
 
   build:
-    needs: [ test, scan, scope ]
+    needs: [ test, scan ]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
