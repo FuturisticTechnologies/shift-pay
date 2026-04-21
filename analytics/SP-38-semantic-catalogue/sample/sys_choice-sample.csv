@@ -1,0 +1,8 @@
+name,element,value,label,inactive
+x_1995110_shift_0_shift_type,oc_role,none,None,false
+x_1995110_shift_0_shift_type,oc_role,grants_co,Grants CO,false
+x_1995110_shift_0_shift_type,oc_role,consumes_co,Consumes CO,false
+x_1995110_shift_0_shift_type,oc_role,legacy,Legacy,true
+x_1995110_shift_0_shift_type,day_category,regular,Regular,false
+x_1995110_shift_0_shift_type,day_category,off,Off,false
+x_1995110_shift_0_shift_type,day_category,holiday,Holiday,false
