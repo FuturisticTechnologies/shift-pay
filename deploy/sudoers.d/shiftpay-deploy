@@ -1,0 +1,3 @@
+# Install on the host with: sudo visudo -f /etc/sudoers.d/shiftpay-deploy
+# Lets the CI deploy user change nginx traffic and nothing else as root.
+deploy ALL=(root) NOPASSWD: /usr/sbin/nginx -t, /usr/sbin/nginx -s reload, /usr/bin/tee /etc/nginx/shiftpay-upstream.conf
