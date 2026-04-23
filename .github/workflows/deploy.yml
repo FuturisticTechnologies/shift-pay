@@ -104,6 +104,10 @@ jobs:
             ssh -i ~/.ssh/deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts -o BatchMode=yes \
               "$DEPLOY_USER@$DEPLOY_HOST" "$@"
               }
+      - name: Record the deployed image
+        if: success()
+        run: |
+          echo "Deployed \`$IMAGE\` to production at $(date -u +%Y-%m-%dT%H:%M:%SZ)." >> "$GITHUB_STEP_SUMMARY"
           for i in $(seq 1 12); do
             if ssh_run "curl -fsS http://127.0.0.1/actuator/health/readiness" | grep -q '"status":"UP"'; then
               echo "Smoke test passed."
