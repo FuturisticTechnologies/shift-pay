@@ -102,8 +102,8 @@ jobs:
         run: |
           ssh_run() {
             ssh -i ~/.ssh/deploy_key -o UserKnownHostsFile=~/.ssh/known_hosts -o BatchMode=yes \
-              "$DEPLOY_USER@$DEPLOY_HOST" "$@"
-              }
+              "$DEPLOY_USER@$DEPLOY_HOST" "$@"  
+                     }
       - name: Record the deployed image
         if: success()
         run: |
