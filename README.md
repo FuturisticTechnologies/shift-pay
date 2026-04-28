@@ -744,9 +744,20 @@ Recorded in [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md), 
 - Never fork the Script Includes. Two copies of payroll or entitlement maths will drift.
 
 ## Setup needed on Server and Github
-GitHub secrets: DISBURSAL_TEST_JWT_SECRET, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS, DEPLOY_USER, DEPLOY_HOST.
-GitHub environment production, with required reviewers if you want a manual approval.
-Server: Docker installed, docker login ghcr.io done once so it can pull the image, and /etc/shiftpay/disbursal.env holding JWT_SECRET.
+
+GitHub secrets: `DISBURSAL_TEST_JWT_SECRET`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_USER`, `DEPLOY_HOST`.
+
+GitHub environment `production`, with required reviewers if you want a manual approval.
+
+Server, once:
+
+- Docker installed, and `docker login ghcr.io` done so it can pull the image.
+- `/etc/shiftpay/disbursal.env` holding `JWT_SECRET`.
+- `/var/lib/shiftpay/` created. The deploy writes the active slot here.
+- nginx installed. Copy `deploy/nginx/disbursal.conf` to `/etc/nginx/conf.d/disbursal.conf`.
+- Create the upstream file the config includes, so `nginx -t` passes before the first deploy:
+  `echo "server 127.0.0.1:8081;" | sudo tee /etc/nginx/shiftpay-upstream.conf`
+- Install the sudo rule for the deploy user from `deploy/sudoers.d/shiftpay-deploy` with `sudo visudo -f /etc/sudoers.d/shiftpay-deploy`. Replace the user name in that file first, and check the paths with `which nginx tee`.
 
 ## Rolling back by hand
 
