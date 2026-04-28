@@ -767,16 +767,13 @@ On the server:
 sudo bash /path/to/deploy/rollback.sh
 ```
 
-This starts the previous slot, checks that it's healthy, and switches traffic back.
-It works only if the previous slot's container still exists. Each deploy keeps it
-(stopped) until the next deploy reuses that slot.
+This starts the previous slot, checks that it is healthy, points the nginx upstream at it, reloads nginx and stops the current slot. The previous slot's container must still exist. Each deploy stops the old slot rather than removing it, and the next deploy reuses that slot. The upstream switch needs the sudo rule from the setup section.
 
 ## Known limits
 
 - **One server.** Two slots on one host give zero-downtime restarts. They don't
   protect against the server itself failing.
-- **Smoke test is basic.** It checks readiness only. Add real end-to-end checks
-  once there are integration tests.
+- **Smoke test is basic.** It checks the readiness endpoint through nginx on port 80, so it confirms traffic reaches a healthy slot. Add real end-to-end checks once there are integration tests.
 - **Not yet run.** The first deploy to a real server is the test.
 
 ## Track D — standing the app up on a second PDI
