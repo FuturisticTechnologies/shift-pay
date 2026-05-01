@@ -21,7 +21,8 @@ every six months, and remove it when the reason no longer applies.
 ## Adding an entry
 
 1. Give it the next ID.
-2. Fill in every column. An entry with no owner or review date is not accepted. 
+2. Fill in every column. An entry with no owner or review date is not accepted.
+3. Reference the pull request or the AppCheck report it came from.
 4. Update `cross-scope-allowlist.json` in the same pull request, if it is an allowlist entry.
 
 ## Closing an entry
