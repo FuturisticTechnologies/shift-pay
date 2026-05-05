@@ -2,19 +2,30 @@
   "allowed": [
     {
       "table": "sys_user",
-      "used_by": ["Script Includes/ShiftPayAggregator.js", "Employee Calendar UI Widget", "Manager Approval UI Widget", "Reporting UI Widget"],
+      "used_by": [
+        "Script Includes/ShiftPayAggregator.js",
+        "Employee Calendar UI Widget",
+        "Manager Approval UI Widget",
+        "Reporting UI Widget"
+      ],
       "access": "read",
       "justification": "Platform user record. Read only, for names and first-name greetings. ShiftPay stores no copy of user data."
     },
     {
       "table": "cmn_schedule",
-      "used_by": ["Script Includes/ShiftPayCalendarRules.js"],
+      "used_by": [
+        "Script Includes/ShiftPayCalendarRules.js"
+      ],
       "access": "read",
       "justification": "Platform holiday schedule. Read only, and its sys_id is set in the x_shiftpay.holiday_schedule system property."
     },
     {
       "table": "cmn_schedule_span",
-      "used_by": ["Script Includes/ShiftPayCalendarRules.js"],
+      "used_by": [
+        "Script Includes/ShiftPayCalendarRules.js"
+      ],
       "access": "read",
       "justification": "Platform schedule spans, which hold the holiday dates for cmn_schedule. Read only."
     }
+  ]
+}
