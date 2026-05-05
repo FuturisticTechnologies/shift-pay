@@ -10,3 +10,10 @@ export function unapprovedByManager(timesheets) {
   }
   return counts;
 }
+
+/**
+ * Managers whose backlog is at or over the threshold (SP-260).
+ */
+export function thresholdBreaches(counts, threshold) {
+  return Object.keys(counts).filter(m => counts[m] >= threshold);
+}
