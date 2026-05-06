@@ -11,3 +11,9 @@ const timesheets = [
 test('only timesheets that are not yet approved are counted, per manager', () => {
   assert.deepEqual(unapprovedByManager(timesheets), { m1: 1, m2: 1 });
 });
+
+import { thresholdBreaches } from '../../tools/approvals/backlog.mjs';
+
+test('a manager exactly at the threshold raises the alert, one below does not', () => {
+  assert.deepEqual(thresholdBreaches({ m1: 5, m2: 4 }, 5), ['m1']);
+});
