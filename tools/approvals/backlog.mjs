@@ -17,3 +17,13 @@ export function unapprovedByManager(timesheets) {
 export function thresholdBreaches(counts, threshold) {
   return Object.keys(counts).filter(m => counts[m] >= threshold);
 }
+
+/**
+ * A manager missed the NF-4 reminder when they still have pending timesheets once the grace period
+ * after the reminder has passed (SP-260). Dates are YYYY-MM-DD.
+ */
+export function missedReminder(pendingCount, reminderSentOn, today, graceDays) {
+  if (pendingCount === 0 || !reminderSentOn) return false;
+  const days = (Date.parse(today) - Date.parse(reminderSentOn)) / 86400000;
+  return days >= graceDays;
+}
