@@ -1,0 +1,12 @@
+# Changes to deployed ShiftPay source, the scope allowlist and CI need review
+# before merge, Replace the owner below with a real GitHub team or user
+# that exists in the FuturisticTechnologies organisation.
+
+/Script\ Includes/                 @FuturisticTechnologies/shiftpay-reviewers
+/Employee\ Calendar\ UI\ Widget/   @FuturisticTechnologies/shiftpay-reviewers
+/Manager\ Approval\ UI\ Widget/    @FuturisticTechnologies/shiftpay-reviewers
+/Reporting\ UI\ Widget/            @FuturisticTechnologies/shiftpay-reviewers
+/Reports\ UI\ Widget/              @FuturisticTechnologies/shiftpay-reviewers
+/Landing\ Page\ UI\ Widget/        @FuturisticTechnologies/shiftpay-reviewers
+/tools/scope/                      @FuturisticTechnologies/shiftpay-reviewers
+/.github/                          @FuturisticTechnologies/shiftpay-reviewers
