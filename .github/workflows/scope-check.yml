@@ -18,4 +18,6 @@ jobs:
           node-version: "20"
       - name: Cross-scope table audit
         run: node tools/scope/check-scope.mjs
+      - name: Hardcoded sys_id check
+        run: node tools/scope/check-hardcoded-ids.mjs
 
