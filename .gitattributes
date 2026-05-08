@@ -1,3 +1,7 @@
 # Shell scripts must keep LF line endings, or Git Bash fails with "$'\r': command not found" (SP-99).
-*.sh text eol=lf
+tools/git-hooks/pre-commit text eol=lf
+
+git config core.hooksPath tools/git-hooks
+chmod +x tools/git-hooks/pre-commit
+git update-index --chmod=+x tools/git-hooks/pre-commit
 
