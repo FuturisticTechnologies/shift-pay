@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Block a commit that stages a secret (SP-99). Fails closed if no scanner is found.
+set -euo pipefail
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --redact --exit-code 1
+elif command -v docker >/dev/null 2>&1; then
+  docker run --rm -v "$(git rev-parse --show-toplevel):/repo" -w /repo \
+    zricethezav/gitleaks:v8.18.4 protect --staged --redact --exit-code 1
+else
+  echo "pre-commit: install gitleaks or Docker to scan staged changes." >&2
+  exit 1
+fi
