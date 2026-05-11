@@ -27,6 +27,7 @@ foreach ($check in $checks) {
     }
 }
 
+
 if ($failed -gt 0) {
     Write-Host "$failed scope check(s) failed. Fix them before you push." -ForegroundColor Red
     exit 1
