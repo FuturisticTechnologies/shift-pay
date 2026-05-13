@@ -1,4 +1,4 @@
-# Runbook: AppCheck and Certification Self-Test (SP-97)
+# Runbook: AppCheck and Certification Self-Test 
 
 This closes criterion 4 of SP-97, which CI cannot run. Run it on the
 release instance, not on a developer instance, and attach the report to the
