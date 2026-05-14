@@ -1,0 +1,51 @@
+query,source_table,field,status,used_by
+FactDays,x_1995110_shift_0_u_shift_submission,sys_id,key (kept for refresh),
+FactDays,x_1995110_shift_0_u_shift_submission,number,unused,
+FactDays,x_1995110_shift_0_u_shift_submission,u_user,used,relationship
+FactDays,x_1995110_shift_0_u_shift_submission,u_date,used,relationship
+FactDays,x_1995110_shift_0_u_shift_submission,u_shift_type,used,relationship
+FactDays,x_1995110_shift_0_u_shift_submission,u_comment,unused,
+FactPay,x_1995110_shift_0_shift_submission_summary,sys_id,key (kept for refresh),
+FactPay,x_1995110_shift_0_shift_submission_summary,u_user,used,relationship
+FactPay,x_1995110_shift_0_shift_submission_summary,u_period_type,used,measure On Call Shifts; measure Rate Drift Rows; measure Shifts At Zero Rate; measure Shifts Paid; measure Total Pay; measure Value At Current Rates; measure Weekend Shifts
+FactPay,x_1995110_shift_0_shift_submission_summary,u_period_start,used,relationship
+FactPay,x_1995110_shift_0_shift_submission_summary,u_year,unused,
+FactPay,x_1995110_shift_0_shift_submission_summary,u_month,unused,
+FactPay,x_1995110_shift_0_shift_submission_summary,u_shift_type,used,relationship
+FactPay,x_1995110_shift_0_shift_submission_summary,u_count,used,measure On Call Shifts; measure Shifts At Zero Rate; measure Shifts Paid; measure Value At Current Rates; measure Weekend Shifts
+FactPay,x_1995110_shift_0_shift_submission_summary,u_rate_snapshot,used,measure Rate Drift Rows; measure Shifts At Zero Rate
+FactPay,x_1995110_shift_0_shift_submission_summary,u_amount,used,measure Total Pay
+FactPay,x_1995110_shift_0_shift_submission_summary,u_currency,unused,
+DimShiftType,x_1995110_shift_0_shift_type,sys_id,key (kept for refresh),relationship
+DimShiftType,x_1995110_shift_0_shift_type,name,used,visual or filter
+DimShiftType,x_1995110_shift_0_shift_type,description,unused,
+DimShiftType,x_1995110_shift_0_shift_type,rate,used,measure Rate Drift Rows; measure Value At Current Rates
+DimShiftType,x_1995110_shift_0_shift_type,currency,unused,
+DimShiftType,x_1995110_shift_0_shift_type,active,unused,
+DimShiftType,x_1995110_shift_0_shift_type,color_hex,used,measure Shift Colour
+DimShiftType,x_1995110_shift_0_shift_type,oc_role,used,measure On Call Shifts
+DimShiftType,x_1995110_shift_0_shift_type,allow_weekday,unused,
+DimShiftType,x_1995110_shift_0_shift_type,allow_weekend_holiday,used,measure Weekend Shifts
+DimShiftType,x_1995110_shift_0_shift_type,day_category,unused,
+Timesheets,x_1995110_shift_0_monthly_timesheet,sys_id,key (kept for refresh),
+Timesheets,x_1995110_shift_0_monthly_timesheet,u_user,used,relationship
+Timesheets,x_1995110_shift_0_monthly_timesheet,u_year,used,measure Avg Days To Submit; measure Submitted After Window
+Timesheets,x_1995110_shift_0_monthly_timesheet,u_month,used,measure Avg Days To Submit; measure Submitted After Window
+Timesheets,x_1995110_shift_0_monthly_timesheet,u_submitted_on,used,measure Avg Approval Days; measure Avg Days To Submit; measure Never Submitted; measure Submitted After Window
+Timesheets,x_1995110_shift_0_monthly_timesheet,status,unused,
+Timesheets,x_1995110_shift_0_monthly_timesheet,approver,unused,
+Timesheets,x_1995110_shift_0_monthly_timesheet,actioned_on,used,measure Avg Approval Days
+Timesheets,x_1995110_shift_0_monthly_timesheet,manager_comment,unused,
+Entitlements,x_1995110_shift_0_shift_co_entitlement,sys_id,key (kept for refresh),
+Entitlements,x_1995110_shift_0_shift_co_entitlement,u_user,used,relationship; visual or filter
+Entitlements,x_1995110_shift_0_shift_co_entitlement,oc_date,used,measure Avg Days To Take CO; visual or filter
+Entitlements,x_1995110_shift_0_shift_co_entitlement,u_oc_entry,unused,
+Entitlements,x_1995110_shift_0_shift_co_entitlement,u_oc_window_end,used,measure CO Expiring Soon; measure CO Lapsed; visual or filter
+Entitlements,x_1995110_shift_0_shift_co_entitlement,u_co_date,used,measure Avg Days To Take CO; measure CO Consumed; measure CO Expiring Soon; measure CO Lapsed; measure CO Outstanding
+Entitlements,x_1995110_shift_0_shift_co_entitlement,u_co_entry,unused,
+DimUser,sys_user,sys_id,key (kept for refresh),relationship
+DimUser,sys_user,user_name,unused,
+DimUser,sys_user,name,used,visual or filter
+DimUser,sys_user,email,unused,
+DimUser,sys_user,manager,unused,
+DimUser,sys_user,active,unused,
