@@ -785,3 +785,107 @@ Recorded in [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md), 
 - When adding a widget option that names a table, mirror the default in `option-schema.json` **and** the `options.x || 'default'` fallback at the top of the server script.
 - New columns on this app's custom tables are created **without** the `u_` prefix.
 - Never fork the Script Includes. Two copies of payroll or entitlement maths will drift.
+
+# Secret management (SP-99)
+
+How ShiftPay secrets are kept out of the repository and handed to the app. Secrets live in a self-hosted Vault. The deploy host reads them and writes the API env file. Nothing secret is committed, printed or stored in CI.
+
+## What's where
+
+| Path | Purpose | Runs on |
+|---|---|---|
+| `policy-shiftpay.hcl` | Read-only policy for `secret/shiftpay` | Vault (once, by an admin) |
+| `enable-audit.sh` | Turns on Vault's file audit log | Vault (once, by an admin) |
+| `check-vault.sh` | Pre-deploy check: Vault unsealed and `JWT_SECRET` present. Prints key names only | Deploy host, via the workflow |
+| `load-env.sh` | Writes `/etc/shiftpay/disbursal.env` from Vault. Writes `JWT_SECRET` only | Deploy host, via the workflow |
+| `renew-token.sh` | Renews the deploy host's Vault token | Deploy host, daily from cron |
+| `rotate-jwt-secret.sh` | Writes a new `JWT_SECRET` version to Vault | Admin workstation or Vault host |
+| `backup.sh` | Backs up Vault data. See the script header for usage | Vault host |
+| `../git-hooks/pre-commit` | Blocks commits that stage a secret | Each developer's clone |
+
+## Environment variables
+
+| Variable | Default | Used by |
+|---|---|---|
+| `VAULT_ADDR` | none, required | All scripts that talk to Vault |
+| `VAULT_TOKEN` | none | Admin scripts. Host scripts read the token file instead |
+| `VAULT_PATH` | `secret/shiftpay` | Scripts that read or write the secret |
+| `TOKEN_FILE` | `/etc/shiftpay/vault-token` | `load-env.sh`, `renew-token.sh`, `check-vault.sh` |
+| `ENV_FILE` | `/etc/shiftpay/disbursal.env` | `load-env.sh` |
+| `AUDIT_FILE` | `/vault/logs/audit.log` | `enable-audit.sh` |
+
+Never put a token on the command line or in a CI variable. Host scripts read `TOKEN_FILE`.
+
+## One-time setup
+
+Run on the Vault host with an admin token.
+
+```bash
+vault policy write shiftpay tools/vault/policy-shiftpay.hcl
+VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN=<admin-token> bash tools/vault/enable-audit.sh
+```
+
+Create the deploy host's token. It's renewable for 32 days (768 hours) and orphaned, so it doesn't expire with its parent:
+
+```bash
+vault token create -policy=shiftpay -period=768h -orphan -format=json \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["auth"]["client_token"])' \
+  > /etc/shiftpay/vault-token
+chmod 600 /etc/shiftpay/vault-token
+```
+
+On the deploy host, put the renewal script in cron:
+
+```
+0 3 * * * VAULT_ADDR=http://127.0.0.1:8200 /opt/shiftpay/tools/vault/renew-token.sh >> /var/log/shiftpay-vault-renew.log 2>&1
+```
+
+Each developer runs once per clone, from the repository root:
+
+```bash
+git config core.hooksPath tools/git-hooks
+```
+
+## Deploy flow
+
+`deploy.yml` runs two steps on the host before the rolling deploy:
+
+1. `check-vault.sh`: Vault is reachable and unsealed, and `JWT_SECRET` exists at `secret/shiftpay`. The job fails if not.
+2. `load-env.sh`: writes `/etc/shiftpay/disbursal.env`, mode 600, from Vault.
+
+Both scripts are sent over SSH on stdin. The token stays on the host.
+
+## Rotating the JWT secret
+
+Rotation invalidates every token signed with the old key, so do all three steps in order:
+
+1. `VAULT_ADDR=... VAULT_TOKEN=<admin-token> bash tools/vault/rotate-jwt-secret.sh`
+2. On the deploy host: `VAULT_ADDR=  bash tools/vault/load-env.sh`
+3. Re-run the deploy workflow with **Run workflow** (`workflow_dispatch`) so the containers pick up the new value.
+
+The script never prints the new value.
+
+## Checking it works
+
+```bash
+VAULT_ADDR=http://127.0.0.1:8200 bash tools/vault/check-vault.sh
+```
+
+Expected output: `OK: Vault is unsealed and secret/shiftpay has all required keys: JWT_SECRET`.
+
+Check the audit log is growing, and confirm the renewal log shows `Vault token renewed.` each day.
+
+## If something breaks
+
+**The token has expired or is about to.** Create a new one as in the one-time setup, overwrite `/etc/shiftpay/vault-token`, and run `renew-token.sh` to confirm. Until this is done, deploys fail at `check-vault.sh`.
+
+**`check-vault.sh` says `JWT_SECRET is missing`.** The secret was never written, or it was written to a different path. Check `VAULT_PATH`.
+
+**The secret scan fails in CI.** It scans the full git history, not just the latest commit. Find the commit with `gitleaks detect --source . --verbose`, then remove the value from history before anything else. Rotate the secret too, because it's already been exposed.
+
+**The pre-commit hook blocks a commit that's a false positive.** Check the match first. If it's really not a secret, add an entry to `.gitleaks.toml` with a reason, rather than skipping the hook with `--no-verify`.
+
+## Known gaps
+
+- `deploy/db/etcd.env` is in git history. The history scrub is planned but not run, so the secret scan will fail until it is.
+- The app host is a single server. Vault's storage and unseal keys are not yet backed up off the host.
