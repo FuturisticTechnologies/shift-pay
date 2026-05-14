@@ -860,7 +860,7 @@ Both scripts are sent over SSH on stdin. The token stays on the host.
 Rotation invalidates every token signed with the old key, so do all three steps in order:
 
 1. `VAULT_ADDR=... VAULT_TOKEN=<admin-token> bash tools/vault/rotate-jwt-secret.sh`
-2. On the deploy host: `VAULT_ADDR=  bash tools/vault/load-env.sh`
+2. On the deploy host: `VAULT_ADDR=http://127.0.0.1:8200 bash tools/vault/load-env.sh`
 3. Re-run the deploy workflow with **Run workflow** (`workflow_dispatch`) so the containers pick up the new value.
 
 The script never prints the new value.
