@@ -1,0 +1,35 @@
+name: Scope audit (weekly)
+
+on:
+  schedule:
+    - cron: "0 6 *  1"   # Mondays at 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Cross-scope table audit
+        id: scope
+        run: node tools/scope/check-scope.mjs
+        continue-on-error: true
+      - name: Hardcoded sys_id check
+        id: ids
+        run: node tools/scope/check-hardcoded-ids.mjs
+        continue-on-error: true
+      - name: Report drift
+        if: steps.scope.outcome == 'failure' || steps.ids.outcome == 'failure'
+        run: |
+          echo "::error::Scope audit failed on main. Run tools/scope/run-scope-checks.ps1 locally and fix it."
+          exit 1
