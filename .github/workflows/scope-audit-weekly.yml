@@ -19,7 +19,7 @@ jobs:
           ref: main
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "40"
       - name: Cross-scope table audit
         id: scope
         run: node tools/scope/check-scope.mjs
