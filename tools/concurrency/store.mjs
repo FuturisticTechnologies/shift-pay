@@ -1,6 +1,7 @@
 /**
  * In-memory timesheet store for the concurrency test (SP-261). Each operation yields once before it
- * writes, so concurrent calls interleave the way they would against a real database.
+ * writes, so concurrent calls interleave the way they would against a real database. Approve checks
+ * the status again after the yield, because another manager may have approved in the meantime.
  */
 import { validTransition } from './transitions.mjs';
 
@@ -24,6 +25,7 @@ export function createStore() {
       const row = rows.get(id);
       if (!validTransition(row.status, 'approved')) return false;
       await tick();
+      if (!validTransition(row.status, 'approved')) return false;
       row.status = 'approved';
       approvalRows.push({ id, employee: row.employee, month: row.month, manager });
       return true;
