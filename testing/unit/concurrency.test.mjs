@@ -22,3 +22,12 @@ test('20 managers approving the same timesheet at once leave exactly one approva
   assert.equal(results.filter(Boolean).length, 1);
   assert.equal(s.approvals().length, 1);
 });
+
+test('an approved month cannot be edited', async () => {
+  const s = createStore();
+  s.add('t1', 'E1', '2026-10');
+  await s.submit('t1');
+  await s.approve('t1', 'm1');
+  assert.equal(await s.edit('t1', { hours: 9 }), false);
+  assert.equal(s.status('t1'), 'approved');
+});
