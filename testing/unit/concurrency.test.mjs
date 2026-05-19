@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validTransition, canEdit } from '../../tools/concurrency/transitions.mjs';
+import { createStore } from '../../tools/concurrency/store.mjs';
 
 test('submitted can be approved or rejected, approved goes nowhere', () => {
   assert.equal(validTransition('submitted', 'approved'), true);
@@ -11,4 +12,13 @@ test('submitted can be approved or rejected, approved goes nowhere', () => {
 test('only a draft or a rejected month can be edited', () => {
   assert.equal(canEdit('draft'), true);
   assert.equal(canEdit('approved'), false);
+});
+
+test('20 managers approving the same timesheet at once leave exactly one approval', async () => {
+  const s = createStore();
+  s.add('t1', 'E1', '2026-10');
+  await s.submit('t1');
+  const results = await Promise.all(Array.from({ length: 20 }, (_, i) => s.approve('t1', 'm' + i)));
+  assert.equal(results.filter(Boolean).length, 1);
+  assert.equal(s.approvals().length, 1);
 });
