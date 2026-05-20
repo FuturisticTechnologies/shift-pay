@@ -31,3 +31,14 @@ test('an approved month cannot be edited', async () => {
   assert.equal(await s.edit('t1', { hours: 9 }), false);
   assert.equal(s.status('t1'), 'approved');
 });
+
+test('an approved month cannot be resubmitted, and a rejected one can', async () => {
+  const s = createStore();
+  s.add('t1', 'E1', '2026-10');
+  await s.submit('t1');
+  await s.approve('t1', 'm1');
+  assert.equal(await s.submit('t1'), false);
+  s.add('t2', 'E2', '2026-10');
+  await s.submit('t2');
+  assert.equal(validTransition('rejected', 'submitted'), true);
+});
