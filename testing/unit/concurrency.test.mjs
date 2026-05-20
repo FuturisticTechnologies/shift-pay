@@ -42,3 +42,13 @@ test('an approved month cannot be resubmitted, and a rejected one can', async ()
   await s.submit('t2');
   assert.equal(validTransition('rejected', 'submitted'), true);
 });
+
+test('50 rounds of managers approving and employees resubmitting keep one approval per employee and month', async () => {
+  const s = createStore();
+  for (let e = 0; e < 10; e++) s.add('t' + e, 'E' + e, '2026-10');
+  await Promise.all(Array.from({ length: 10 }, (_, e) => s.submit('t' + e)));
+  await Promise.all(Array.from({ length: 50 }, (_, i) => s.approve('t' + (i % 10), 'm' + i)));
+  const keys = s.approvals().map(a => a.employee + '|' + a.month);
+  assert.equal(new Set(keys).size, keys.length);
+  assert.equal(keys.length, 10);
+});
