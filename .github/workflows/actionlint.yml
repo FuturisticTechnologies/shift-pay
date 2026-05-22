@@ -1,0 +1,26 @@
+name: Lint workflows
+
+on:
+  pull_request:
+    paths:
+      -
+  push:
+    branches: [dev]
+    paths:
+      -
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  actionlint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check workflow syntax
+        uses: raven-actions/actionlint@v2
+        with:
+          shellcheck: false
+          pyflakes: false
