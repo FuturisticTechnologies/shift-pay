@@ -7,11 +7,11 @@ on:
   push:
     branches: [dev]
     paths:
-      -
+      - "github/**"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents:
 
 jobs:
   actionlint:
