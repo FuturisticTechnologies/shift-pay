@@ -101,6 +101,7 @@
 
     if (isMonthLocked(data.year, data.month) && action !== 'submitMonth') {
       data.error = 'This month is already submitted and locked.';
+      gs.addErrorMessage(data.error);
       return;
     }
 
@@ -114,6 +115,7 @@
       var released = ENTITLEMENTS.releasePrevious(date, prevShift, newShift);
       if (!released.ok) {
         data.error = released.error;
+        gs.addErrorMessage(data.error);
         return;
       }
 
@@ -121,6 +123,7 @@
       var reserved = ENTITLEMENTS.reserveForNew(date, newShift, prevShift);
       if (!reserved.ok) {
         data.error = reserved.error;
+        gs.addErrorMessage(data.error);
         return;
       }
 
@@ -141,6 +144,7 @@
       var clReleased = ENTITLEMENTS.releasePrevious(clDate, clPrev, null);
       if (!clReleased.ok) {
         data.error = clReleased.error;
+        gs.addErrorMessage(data.error);
         return;
       }
       deleteDay(clDate);
