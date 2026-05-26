@@ -3,7 +3,7 @@ name: Lint workflows
 on:
   pull_request:
     paths:
-      -
+      - ".github/**"
   push:
     branches: [dev]
     paths:
