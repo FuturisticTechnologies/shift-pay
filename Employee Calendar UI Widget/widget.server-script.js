@@ -158,6 +158,7 @@
       // Only relevant while CO entitlement is enabled; otherwise they are ordinary shifts.
       if (ENTITLEMENTS.blocksBulk(bShift)) {
         data.error = 'This shift type cannot be applied in bulk — please log it on each date individually.';
+        gs.addErrorMessage(data.error);
         return;
       }
       var bDates = inp.dates || [];
