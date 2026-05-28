@@ -748,4 +748,4 @@ Recorded in [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md), 
 https://dev227442.service-now.com/shiftpay?id=shift_reports
 ```
 
-
+In-portal reporting, rendered by `shiftpay-reporting-ui`, 
