@@ -741,3 +741,11 @@ Recorded in [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md), 
 - When adding a widget option that names a table, mirror the default in `option-schema.json` **and** the `options.x || 'default'` fallback at the top of the server script.
 - New columns on this app's custom tables are created **without** the `u_` prefix.
 - Never fork the Script Includes. Two copies of payroll or entitlement maths will drift.
+
+### A3 — the reports page
+
+```
+https://dev227442.service-now.com/shiftpay?id=shift_reports
+```
+
+
