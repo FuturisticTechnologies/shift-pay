@@ -100,8 +100,7 @@
     if (action === 'loadMonth') return;
 
     if (isMonthLocked(data.year, data.month) && action !== 'submitMonth') {
-      data.error = 'This month is already submitted and locked.';
-      gs.addErrorMessage(data.error);
+      fail('This month is already submitted and locked.');
       return;
     }
 
@@ -114,16 +113,14 @@
       // --- Entitlement side-effects for removing prevShift ---
       var released = ENTITLEMENTS.releasePrevious(date, prevShift, newShift);
       if (!released.ok) {
-        data.error = released.error;
-        gs.addErrorMessage(data.error);
+        fail(released.error);
         return;
       }
 
       // --- Pre-check CO entitlement before writing ---
       var reserved = ENTITLEMENTS.reserveForNew(date, newShift, prevShift);
       if (!reserved.ok) {
-        data.error = reserved.error;
-        gs.addErrorMessage(data.error);
+        fail(reserved.error);
         return;
       }
 
@@ -173,6 +170,11 @@
     else if (action === 'submitMonth') {
       submitMonth(inp.year, inp.month);
     }
+  }
+
+  function fail(msg) {
+    data.error = msg;
+    gs.addErrorMessage(msg);
   }
 
 
