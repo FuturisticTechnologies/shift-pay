@@ -140,8 +140,7 @@
       // No new shift: passing null selects the "cannot clear" wording.
       var clReleased = ENTITLEMENTS.releasePrevious(clDate, clPrev, null);
       if (!clReleased.ok) {
-        data.error = clReleased.error;
-        gs.addErrorMessage(data.error);
+        fail(clReleased.error);
         return;
       }
       deleteDay(clDate);
@@ -154,8 +153,7 @@
       // CO and compound-OC must be logged individually (entitlement validation too complex for bulk).
       // Only relevant while CO entitlement is enabled; otherwise they are ordinary shifts.
       if (ENTITLEMENTS.blocksBulk(bShift)) {
-        data.error = 'This shift type cannot be applied in bulk — please log it on each date individually.';
-        gs.addErrorMessage(data.error);
+        fail('This shift type cannot be applied in bulk — please log it on each date individually.');
         return;
       }
       var bDates = inp.dates || [];
