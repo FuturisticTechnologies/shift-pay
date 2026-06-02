@@ -367,7 +367,7 @@
       if (!entries[y + '-' + pad(m + 1) + '-' + pad(d)]) missing++;
     }
     if (missing > 0) {
-      gs.addErrorMessage('Cannot submit: ' + missing + ' weekday(s) still unlogged.');
+      fail('Cannot submit: ' + missing + ' weekday(s) still unlogged.');
       return;
     }
 
