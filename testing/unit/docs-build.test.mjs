@@ -9,3 +9,13 @@ test('a release tag with a v prefix stamps the guide with the package version', 
 test('a tag that does not match the package version fails the build', () => {
   assert.throws(() => versionStamp('v1.2.1', '1.2.0'), /does not match/);
 });
+
+import { guidesToBuild } from '../../tools/docs/guides.mjs';
+
+test('a release with both guides builds them in order', () => {
+  assert.deepEqual(guidesToBuild(['docs/guides/admin-guide.md', 'docs/guides/user-guide.md']).length, 2);
+});
+
+test('a release missing the user guide fails the build', () => {
+  assert.throws(() => guidesToBuild(['docs/guides/admin-guide.md']), /user-guide/);
+});
