@@ -19,3 +19,11 @@ test('a release with both guides builds them in order', () => {
 test('a release missing the user guide fails the build', () => {
   assert.throws(() => guidesToBuild(['docs/guides/admin-guide.md']), /user-guide/);
 });
+
+import { htmlFor } from '../../tools/docs/render.mjs';
+
+test('the HTML fallback carries the version and escapes the guide text', () => {
+  const html = htmlFor('a < b', '1.2.0');
+  assert.match(html, /ShiftPay 1\.2\.0/);
+  assert.match(html, /a &lt; b/);
+});
