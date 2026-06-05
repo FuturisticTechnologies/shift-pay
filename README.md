@@ -741,3 +741,44 @@ Recorded in [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md), 
 - When adding a widget option that names a table, mirror the default in `option-schema.json` **and** the `options.x || 'default'` fallback at the top of the server script.
 - New columns on this app's custom tables are created **without** the `u_` prefix.
 - Never fork the Script Includes. Two copies of payroll or entitlement maths will drift.
+
+
+# Database high availability 
+
+The disbursal API connects to one address, the HAProxy host on port 5432. HAProxy
+sends traffic only to the node Patroni reports as primary. After a failover the
+app reconnects through the same address and no config change is needed.
+
+## Layout
+
+| Part | File | Runs on |
+|---|---|---|
+| Postgres + Patroni | `patroni.yml` (one copy per node) | three database servers |
+| Coordination store | etcd, three members | the same three servers |
+| Single endpoint | `haproxy.cfg` | a separate small host |
+| App settings | `DB_URL`, `DB_USER`, `DB_PASSWORD` | the disbursal API host, from Vault |
+
+## Setup order
+
+1. Install PostgreSQL 16 and etcd on the three database servers.
+2. Copy `patroni.yml` to each node, and set `name` and the addresses for that node.
+3. Fill the `REPLACE_FROM_VAULT` passwords on each node from Vault. Do not commit them.
+4. Start etcd on all three, then start Patroni on all three. One node becomes primary.
+5. Install HAProxy on its own host with `haproxy.cfg`, and set the three addresses to match.
+6. Point the app at `DB_URL=jdbc:postgresql://<haproxy-host>:5432/shiftpay`.
+
+## Testing a failover
+
+```bash
+DB_HOST=<haproxy-host> DB_USER=shiftpay PGPASSWORD=<from Vault> bash deploy/db/test-failover.sh
+```
+
+With no flags the script only reports the current primary. Add `CONFIRM=yes` to
+trigger a planned switchover. That moves the live primary, so run it outside
+business hours on a non-production copy first.
+
+## Limits
+
+- **Three nodes, one site.** This survives a server failure, not a site or rack outage.
+- **Not yet tested.** Run `test-failover.sh` on a lab copy before any production use.
+- **Backups are not covered.** HA is not a backup. A separate backup job is needed.
