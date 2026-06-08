@@ -3,13 +3,16 @@
 # With no flags it only reports the current primary. It moves the live primary
 # only when CONFIRM=yes is set.
 #
-#   DB_HOST=<haproxy-host> DB_USER=shiftpay PGPASSWORD=... bash deploy/db/test-failover.sh
+#   DB_HOST=<haproxy-host> DB_USER=shiftpay PGPASSWORD=... \
+#   PATRONI_USER=patroni PATRONI_PASSWORD=... bash deploy/db/test-failover.sh
 #   CONFIRM=yes ... bash deploy/db/test-failover.sh
 set -euo pipefail
 
 : "${DB_HOST:?Set DB_HOST to the HAProxy host}"
 : "${DB_USER:?Set DB_USER}"
 : "${PGPASSWORD:?Set PGPASSWORD from Vault}"
+: "${PATRONI_USER:?Set PATRONI_USER}"
+: "${PATRONI_PASSWORD:?Set PATRONI_PASSWORD from Vault}"
 export PGPASSWORD
 
 PATRONI_NODES="${PATRONI_NODES:-10.0.0.11 10.0.0.12 10.0.0.13}"
