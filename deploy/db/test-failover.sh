@@ -37,7 +37,7 @@ for node in $PATRONI_NODES; do
 done
 [ -n "$leader" ] || { echo "No primary found through Patroni." >&2; exit 1; }
 
-curl -fsS -X POST "http://$leader:8008/switchover" \
+curl -fsS -u "$PATRONI_USER:$PATRONI_PASSWORD" -X POST "http://$leader:8008/switchover" \
   -H 'Content-Type: application/json' -d "{\"leader\":\"$leader\"}" >/dev/null
 echo "Switchover requested from $leader. Waiting for the endpoint to follow the new primary."
 
