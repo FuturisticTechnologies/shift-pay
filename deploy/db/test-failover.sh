@@ -33,7 +33,7 @@ fi
 # Find the current leader through Patroni: only the primary answers /primary with 200.
 leader=""
 for node in $PATRONI_NODES; do
-  if curl -fsS "http://$node:8008/primary" >/dev/null 2>&1; then leader="$node"; break; fi
+  if curl -fsS -u "$PATRONI_USER:$PATRONI_PASSWORD" "http://$node:8008/primary" >/dev/null 2>&1; then leader="$node"; break; fi
 done
 [ -n "$leader" ] || { echo "No primary found through Patroni." >&2; exit 1; }
 
