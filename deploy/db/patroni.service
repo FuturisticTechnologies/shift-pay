@@ -1,0 +1,20 @@
+# Installed at /etc/systemd/system/patroni.service on each database node.
+# Patroni is installed with pip, so the binary path below may differ on your
+# system. Check it with: which patroni
+
+[Unit]
+Description=Patroni PostgreSQL cluster member
+After=network-online.target etcd.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=postgres
+Group=postgres
+ExecStart=
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
