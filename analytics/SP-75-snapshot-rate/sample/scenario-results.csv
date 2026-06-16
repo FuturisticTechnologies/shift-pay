@@ -1,0 +1,9 @@
+id,scenario,approved_or_design_rule,expected_rate,observed_rate,observed_amount,observed_count,verdict
+S1,control: nothing changes,unchanged,1500,1500,4500,3,matches
+S2,"shift type deactivated, rate unchanged",SP-75 approved: logged shifts keep their applicable rate after deactivation,1500,1500,4500,3,matches
+S3,rate changed while active,"design: a rate change is re-snapshotted on the next recompute (TEST-CASES, pricing)",600,600,1800,3,matches
+S4,shift type deactivated AND its rate changed,SP-75 approved: deactivation must not change the amount already worked,1500,600,1800,3,DIVERGES
+S5,"catalogue row deleted, snapshot on the old row intact",SP-80: a deleted type keeps the snapshot on the row being replaced,1500,1500,4500,3,matches
+S6,"catalogue row deleted, old snapshot is NULL",Geetha SP-75 comment: missing snapshot must not be recorded as a real rate,not a silent 0,0,0,3,DIVERGES: silent zero written
+S7,"catalogue row deleted, old snapshot genuinely 0",a genuine zero rate stays zero,0,0,0,3,matches
+S8,catalogue rate is not a number,corrupt catalogue value must not write NaN into payroll,finite amount or refusal,abc,NaN,3,DIVERGES: NaN written to payroll
