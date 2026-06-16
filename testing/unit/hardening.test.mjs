@@ -1,0 +1,14 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { drift } from '../../tools/hardening/drift.mjs';
+
+const baseline = JSON.parse(readFileSync(new URL('../../deploy/hardening/baseline.json', import.meta.url), 'utf8'));
+
+test('an instance that matches the baseline has no drift', () => {
+  assert.deepEqual(drift(baseline, JSON.parse(JSON.stringify(baseline))), []);
+});
+
+test('a session timeout changed on the instance is reported as drift', () => {
+  assert.deepEqual(drift(baseline, { ...baseline, sessionTimeoutMinutes: 240 }), ['sessionTimeoutMinutes']);
+});
