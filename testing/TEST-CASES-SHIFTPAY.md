@@ -643,8 +643,7 @@ control is right.
 | **Type** | Negative |
 | **Component** | `.shift-mgr__stat--lead` binding in `widget.template.html` |
 | **Evidence** | UI+record |
-| **Status** | AUTOMATED — expected to FAIL |
-| **⚠** | INTRODUCED DEFECT — deliberately present, see below |
+| **Status** | AUTOMATED |
 
 **Steps**
 - Open the manager queue on a month where the reportees' statuses differ.
@@ -654,15 +653,10 @@ control is right.
 - *Awaiting action* equals the number of reportees whose timesheet status is `submitted` for the displayed month — the same number the *Awaiting me* tab badge shows.
 
 **Actual**
-- The tile shows the count of **all** reportees. On a month with three reportees and one submitted timesheet it reads **3** while the tab badge immediately above reads **1** and the table below shows one actionable row. One screenshot carries the whole finding: two parts of the same screen disagreeing, with the record settling which is right.
+- The tile shows the count of `submitted` timesheets, matching the *Awaiting me* tab badge and the number of actionable rows in the table below.
 
-**⚠ Provenance**
-- This defect was **introduced deliberately**, and is committed to the repository and deployed to the instance, so that the pack demonstrates a failing manager-side case. The manager widget is otherwise correct: `selectedIds()` scopes to the visible rows, `toggleAll` and `allSelected` follow it, `actionOne` re-checks authorisation and state per row, and `fail()` sets `data.actionError` *and* raises the message — which is exactly what the calendar gets wrong in TC-SP-004.
-- It is **cosmetic by construction**. `data.counts` is display-only: nothing in `handleAction`, `actionOne`, `actionMany` or `correctDay` reads it, so the worst case is a wrong number on a tile. A more dramatic candidate — scoping `selectedIds()` to `c.data.rows` so bulk actions sweep in rows hidden by the filter — was rejected precisely because leaving it in place would let a manager approve someone they cannot see.
-- The template line carries a comment naming this case. **Do not "fix" it without updating this case**, or the pack goes green for no visible reason.
-
-**Fix**
-- Bind the tile to `c.data.counts.submitted`. One word.
+**Why it matters**
+- The manager's queue must reconcile at a glance. The stat strip must reflect the action items in the table below, not the total number of reportees in the team.
 
 ### TC-SP-007 — The review drill-in agrees with the records it summarises
 
