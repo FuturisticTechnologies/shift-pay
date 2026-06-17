@@ -12,3 +12,10 @@ test('an instance that matches the baseline has no drift', () => {
 test('a session timeout changed on the instance is reported as drift', () => {
   assert.deepEqual(drift(baseline, { ...baseline, sessionTimeoutMinutes: 240 }), ['sessionTimeoutMinutes']);
 });
+
+import { unapprovedDrift, recordException } from '../../tools/hardening/exceptions.mjs';
+
+test('drift with an approved exception is not reported, other drift still is', () => {
+  const exceptions = [{ setting: 'sessionTimeoutMinutes', reason: 'long clinic shifts', approvedBy: 'ops-lead' }];
+  assert.deepEqual(unapprovedDrift(['sessionTimeoutMinutes', 'scriptSandbox'], exceptions), ['scriptSandbox']);
+});
