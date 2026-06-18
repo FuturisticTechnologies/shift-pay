@@ -19,3 +19,7 @@ test('drift with an approved exception is not reported, other drift still is', (
   const exceptions = [{ setting: 'sessionTimeoutMinutes', reason: 'long clinic shifts', approvedBy: 'ops-lead' }];
   assert.deepEqual(unapprovedDrift(['sessionTimeoutMinutes', 'scriptSandbox'], exceptions), ['scriptSandbox']);
 });
+
+test('an exception with no approver is refused', () => {
+  assert.throws(() => recordException({ setting: 'scriptSandbox', reason: 'legacy widget' }), /approver/);
+});
