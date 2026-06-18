@@ -23,3 +23,10 @@ test('drift with an approved exception is not reported, other drift still is', (
 test('an exception with no approver is refused', () => {
   assert.throws(() => recordException({ setting: 'scriptSandbox', reason: 'legacy widget' }), /approver/);
 });
+
+import { renderDrift } from '../../tools/hardening/report.mjs';
+
+test('the report names the drifted setting with both values', () => {
+  const md = renderDrift({ sessionTimeoutMinutes: 30 }, { sessionTimeoutMinutes: 240 }, ['sessionTimeoutMinutes']);
+  assert.match(md, /sessionTimeoutMinutes: baseline 30, instance 240/);
+});
