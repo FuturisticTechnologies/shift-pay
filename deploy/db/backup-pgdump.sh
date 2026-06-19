@@ -19,3 +19,8 @@ OUT="$BACKUP_DIR/shiftpay-$(date -u +%Y%m%dT%H%M%SZ).dump"
 
 pg_dump -h "$DB_HOST" -p 5432 -U "$DB_USER" -d shiftpay -Fc -f "$OUT"
 
+# A dump that cannot be listed is not a backup. Fail loudly, and keep the old ones.
+pg_restore --list "$OUT" >/dev/null
+
+find "$BACKUP_DIR" -name 'shiftpay-*.dump' -mtime +"$RETENTION_DAYS" -delete
+echo "Backup written and verified: $OUT"
