@@ -30,8 +30,11 @@ bootstrap:
         wal_level: replica
         hot_standby: "on"
         hot_standby_feedback: "on"
+        max_connections: 200
         max_wal_senders: 10
         max_replication_slots: 10
+        wal_keep_size: 1028          # MB kept for standbys that fall behind
+        log_min_duration_statement: 1000   # log queries slower than 1 s
   initdb:
     - encoding: UTF8
     - data-checksums
