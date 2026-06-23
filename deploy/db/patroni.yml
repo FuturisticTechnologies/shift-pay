@@ -33,7 +33,7 @@ bootstrap:
         max_connections: 200
         max_wal_senders: 10
         max_replication_slots: 10
-        wal_keep_size: 1028          # MB kept for standbys that fall behind
+        wal_keep_size: 1024          # MB kept for standbys that fall behind
         log_min_duration_statement: 1000   # log queries slower than 1 s
   initdb:
     - encoding: UTF8
@@ -50,6 +50,7 @@ postgresql:
   connect_address: 10.0.0.11:5432
   data_dir: /var/lib/postgresql/data
   bin_dir: /usr/lib/postgresql/16/bin
+  pgpass: /tmp/pgpass0
   authentication:
     replication:
       username: replicator
@@ -62,7 +63,7 @@ postgresql:
   create_replica_methods:
     - basebackup
     basebackup:
-      max-rate: 100M
+      max-rate: 50M
       checkpoint: fast
 
 tags:
