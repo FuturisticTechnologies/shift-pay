@@ -63,7 +63,7 @@ postgresql:
   create_replica_methods:
     - basebackup
     basebackup:
-      max-rate: 50M
+      max-rate: 100M
       checkpoint: fast
 
 tags:
