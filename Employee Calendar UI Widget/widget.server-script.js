@@ -113,7 +113,7 @@
       // --- Entitlement side-effects for removing prevShift ---
       var released = ENTITLEMENTS.releasePrevious(date, prevShift, newShift);
       if (!released.ok) {
-        gs.addErrorMessage(released.error);
+        data.error = released.error;
         return;
       }
 
@@ -140,7 +140,7 @@
       // No new shift: passing null selects the "cannot clear" wording.
       var clReleased = ENTITLEMENTS.releasePrevious(clDate, clPrev, null);
       if (!clReleased.ok) {
-        gs.addErrorMessage(clReleased.error);
+        data.error = clReleased.error;
         return;
       }
       deleteDay(clDate);
