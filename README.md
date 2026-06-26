@@ -782,3 +782,38 @@ business hours on a non-production copy first.
 - **Three nodes, one site.** This survives a server failure, not a site or rack outage.
 - **Not yet tested.** Run `test-failover.sh` on a lab copy before any production use.
 - **Backups are not covered.** HA is not a backup. A separate backup job is needed.
+
+# ShiftPay database HA (SP-100)
+
+On-prem PostgreSQL high availability: three Patroni nodes, a three-node etcd
+cluster, and HAProxy in front. Applications connect to HAProxy on port 5432,
+which always routes to the current primary.
+
+## Files
+
+| File | Purpose |
+|------|---------|
+| `patroni.yml` | Config for one database node. Copy it to each server and change `name` and the `10.0.0.x` addresses. |
+| `patroni.service` | systemd unit that runs Patroni. |
+| `etcd.env` | etcd settings for each member. |
+| `haproxy.cfg` | Routes port 5432 to the node that answers `/primary` on port 8008. |
+| `sql/app-role.sql` | Creates the `shiftpay_app` role and the `shiftpay` database. |
+| `test-failover.sh` | Triggers a planned switchover. Dry run unless `CONFIRM=yes`. |
+| `backup-pgdump.sh` | Nightly `pg_dump -Fc` backup, verified and pruned. |
+
+## Secrets
+
+Every `REPLACE_FROM_VAULT` value is a password. Fill them in on each server
+from Vault. Never commit a real password. Patroni does not expand `${VARS}`
+in its YAML.
+
+## Backups
+
+`backup-pgdump.sh` writes a custom-format dump, checks it with
+`pg_restore --list`, and deletes dumps older than 14 days. Old dumps are kept
+if the new one fails verification.
+
+## Status
+
+Not yet run against a live cluster. Check `patroni.yml` with `patronictl`
+on a test cluster before use.
