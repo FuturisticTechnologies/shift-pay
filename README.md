@@ -807,6 +807,22 @@ Every `REPLACE_FROM_VAULT` value is a password. Fill them in on each server
 from Vault. Never commit a real password. Patroni does not expand `${VARS}`
 in its YAML.
 
+## Test a failover
+
+```powershell
+# Dry run: shows the leader and the switchover it would perform
+$env:PATRONI_USER = "patroni"
+$env:PATRONI_PASSWORD = "<from Vault>"
+bash deploy/db/test-failover.sh
+
+# Real switchover, only on a test cluster
+$env:CONFIRM = "yes"
+bash deploy/db/test-failover.sh
+```
+
+The script finds the leader by asking each node at `:8008/primary`. It then
+calls `/switchover` and waits up to 60 seconds for the new primary.
+
 ## Backups
 
 `backup-pgdump.sh` writes a custom-format dump, checks it with
