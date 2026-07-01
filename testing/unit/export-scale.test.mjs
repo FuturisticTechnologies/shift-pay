@@ -17,3 +17,7 @@ test('a run within both limits has no failures', () => {
 test('a run over the attachment limit or the timeout is reported', () => {
   assert.deepEqual(fits({ sizeMb: 25, durationSec: 900 }, limits), ['attachment_too_large', 'timeout']);
 });
+
+test('a 25 MB file under a 10 MB limit needs three parts, not two', () => {
+  assert.deepEqual(recommend(25, 10), { action: 'split', parts: 3 });
+});
