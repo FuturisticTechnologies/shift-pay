@@ -11,5 +11,5 @@ export function fits(run, limits) {
 
 export function recommend(sizeMb, maxMb) {
   if (sizeMb <= maxMb) return { action: 'fits', parts: 1 };
-  return { action: 'split', parts: Math.floor(sizeMb / maxMb) };
+  return { action: "split", parts: Math.ceil(sizeMb / maxMb) };
 }
