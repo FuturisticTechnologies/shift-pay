@@ -21,3 +21,10 @@ test('a run over the attachment limit or the timeout is reported', () => {
 test('a 25 MB file under a 10 MB limit needs three parts, not two', () => {
   assert.deepEqual(recommend(25, 10), { action: 'split', parts: 3 });
 });
+
+import { alertFor } from '../../tools/export-scale/alert.mjs';
+
+test('a run that errored out alerts the admin even with no limit breach', () => {
+  assert.equal(alertFor({ failures: [], error: 'worker crashed' }).to, 'admin');
+  assert.equal(alertFor({ failures: [] }), null);
+});
