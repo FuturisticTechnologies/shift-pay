@@ -43,14 +43,11 @@ api.controller = function ($scope) {
   // The first five filter the selected month. History is the odd one out: it
   // spans every month, so it has no count from data.counts and it ignores the
   // month picker entirely.
-  c.tabs = [
-    { key: 'submitted',    label: 'Awaiting me',   count: 'submitted' },
-    { key: 'approved',     label: 'Approved',      count: 'approved' },
-    { key: 'rejected',     label: 'Rejected',      count: 'rejected' },
-    { key: 'notSubmitted', label: 'Not submitted', count: 'notSubmitted' },
-    { key: 'all',          label: 'All',           count: 'all' },
-    { key: 'history',      label: 'History',       count: null }
-  ];
+  c.tabs = c.data.months.map(function(m) {
+    return { key: m.year + '-' + m.month, label: m.label, year: m.year, month: m.month };
+  });
+  c.filter = c.tabs[0].key;
+  c.statusFilter = 'all'; // New status filter
 
   var CURRENCY = { INR: '₹', USD: '$', GBP: '£', EUR: '€' };
 
@@ -67,10 +64,14 @@ api.controller = function ($scope) {
     // Selection is per view. Carrying it across tabs would let a manager
     // bulk-action rows they can no longer see, which is how accidents happen.
     c.clearSelection();
-    c.recalc();
-    // History is a whole-history query, so it is fetched the first time the tab
-    // is opened rather than on every load of the screen.
-    if (key === 'history' && !c.data.history && !c.saving) loadHistory();
+    
+    // Find the month data for the tab
+    var monthData = c.tabs.find(function(t) { return t.key === key; });
+    if (monthData) {
+      loadMonth(monthData.year, monthData.month);
+    } else {
+      c.recalc();
+    }
   };
 
   /** Re-fetch the decision log — it is stale as soon as anything is actioned. */

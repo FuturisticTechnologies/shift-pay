@@ -79,6 +79,16 @@
                                               : parseInt(now.getMonthLocalTime(), 10) - 1;
   data.monthLabel = monthLabel(data.year, data.month);
 
+  // Generate last 6 months for tabs
+  data.months = [];
+  var tempY = data.year;
+  var tempM = data.month;
+  for (var i = 0; i < 6; i++) {
+    data.months.push({ year: tempY, month: tempM, label: monthLabel(tempY, tempM) });
+    tempM--;
+    if (tempM < 0) { tempM = 11; tempY--; }
+  }
+
   // ── Who reports to me ────────────────────────────────────────────────────
   // Built before any action runs: it is both the queue's row set and the
   // authorisation set every write is checked against.
