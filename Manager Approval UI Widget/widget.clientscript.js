@@ -184,16 +184,7 @@ api.controller = function ($scope) {
              (r.employeeId || '').toLowerCase().indexOf(needle) !== -1;
     }
 
-    // History spans every month and has no per-month status filter, so it is
-    // derived separately and the queue list is emptied — nothing selectable,
-    // nothing actionable, no bulk bar.
-    if (c.filter === 'history') {
-      c.visible = [];
-      c.historyVisible = ((c.data && c.data.history) || []).filter(matches);
-      return;
-    }
-
-    c.historyVisible = [];
+    // Status filter
     var rows = (c.data && c.data.rows) || [];
     c.visible = rows.filter(function (r) {
       if (c.filter === 'notSubmitted') { if (r.status) return false; }
