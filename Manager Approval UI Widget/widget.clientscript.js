@@ -187,8 +187,8 @@ api.controller = function ($scope) {
     // Status filter
     var rows = (c.data && c.data.rows) || [];
     c.visible = rows.filter(function (r) {
-      if (c.filter === 'notSubmitted') { if (r.status) return false; }
-      else if (c.filter !== 'all')     { if (r.status !== c.filter) return false; }
+      if (c.statusFilter === 'notSubmitted') { if (r.status) return false; }
+      else if (c.statusFilter !== 'all')     { if (r.status !== c.statusFilter) return false; }
       return matches(r);
     });
   };
