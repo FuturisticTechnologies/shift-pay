@@ -191,6 +191,15 @@ api.controller = function ($scope) {
       else if (c.statusFilter !== 'all')     { if (r.status !== c.statusFilter) return false; }
       return matches(r);
     });
+
+    // Sync selection
+    var visibleIds = {};
+    for (var i = 0; i < c.visible.length; i++) {
+      visibleIds[c.visible[i].userId] = true;
+    }
+    for (var userId in c.selected) {
+      if (!visibleIds[userId]) delete c.selected[userId];
+    }
   };
 
   c.prevMonth = function () {
