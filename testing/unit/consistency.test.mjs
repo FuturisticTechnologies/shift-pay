@@ -1,0 +1,18 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { approvedWithoutApproval, rejectedWithoutComment, lockedGaps } from '../../tools/consistency/rules.mjs';
+
+test('an approved timesheet with no approval record is flagged', () => {
+  const ts = [{ id: 't1', status: 'approved' }, { id: 't2', status: 'approved' }];
+  assert.deepEqual(approvedWithoutApproval(ts, [{ timesheet: 't1' }]).map(t => t.id), ['t2']);
+});
+
+test('a rejection with no comment is flagged, a rejection with one is not', () => {
+  const ts = [{ id: 't1', status: 'rejected', manager_comment: '' }, { id: 't2', status: 'rejected', manager_comment: 'fix Tuesday' }];
+  assert.deepEqual(rejectedWithoutComment(ts).map(t => t.id), ['t1']);
+});
+
+test('a locked month with fewer logged days than expected is a gap', () => {
+  assert.deepEqual(lockedGaps([{ month: '2026-10', locked: true, loggedDays: 20, expectedDays: 22 }]).length, 1);
+  assert.equal(lockedGaps([{ month: '2026-09', locked: false, loggedDays: 1, expectedDays: 22 }]).length, 0);
+});
