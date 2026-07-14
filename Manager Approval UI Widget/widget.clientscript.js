@@ -97,11 +97,9 @@ api.controller = function ($scope) {
   };
 
   c.selectedIds = function () {
-    var ids = [], visible = c.visible || [];
-    // Derived from what is on screen, so a row filtered out of view can never
-    // be swept into a bulk action by a stale entry in the map.
-    for (var i = 0; i < visible.length; i++) {
-      if (visible[i].canAction && c.selected[visible[i].userId]) ids.push(visible[i].userId);
+    var ids = [];
+    for (var userId in c.selected) {
+      ids.push(userId);
     }
     return ids;
   };
