@@ -16,3 +16,17 @@ test('a locked month with fewer logged days than expected is a gap', () => {
   assert.deepEqual(lockedGaps([{ month: '2026-10', locked: true, loggedDays: 20, expectedDays: 22 }]).length, 1);
   assert.equal(lockedGaps([{ month: '2026-09', locked: false, loggedDays: 1, expectedDays: 22 }]).length, 0);
 });
+
+import { coWithoutEntitlement } from '../../tools/consistency/rules.mjs';
+
+test('a CO day with an entitlement for that employee on that date is not flagged', () => {
+  const days = [{ employee: 'E1', date: '2026-10-05', shift: 'consumes_co' }];
+  const ent = [{ employee: 'E1', date: '2026-10-05' }];
+  assert.equal(coWithoutEntitlement(days, ent).length, 0);
+});
+
+test('a CO day with no entitlement on that date is flagged', () => {
+  const days = [{ employee: 'E1', date: '2026-10-05', shift: 'consumes_co' }];
+  const ent = [{ employee: 'E1', date: '2026-09-01' }];
+  assert.equal(coWithoutEntitlement(days, ent).length, 1);
+});
