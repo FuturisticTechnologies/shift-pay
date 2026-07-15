@@ -23,3 +23,9 @@ export function exportedNotInRunLog(timesheets, runLog) {
   const logged = new Set(runLog.timesheets);
   return timesheets.filter(t => t.exported && !logged.has(t.id));
 }
+
+// CO day with an entitlement for the same employee on the same date. (Date is checked against the
+// entitlement's window in the scan; this first version matches on employee only.)
+export function coWithoutEntitlementFirst(days, entitlements) {
+  return days.filter(d => d.shift === 'consumes_co' && !entitlements.some(e => e.employee === d.employee));
+}
