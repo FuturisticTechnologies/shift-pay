@@ -102,6 +102,22 @@
     "section": "Behaviour"
   },
   {
+    "name": "enable_reminders",
+    "label": "Allow reminders to late reportees",
+    "type": "boolean",
+    "default": true,
+    "hint": "Shows the Not submitted tab with a Send reminder action. A reminder is an event the platform's notification picks up, and each reportee can be reminded once a day per month.",
+    "section": "Behaviour"
+  },
+  {
+    "name": "submission_window_days",
+    "label": "Days after month end to submit",
+    "type": "integer",
+    "default": 5,
+    "hint": "A timesheet is overdue once this many days have passed since the month ended; the Not submitted tab counts days from there. 0 to 31; anything else falls back to 5.",
+    "section": "Behaviour"
+  },
+  {
     "name": "enable_co_entitlement",
     "label": "Enable CO entitlement rules",
     "type": "boolean",
@@ -147,6 +163,14 @@
     "type": "string",
     "default": "x_1995110_shift_0_shift_day_change",
     "hint": "Table name. One row per manager correction to a day: user, date, previous_shift, new_shift, reason, changed_by, changed_on.",
+    "section": "Data"
+  },
+  {
+    "name": "reminder_table",
+    "label": "Reminder log table",
+    "type": "string",
+    "default": "x_1995110_shift_0_shift_reminder",
+    "hint": "Table name. One row per reminder sent: user, period (YYYY-MM), sent_by, sent_on. It is what limits a reportee to one reminder a day and shows the last reminder time.",
     "section": "Data"
   },
   {
