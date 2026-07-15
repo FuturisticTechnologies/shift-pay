@@ -114,7 +114,8 @@
 
   // Export is a client-side feature, so the server only says whether to offer it.
   // Anything but an explicit false/'false' leaves it on.
-  data.exportEnabled = !(options.enable_export === false || options.enable_export === 'false');
+  data.remindersEnabled = REMINDERS_ON;
+  data.exportEnabled =!(options.enable_export === false || options.enable_export === 'false');
 
   data.showPay = SHOW_PAY;
   data.pageSizes = PAGE_SIZES;
@@ -237,6 +238,21 @@
         return;
       }
       actionMany(ids, data.year, data.month, isReject ? 'rejected' : 'approved', bComment);
+    }
+
+    else if (action === 'sendReminder') {
+      var remErr = remindOne(inp.userId, data.year, data.month);
+      if (remErr) fail(remErr);
+      else gs.addInfoMessage('Reminder sent for ' + data.monthLabel + '.');
+    }
+
+    else if (action === 'bulkReminder') {
+      var remIds = inp.userIds || [];
+      if (!remIds.length) {
+        fail('Nothing selected.');
+        return;
+      }
+      remindMany(remIds, data.year, data.month);
     }
 
     else if (action === 'correctDay') {
@@ -434,6 +450,61 @@
     if (refusals.length) {
       fail((total - done) + ' could not be actioned — ' + refusals.join(' '));
     }
+    return done;
+  }
+
+  /**
+   * Remind one reportee that a month is still outstanding. Like actionOne it
+   * RETURNS its refusal rather than raising it, so the bulk path can fold many
+   * into one line. Every guard is server-side: the button being hidden or
+   * disabled in the template protects nothing.
+   *
+   *  - reportee only (a refusal that does not say whether the user exists)
+   *  - the month must really be outstanding: a submitted or approved timesheet
+   *    needs no nudge, and re-checking here defeats a stale screen
+   *  - one reminder per person per month per day
+   */
+  function remindOne(userId, y, m) {
+    if (!REMINDERS_ON) return 'Reminders are switched off.';
+    if (!isReportee(userId)) return nonReporteeRefusal(userId);
+
+    var ts = readTimesheets(userId, y, m)[userId];
+    if (ts && ts.status !== 'rejected') {
+      return 'That timesheet is already ' + ts.status + ', so there is nothing to remind.';
+    }
+
+    var prior = readReminders(userId, y, m)[userId];
+    if (prior && prior.raw.substring(0, 10) === todayKey()) {
+      return 'They were already reminded today (' + prior.display + ').';
+    }
+
+    var log = new GlideRecord(TABLE_REMIND);
+    log.initialize();
+    log.setValue('user',    userId);
+    log.setValue('period',  periodOf(y, m));
+    log.setValue('sent_by', USER_ID);
+    log.setValue('sent_on', new GlideDateTime());
+    log.insert();
+
+    // The platform's notification does the sending; parm1 is the month label.
+    var target = new GlideRecord('sys_user');
+    if (target.get(userId)) gs.eventQueue(REMINDER_EVENT, target, monthLabel(y, m), USER_ID);
+    return '';
+  }
+
+  /** Remind many; one summary line, never one message per person. */
+  function remindMany(userIds, y, m) {
+    var done = 0, refusals = [];
+    for (var i = 0; i < userIds.length; i++) {
+      var err = remindOne(userIds[i], y, m);
+      if (!err) { done++; continue; }
+      if (refusals.indexOf(err) === -1) refusals.push(err);
+    }
+    if (done) {
+      gs.addInfoMessage('Reminder sent to ' + done + (userIds.length > done ? ' of ' + userIds.length : '') +
+        ' reportee' + (done === 1 ? '' : 's') + ' for ' + data.monthLabel + '.');
+    }
+    if (refusals.length) fail((userIds.length - done) + ' not reminded — ' + refusals.join(' '));
     return done;
   }
 
