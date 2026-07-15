@@ -29,6 +29,7 @@ const REAL_TABLES = new Set([
   'x_1995110_shift_0_shift_submission_summary',
   'x_1995110_shift_0_shift_co_entitlement',
   'x_1995110_shift_0_shift_day_change',
+  'x_1995110_shift_0_shift_reminder',
 ]);
 
 const WIDGETS = fs
