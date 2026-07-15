@@ -41,6 +41,7 @@
   var TABLE_DAY   = options.shift_table      || 'x_1995110_shift_0_u_shift_submission';
   var TABLE_AUDIT = options.audit_table      || 'x_1995110_shift_0_shift_day_change';
   var TABLE_ENT   = options.entitlement_table || 'x_1995110_shift_0_shift_co_entitlement';
+  var TABLE_REMIND = options.reminder_table  || 'x_1995110_shift_0_shift_reminder';
   var MANAGER_FIELD = options.manager_field  || 'manager';
 
   // How many past decisions the History tab loads. Bounded on purpose: it is a
@@ -86,6 +87,13 @@
   var FLAG_COST_PCT       = intOption('variance_cost_pct', 20, 1, 500);
   var FLAG_BASELINE_MONTHS = intOption('variance_baseline_months', 3, 1, 12);
   var FLAG_MAX_RUN_DAYS   = intOption('variance_max_run_days', 10, 3, 31);
+
+  // Reminders to reportees who have not submitted. A timesheet is overdue once
+  // SUBMIT_WINDOW_DAYS have passed since the month ended. Same clamp-and-fall-back
+  // treatment as the other numeric options.
+  var REMINDERS_ON = !(options.enable_reminders === false || options.enable_reminders === 'false');
+  var SUBMIT_WINDOW_DAYS = intOption('submission_window_days', 5, 0, 31);
+  var REMINDER_EVENT = 'x_1995110_shift_0.timesheet_reminder';
 
   var USER_ID = gs.getUserID();
 
