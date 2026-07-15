@@ -596,6 +596,9 @@
     var summaries  = readSummaries(idList, y, m);
     var coverage   = readCoverage(idList, y, m);
     var corrected  = readCorrectionCounts(idList, y, m);
+    var reminders  = REMINDERS_ON ? readReminders(idList, y, m) : {};
+    var overdue    = overdueDays(y, m);
+    var today      = todayKey();
 
     for (var r = 0; r < reportees.length; r++) {
       var rep = reportees[r];
@@ -624,6 +627,16 @@
         canAction:      status === 'submitted'
       };
       if (SHOW_PAY) row.totalAmounts = moneyList(sum.money);
+
+      // Late = nothing with the manager to decide: never submitted, or rejected
+      // and back with the employee. Those are the people a reminder is for.
+      row.canRemind = REMINDERS_ON && (status === '' || status === 'rejected');
+      if (row.canRemind) {
+        var rem = reminders[rep.userId] || null;
+        row.daysOverdue    = overdue;
+        row.lastReminder   = rem ? rem.display : '';
+        row.remindedToday  = !!(rem && rem.raw.substring(0, 10) === today);
+      }
       out.rows.push(row);
 
       out.counts.all++;
@@ -1180,6 +1193,41 @@
   }
 
   function periodKey(userId, y, m) { return userId + '|' + y + '|' + m; }
+
+  // ── Reminders ────────────────────────────────────────────────────────────
+
+  /** 'YYYY-MM' (1-indexed month). A string, so the 0/1-index trap cannot bite the log. */
+  function periodOf(y, m) { return y + '-' + pad(m + 1); }
+
+  /** Today as 'YYYY-MM-DD' in the platform's stored (GMT) time. */
+  function todayKey() { return new GlideDateTime().toString().substring(0, 10); }
+
+  /**
+   * Whole days past the submission deadline (month end + the window), never
+   * negative: a month still inside its window, or not yet over, is 0 days late.
+   */
+  function overdueDays(y, m) {
+    var t = todayKey().split('-');
+    var todayMs = Date.UTC(parseInt(t[0], 10), parseInt(t[1], 10) - 1, parseInt(t[2], 10));
+    var deadlineMs = Date.UTC(y, m, daysInMonth(y, m)) + SUBMIT_WINDOW_DAYS * 86400000;
+    return Math.max(0, Math.floor((todayMs - deadlineMs) / 86400000));
+  }
+
+  /** Latest reminder per user for the month, one query for the team. */
+  function readReminders(idList, y, m) {
+    var map = {};
+    var gr = new GlideRecord(TABLE_REMIND);
+    gr.addQuery('user', 'IN', idList);
+    gr.addQuery('period', periodOf(y, m));
+    gr.orderByDesc('sent_on');
+    gr.query();
+    while (gr.next()) {
+      var uid = gr.getValue('user');
+      if (map[uid]) continue;   // newest first, so the first seen is the latest
+      map[uid] = { raw: gr.getValue('sent_on') || '', display: gr.getDisplayValue('sent_on') || '' };
+    }
+    return map;
+  }
 
   /** 'YYYY-MM' (1-indexed, as people write it) to a comparable month number, or null. */
   function ymIndex(v) {
