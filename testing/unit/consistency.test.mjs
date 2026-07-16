@@ -45,3 +45,11 @@ test('the scan links each finding to its record and does not change the snapshot
   assert.match(found[0].link, /sys_id=t1/);
   assert.equal(JSON.stringify(snapshot), before);
 });
+
+test('a timesheet exported but missing from the run log is flagged', () => {
+  const snapshot = {
+    timesheets: [{ id: 't9', status: 'approved', exported: true }],
+    approvals: [{ timesheet: 't9' }], months: [], days: [], entitlements: [], runLog: { timesheets: ['t1'] },
+  };
+  assert.deepEqual(scan(snapshot).map(f => f.rule), ['exported_not_in_run_log']);
+});
