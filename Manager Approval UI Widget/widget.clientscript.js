@@ -100,6 +100,66 @@ api.controller = function ($scope, $element, $timeout) {
     }
   };
 
+  // ───── Not submitted tab (reminders) ──────────────────────────────────────
+  // Rows come from the same data.rows as the queue; the server marks which are
+  // remindable (canRemind) and which were already reminded today. The server
+  // decides again on every send, so these checks only shape the screen.
+  c.lateRows = [];
+  c.lateSel  = {};
+  c.lateMonth = c.tabs[0].key;
+
+  c.openLate = function () {
+    if (c.saving) return;
+    c.filter = 'late';
+    c.clearSelection();
+    c.closeDetail();
+    c.lateSel = {};
+    c.recalc();
+  };
+
+  // Choosing a month here reloads the queue for it but stays on this tab.
+  c.setLateMonth = function () {
+    var t = c.tabs.filter(function (x) { return x.key === c.lateMonth; })[0];
+    if (t) { c.lateSel = {}; loadMonth(t.year, t.month); }
+  };
+
+  c.lateSelectable = function (row) { return !!(row && row.canRemind && !row.remindedToday); };
+
+  c.lateSelectedIds = function () { return Object.keys(c.lateSel); };
+
+  c.lateSelectableCount = function () {
+    return (c.lateRows || []).filter(c.lateSelectable).length;
+  };
+
+  c.toggleLate = function (row) {
+    if (!c.lateSelectable(row)) return;
+    if (c.lateSel[row.userId]) delete c.lateSel[row.userId];
+    else c.lateSel[row.userId] = true;
+  };
+
+  c.lateAllSelected = function () {
+    var n = c.lateSelectableCount();
+    return n > 0 && c.lateSelectedIds().length === n;
+  };
+
+  c.toggleLateAll = function () {
+    var select = !c.lateAllSelected();
+    c.lateSel = {};
+    if (select) (c.lateRows || []).forEach(function (r) { if (c.lateSelectable(r)) c.lateSel[r.userId] = true; });
+  };
+
+  c.sendReminder = function (row) {
+    if (!c.lateSelectable(row) || c.saving) return;
+    send({ action: 'sendReminder', userId: row.userId, year: c.data.year, month: c.data.month });
+  };
+
+  c.bulkRemind = function () {
+    var ids = c.lateSelectedIds();
+    if (!ids.length || c.saving) return;
+    send({ action: 'bulkReminder', userIds: ids, year: c.data.year, month: c.data.month },
+         function () { c.lateSel = {}; });
+  };
+
   // ───── History tab state ──────────────────────────────────────────────────
   c.hist = { from: '', to: '', decision: '', rows: [], meta: null, loaded: false };
 
@@ -364,6 +424,15 @@ api.controller = function ($scope, $element, $timeout) {
       return matches(r);
     });
     c.visible = sortRows(c.visible);
+
+    // The Not submitted tab: everyone a reminder is for in the loaded month. A
+    // pick survives only while its row is still remindable — after a send, the
+    // row reads "reminded today" and drops out of the selection.
+    c.lateRows = rows.filter(function (r) { return r.canRemind; });
+    for (var lid in c.lateSel) {
+      var lr = rows.filter(function (r) { return r.userId === lid; })[0];
+      if (!lr || !c.lateSelectable(lr)) delete c.lateSel[lid];
+    }
 
     // Cut the matching rows into pages. A filter, search or reload can leave the
     // current page past the end, so clamp rather than show an empty table.
@@ -1140,6 +1209,7 @@ api.controller = function ($scope, $element, $timeout) {
     try { window.localStorage.removeItem(storeKey()); } catch (e) { /* nothing to forget */ }
     var home = c.tabs[0];
     // Leaving History: its filters and loaded pages go with it.
+    if (c.filter === 'late') { c.filter = home.key; c.lateMonth = home.key; c.lateSel = {}; }
     if (c.filter === 'history') {
       c.filter = home.key;
       c.hist = { from: '', to: '', decision: '', rows: [], meta: null, loaded: false };
