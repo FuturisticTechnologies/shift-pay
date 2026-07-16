@@ -30,3 +30,18 @@ test('a CO day with no entitlement on that date is flagged', () => {
   const ent = [{ employee: 'E1', date: '2026-09-01' }];
   assert.equal(coWithoutEntitlement(days, ent).length, 1);
 });
+
+import { scan, linkFor } from '../../tools/consistency/scan.mjs';
+
+test('the scan links each finding to its record and does not change the snapshot', () => {
+  const snapshot = {
+    timesheets: [{ id: 't1', status: 'rejected', manager_comment: '' }],
+    approvals: [], months: [], days: [], entitlements: [], runLog: { timesheets: [] },
+  };
+  const before = JSON.stringify(snapshot);
+  const found = scan(snapshot);
+  assert.equal(found.length, 1);
+  assert.equal(found[0].rule, 'rejected_without_comment');
+  assert.match(found[0].link, /sys_id=t1/);
+  assert.equal(JSON.stringify(snapshot), before);
+});
