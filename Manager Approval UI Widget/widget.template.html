@@ -32,7 +32,7 @@
       </p>
     </div>
 
-    <div class="shift-mgr__headeractions" ng-if="c.data.canManage && c.filter !== 'history'">
+    <div class="shift-mgr__headeractions" ng-if="c.data.canManage && c.filter !== 'history' && c.filter !== 'late'">
       <select class="shift-mgr__select" ng-model="c.statusFilter" ng-change="c.onFilterChange()">
         <!-- Each count is the same data.counts value the stat strip shows, so the
              filter and the tile beside it cannot disagree. -->
@@ -73,6 +73,13 @@
         <span>{{t.label}}</span>
         <span class="shift-mgr__tabcount" ng-if="t.count">{{c.data.counts[t.count]}}</span>
       </button>
+      <button type="button" class="shift-mgr__tab shift-mgr__tab--late" ng-if="c.data.remindersEnabled"
+              ng-class="{'shift-mgr__tab--on': c.filter === 'late'}"
+              ng-click="c.openLate()" ng-disabled="c.saving"
+              role="tab" aria-selected="{{c.filter === 'late'}}">
+        <i class="fa fa-clock-o" aria-hidden="true"></i> Not submitted
+        <span class="shift-mgr__tabcount" ng-if="c.data.counts.notSubmitted">{{c.data.counts.notSubmitted}}</span>
+      </button>
       <!-- History spans every month, so it is its own tab rather than a month. -->
       <button type="button" class="shift-mgr__tab shift-mgr__tab--history"
               ng-class="{'shift-mgr__tab--on': c.filter === 'history'}"
@@ -84,7 +91,7 @@
 
     <!-- Queue: stat strip, toolbar, bulk bar, table, pager. Not shown on History,
          which has no month, no counts and nothing to approve. -->
-    <div ng-if="c.filter !== 'history'">
+    <div ng-if="c.filter !== 'history' && c.filter !== 'late'">
 
     <!-- Stat strip ============================================== -->
     <div class="shift-mgr__strip">
