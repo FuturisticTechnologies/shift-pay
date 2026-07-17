@@ -1589,3 +1589,22 @@
     display: none;
   }
 }
+
+/* =========================================================
+   Not submitted tab (SP-289)
+   ========================================================= */
+.shift-mgr__late .shift-mgr__histfilters {
+  align-items: center;
+}
+.shift-mgr__tab--late .shift-mgr__tabcount {
+  margin-left: 2px;
+}
+.shift-mgr__late .shift-mgr__row--sel {
+  background: var(--shift-bg-subtle);
+}
+@media (max-width: 767px) {
+  .shift-mgr__late .shift-mgr__histfilters .shift-mgr__btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
