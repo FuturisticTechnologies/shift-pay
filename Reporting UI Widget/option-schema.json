@@ -39,6 +39,14 @@
     "section": "Behaviour"
   },
   {
+    "name": "enable_export",
+    "label": "Allow report export",
+    "type": "boolean",
+    "default": true,
+    "hint": "Shows an Export menu with Download CSV and, for charts, Download PNG. The CSV holds the rows of the table shown beside the chart, for the active scope and span, and carries no money when pay amounts are hidden. Money is written one column per currency, never one mixed column.",
+    "section": "Behaviour"
+  },
+  {
     "name": "enable_co_entitlement",
     "label": "Enable CO entitlement rules",
     "type": "boolean",
