@@ -121,6 +121,11 @@
   // The team comparison is meaningless with a single person in scope.
   data.showTeam = SCOPE !== 'me';
 
+  // Export is built in the browser from what `data` already carries, so the
+  // server only says whether to offer it. Money is not re-sent or re-derived:
+  // when pay is withheld there is nothing in `data` for an export to leak.
+  data.exportEnabled = !(options.enable_export === false || options.enable_export === 'false');
+
 
   // ── Which months ─────────────────────────────────────────────────────────
   // Clamped, not merely parsed. The other widgets take the anchor month from
