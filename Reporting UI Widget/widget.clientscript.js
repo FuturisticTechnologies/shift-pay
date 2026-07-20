@@ -364,8 +364,35 @@ api.controller = function ($scope, $element, $timeout) {
     saveBlob(new Blob(['﻿' + c.exportCsv(c.tab)], { type: 'text/csv;charset=utf-8;' }), c.exportName('csv'));
   };
 
+  // PNG is offered only where a chart is actually on screen: the tabs with a
+  // canvas, and only once Chart.js has drawn into it. With the CDN blocked
+  // charts[tab] never exists, so this is false and the menu offers CSV alone.
+  c.canPng = function () {
+    var ch = charts[c.tab];
+    return !!(c.data.exportEnabled && ch && ch.canvas && ch.canvas.toDataURL);
+  };
+
+  c.downloadPng = function () {
+    c.exportOpen = false;
+    if (!c.canPng()) return;
+    var src = charts[c.tab].canvas;
+    // Chart.js canvases are transparent; paste onto white so the image is
+    // readable in a deck with a dark theme.
+    var flat = document.createElement('canvas');
+    flat.width = src.width;
+    flat.height = src.height;
+    var g = flat.getContext('2d');
+    g.fillStyle = '#FFFFFF';
+    g.fillRect(0, 0, flat.width, flat.height);
+    g.drawImage(src, 0, 0);
+    if (flat.toBlob) {
+      flat.toBlob(function (b) { if (b) saveBlob(b, c.exportName('png')); }, 'image/png');
+    }
+  };
+
   c.exportOpen = false;
   c.toggleExport = function () { c.exportOpen = !c.exportOpen; };
+  c.closeExport = function () { c.exportOpen = false; };
 
 
   // ───── Server round trips ─────────────────────────────────────────────────
