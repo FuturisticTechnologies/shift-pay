@@ -232,6 +232,142 @@ api.controller = function ($scope, $element, $timeout) {
   };
 
 
+  // ───── Export ─────────────────────────────────────────────────────────────
+  // The CSV is the paired table, row for row, built from `c.data` — the same
+  // object the template renders — so what is exported is what is shown, for the
+  // scope, span and month on screen. Nothing is re-queried: the scope was
+  // resolved server-side and `data` already holds only what this user may see.
+
+  /** One CSV cell. Quotes when needed and defuses spreadsheet formulas. */
+  function csvCell(v) {
+    var s = (v === null || v === undefined) ? '' : String(v);
+    if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  /**
+   * Append money columns to a table: one per currency, never one mixed column.
+   * `lists[i]` is row i's [{currency, amount}]. Does nothing when pay is hidden,
+   * so a withheld amount has no column to sit in even if it were present.
+   */
+  function addMoney(head, rows, lists) {
+    if (!c.data.showPay) return;
+    var cur = [], seen = {}, i, j;
+    for (i = 0; i < lists.length; i++) {
+      var l = lists[i] || [];
+      for (j = 0; j < l.length; j++) {
+        var k = l[j].currency || '';
+        if (!seen[k]) { seen[k] = true; cur.push(k); }
+      }
+    }
+    cur.forEach(function (k) { head.push('Cost (' + (k || 'no currency') + ')'); });
+    rows.forEach(function (row, idx) {
+      cur.forEach(function (k) {
+        var hit = (lists[idx] || []).filter(function (a) { return (a.currency || '') === k; })[0];
+        row.push(hit ? Math.round(Number(hit.amount) || 0) : '');
+      });
+    });
+  }
+
+  /** The tables behind one report, as [{head, rows}]. Mirrors the template. */
+  c.exportTables = function (tab) {
+    var d = c.data, head, rows, lists;
+
+    if (tab === 'trend') {
+      head = ['Month', 'Shifts', 'On-call']; if (d.showTeam) head.push('People');
+      rows = []; lists = [];
+      (d.trend || []).forEach(function (t) {
+        var r = [t.label, t.shifts, t.onCall]; if (d.showTeam) r.push(t.people);
+        rows.push(r); lists.push(t.amounts);
+      });
+      addMoney(head, rows, lists);
+      return [{ head: head, rows: rows }];
+    }
+    if (tab === 'mix') {
+      head = ['Shift type', 'Description', 'Shifts', 'Share %'];
+      rows = []; lists = [];
+      (d.mix || []).forEach(function (m) {
+        rows.push([m.name, m.description || '', m.count, c.share(m.count)]); lists.push(m.amounts);
+      });
+      addMoney(head, rows, lists);
+      return [{ head: head, rows: rows }];
+    }
+    if (tab === 'team') {
+      head = ['Person', 'Employee ID', 'Shifts', 'On-call', 'On-call share %'];
+      rows = []; lists = [];
+      (d.team || []).forEach(function (p) {
+        rows.push([p.name, p.employeeId || '', p.shifts, p.onCall, c.onCallShare(p)]); lists.push(p.amounts);
+      });
+      addMoney(head, rows, lists);
+      return [{ head: head, rows: rows }];
+    }
+    if (tab === 'activity') {
+      var a = d.activity || { months: [], rows: [] };
+      head = ['Person'].concat(a.months.map(function (m) { return m.label; }), ['Total', 'On-call']);
+      rows = a.rows.map(function (p) {
+        return [p.name].concat(p.heat.map(function (h) { return h.v; }), [p.total, p.onCall]);
+      });
+      return [{ head: head, rows: rows }];
+    }
+    if (tab === 'timeliness') {
+      head = ['Month', 'Days to submit', 'Days to decide', 'Submitted', 'Approved', 'Rejected'];
+      // A lag with nothing measured stays blank, never 0: a month nobody
+      // submitted did not have a zero-day turnaround.
+      rows = ((d.approval && d.approval.months) || []).map(function (m) {
+        return [m.label, m.submitLag, m.decisionLag, m.submitted, m.approved, m.rejected];
+      });
+      return [{ head: head, rows: rows }];
+    }
+    if (tab === 'co' && d.co) {
+      var out = [{ head: ['Measure', 'Count'], rows: [
+        ['Earned', d.co.earned], ['Used', d.co.consumed], ['Open', d.co.open], ['Expired unused', d.co.expired]
+      ] }];
+      if ((d.co.soon || []).length) {
+        out.push({ head: ['Person', 'On-call worked', 'Take by', 'Days left'], rows: d.co.soon.map(function (e) {
+          return [e.name, e.ocDate, e.windowEnd || '', e.daysLeft];
+        }) });
+      }
+      return out;
+    }
+    return [];
+  };
+
+  c.exportCsv = function (tab) {
+    var parts = c.exportTables(tab).map(function (t) {
+      return [t.head].concat(t.rows).map(function (r) { return r.map(csvCell).join(','); }).join('\r\n');
+    });
+    return parts.join('\r\n\r\n');
+  };
+
+  c.exportName = function (ext) {
+    var span = c.tab === 'trend' || c.tab === 'activity' ? '-' + c.data.trendMonths + 'm' : '';
+    return 'shiftpay-' + c.tab + '-' + c.data.scope + '-' + c.data.year + '-' +
+           (c.data.month < 9 ? '0' : '') + (c.data.month + 1) + span + '.' + ext;
+  };
+
+  function saveBlob(blob, name) {
+    if (window.navigator.msSaveBlob) { window.navigator.msSaveBlob(blob, name); return; }
+    var url = window.URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { window.URL.revokeObjectURL(url); }, 1000);
+  }
+
+  c.downloadCsv = function () {
+    c.exportOpen = false;
+    if (!c.data.exportEnabled) return;
+    // BOM so Excel reads names as UTF-8
+    saveBlob(new Blob(['﻿' + c.exportCsv(c.tab)], { type: 'text/csv;charset=utf-8;' }), c.exportName('csv'));
+  };
+
+  c.exportOpen = false;
+  c.toggleExport = function () { c.exportOpen = !c.exportOpen; };
+
+
   // ───── Server round trips ─────────────────────────────────────────────────
 
   function stepMonth(delta) {
