@@ -35,7 +35,7 @@ function controller(over = {}) {
     co: null
   }, over);
   const c = { options: {}, data, server: { get: () => ({ then() {} }) } };
-  api.controller.call(c, { $on() {}, $watch() {} }, [{ querySelector: () => null }], () => {});
+  api.controller.call(c, { $on() {}, $watch() {}, $evalAsync(fn) { fn(); } }, [{ querySelector: () => null, addEventListener() {} }], () => {});
   return c;
 }
 

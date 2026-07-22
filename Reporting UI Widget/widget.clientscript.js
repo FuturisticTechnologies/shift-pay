@@ -105,6 +105,7 @@ api.controller = function ($scope, $element, $timeout) {
 
   c.setTab = function (key) {
     if (c.tab === key) return;
+    c.exportOpen = false;
     c.tab = key;
     draw();
   };
@@ -921,6 +922,14 @@ api.controller = function ($scope, $element, $timeout) {
     return n + 'd';
   };
 
+
+  // A click anywhere outside the Export menu closes it, and so does a tab change.
+  $element[0].addEventListener('click', function (e) {
+    if (!c.exportOpen) return;
+    var t = e.target;
+    if (t && t.closest && t.closest('.shift-rep__exportwrap')) return;
+    $scope.$evalAsync(function () { c.exportOpen = false; });
+  });
 
   // ───── Initial draw ───────────────────────────────────────────────────────
   c.visibleTabs = computeTabs();
