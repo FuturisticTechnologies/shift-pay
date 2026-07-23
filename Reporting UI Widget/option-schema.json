@@ -39,6 +39,14 @@
     "section": "Behaviour"
   },
   {
+    "name": "manager_page_id",
+    "label": "Approvals page ID",
+    "type": "string",
+    "default": "manager_approval",
+    "hint": "Service Portal page ID of the Team Timesheet Approvals widget. Team rows, and the months in the timeliness table, link there as ?id=<page>&month=YYYY-MM&review=<user>. Only people who report to the viewer get a link, and the approvals page checks the reporting line again on arrival. Leave empty for no links. Letters, digits, underscore and hyphen only.",
+    "section": "Behaviour"
+  },
+  {
     "name": "enable_export",
     "label": "Allow report export",
     "type": "boolean",
