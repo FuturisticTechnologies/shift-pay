@@ -78,6 +78,15 @@
   data.showPay   = SHOW_PAY;
   data.coEnabled = CO_ENABLED;
 
+  // Page id for drill-through links. Whitelisted rather than trusted: it ends up
+  // in an href, so anything that is not a plain portal page id is dropped.
+  // Absent from the option (never saved) it takes the Landing page's default.
+  var MANAGER_PAGE = (function (raw) {
+    var v = trim(raw === undefined || raw === null ? 'manager_approval' : raw);
+    return /^[A-Za-z0-9_\-]+$/.test(v) ? v : '';
+  })(options.manager_page_id);
+  data.managerPage = MANAGER_PAGE;
+
   // The client injects this only if window.Chart is missing — see the client
   // script. Wiring a proper sp_js_include / sp_dependency makes it a no-op.
   data.chartLibUrl = trim(options.chart_lib_url) ||
