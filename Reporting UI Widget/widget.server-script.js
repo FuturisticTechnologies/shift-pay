@@ -242,6 +242,16 @@
     gr.addQuery(field, 'IN', SCOPE_IDS.join(','));
   }
 
+  /**
+   * May the viewer open this person's timesheet on the approvals page? Only a
+   * direct reportee. Offering the link to anyone else would be a dead end (the
+   * destination refuses a non-reportee), so it is withheld rather than shown
+   * and refused. The destination checks again; this is not the guard.
+   */
+  function reviewable(userId) {
+    return !!MANAGER_PAGE && reporteeIds.indexOf(userId) !== -1;
+  }
+
   function loadReporteeIds() {
     var ids = [];
     var gr = new GlideRecord('sys_user');
@@ -481,6 +491,7 @@
       rows[i].name       = p.name;
       rows[i].initials   = p.initials;
       rows[i].employeeId = p.employeeId;
+      rows[i].canReview  = reviewable(rows[i].userId);
     }
     return rows;
   }
@@ -500,7 +511,8 @@
   function buildActivity(rows, perUserMonth) {
     var months = [];
     for (var p = 0; p < WINDOW.periods.length; p++) {
-      months.push({ key: WINDOW.periods[p].key, label: WINDOW.periods[p].label });
+      months.push({ key: WINDOW.periods[p].key, label: WINDOW.periods[p].label,
+                    year: WINDOW.periods[p].y, month: WINDOW.periods[p].m });
     }
 
     var max = 0;
@@ -510,6 +522,7 @@
       for (var m = 0; m < cells.length; m++) if (cells[m] > max) max = cells[m];
       out.push({
         userId:     rows[i].userId,
+        canReview:  reviewable(rows[i].userId),
         name:       rows[i].name,
         initials:   rows[i].initials,
         employeeId: rows[i].employeeId,
@@ -605,6 +618,8 @@
       out.months.push({
         key:   WINDOW.periods[p].key,
         label: WINDOW.periods[p].label,
+        year:  WINDOW.periods[p].y,
+        month: WINDOW.periods[p].m,
         submitted: 0, approved: 0, rejected: 0,
         submitLag: null, decisionLag: null,
         _sLagSum: 0, _sLagN: 0, _dLagSum: 0, _dLagN: 0
