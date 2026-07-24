@@ -112,13 +112,36 @@ api.controller = function ($scope, $element, $timeout) {
 
   c.setScope = function (key) {
     if (key === c.data.scope) return;
-    reload({ scope: key });
+    // A new scope starts from everyone in it, so any single-person focus is dropped.
+    reload({ scope: key, person: '' });
   };
 
   c.setSpan = function (months) {
     if (months === c.data.trendMonths) return;
     reload({ months: months });
   };
+
+  // ───── Drill-through ──────────────────────────────────────────────────────
+  // Links are plain URLs to the approvals page; that page checks the reporting
+  // line again on arrival, so a hand-edited link gets a refusal, not a record.
+  // `month` here is 0-indexed like everywhere in the client; the URL is 1-indexed.
+
+  /** Approvals page for one person's month, or for a whole month when no person. */
+  c.reviewUrl = function (userId, year, month) {
+    if (!c.data.managerPage) return '';
+    var url = '?id=' + encodeURIComponent(c.data.managerPage) +
+              '&month=' + year + '-' + (month < 9 ? '0' : '') + (month + 1);
+    return userId ? url + '&review=' + encodeURIComponent(userId) : url;
+  };
+
+  /** A heatmap cell: show every tab for that person and month. */
+  c.focusCell = function (person, monthRow) {
+    if (c.loading || !person || !monthRow) return;
+    c.tab = 'trend';
+    reload({ person: person.userId, year: monthRow.year, month: monthRow.month });
+  };
+
+  c.clearFocus = function () { reload({ person: '' }); };
 
   c.prevMonth = function () { stepMonth(-1); };
   c.nextMonth = function () { stepMonth(1); };
@@ -419,7 +442,8 @@ api.controller = function ($scope, $element, $timeout) {
       scope:  c.data.scope,
       year:   c.data.year,
       month:  c.data.month,
-      months: c.data.trendMonths
+      months: c.data.trendMonths,
+      person: c.data.focus ? c.data.focus.userId : ''
     };
     for (var k in changes) payload[k] = changes[k];
 
