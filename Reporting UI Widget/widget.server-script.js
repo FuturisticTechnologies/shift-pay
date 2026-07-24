@@ -123,12 +123,20 @@
 
   // null means "no user filter" — the org scope, and the only scope that reaches
   // records belonging to nobody in particular.
-  var SCOPE_IDS = SCOPE === 'me'   ? [USER_ID]
+  // A drill-through can narrow the scope to one person (input.person). That is a
+  // request, like input.scope: it is honoured only for someone the scope already
+  // covers, and otherwise dropped with a warning, never widened.
+  var FOCUS = resolveFocus(input && input.person);
+  data.focus = FOCUS;
+
+  var SCOPE_IDS = FOCUS              ? [FOCUS.userId]
+                : SCOPE === 'me'   ? [USER_ID]
                 : SCOPE === 'team' ? reporteeIds
                 :                    null;
 
   // The team comparison is meaningless with a single person in scope.
-  data.showTeam = SCOPE !== 'me';
+  data.showTeam = SCOPE !== 'me' && !FOCUS;
+  data.canOpenQueue = !!MANAGER_PAGE && reporteeIds.length > 0;
 
   // Export is built in the browser from what `data` already carries, so the
   // server only says whether to offer it. Money is not re-sent or re-derived:
@@ -234,6 +242,27 @@
               '" without entitlement; fell back to own data.');
     }
     return 'me';
+  }
+
+  /**
+   * Resolve a drill-through's person against the scope already granted.
+   * Returns {userId, name} or null. The person must lie inside what the scope
+   * covers: yourself for 'me', a direct reportee for 'team', any real user for
+   * 'org' (which already sees everyone). Anything else is refused without
+   * saying whether the user exists.
+   */
+  function resolveFocus(requested) {
+    var id = trim(requested);
+    if (!id) return null;
+    var covered = SCOPE === 'me'   ? id === USER_ID
+                : SCOPE === 'team' ? reporteeIds.indexOf(id) !== -1
+                :                    true;
+    var gr = new GlideRecord('sys_user');
+    if (covered && gr.get(id)) {
+      return { userId: id, name: gr.getValue('name') || gr.getValue('user_name') || '' };
+    }
+    gs.warn('[ShiftPay] ' + USER_ID + ' asked to focus reporting on a person outside scope "' + SCOPE + '"; ignored.');
+    return null;
   }
 
   /** Apply the scope's user filter to a query. No-op for the org scope. */
