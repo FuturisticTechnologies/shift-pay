@@ -289,7 +289,10 @@
             <tr ng-repeat="p in c.data.team">
               <td>
                 <span class="shift-rep__avatar">{{p.initials}}</span>
-                <span class="shift-rep__cellk">{{p.name}}</span>
+                <a class="shift-rep__link shift-rep__cellk" ng-if="p.canReview"
+                   ng-href="{{c.reviewUrl(p.userId, c.data.year, c.data.month)}}"
+                   title="Open {{p.name}}'s {{c.data.monthLabel}} timesheet for review">{{p.name}}</a>
+                <span class="shift-rep__cellk" ng-if="!p.canReview">{{p.name}}</span>
                 <span class="shift-rep__cellsub" ng-if="p.employeeId">{{p.employeeId}}</span>
               </td>
               <td class="shift-rep__num">{{p.shifts}}</td>
@@ -348,12 +351,14 @@
                 <span class="shift-rep__cellk">{{p.name}}</span>
               </td>
               <td class="shift-rep__heatcell" ng-repeat="h in p.heat">
-                <span class="shift-rep__heatbox"
-                      ng-class="{'shift-rep__heatbox--strong': h.strong}"
-                      ng-style="h.style"
-                      title="{{p.name}} · {{c.data.activity.months[$index].label}} · {{h.v}} shifts">
+                <button type="button" class="shift-rep__heatbox"
+                        ng-class="{'shift-rep__heatbox--strong': h.strong}"
+                        ng-style="h.style"
+                        ng-click="c.focusCell(p, c.data.activity.months[$index])"
+                        ng-disabled="c.loading"
+                        title="{{p.name}} · {{c.data.activity.months[$index].label}} · {{h.v}} shifts — click to focus every report on this person and month">
                   {{h.v || ''}}
-                </span>
+                </button>
               </td>
               <td class="shift-rep__num shift-rep__num--total">{{p.total}}</td>
               <td class="shift-rep__num shift-rep__num--quiet">{{p.onCall}}</td>
@@ -428,7 +433,12 @@
           <tbody>
             <tr ng-repeat="m in c.data.approval.months"
                 ng-class="{'shift-rep__row--zero': !m.submitted && !m.approved && !m.rejected}">
-              <td class="shift-rep__cellk">{{m.label}}</td>
+              <td class="shift-rep__cellk">
+                <a class="shift-rep__link" ng-if="c.data.canOpenQueue"
+                   ng-href="{{c.reviewUrl('', m.year, m.month)}}"
+                   title="Open {{m.label}} in the approvals queue">{{m.label}}</a>
+                <span ng-if="!c.data.canOpenQueue">{{m.label}}</span>
+              </td>
               <td class="shift-rep__num">{{c.lagLabel(m.submitLag)}}</td>
               <td class="shift-rep__num shift-rep__num--quiet">{{c.lagLabel(m.decisionLag)}}</td>
               <td class="shift-rep__num shift-rep__num--quiet">{{m.submitted}}</td>
