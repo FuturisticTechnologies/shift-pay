@@ -86,3 +86,15 @@ describe('SP-290: report export', () => {
     assert.equal(controller({ exportEnabled: false }).canPng(), false);
   });
 });
+
+describe('SP-291: drill-through links', () => {
+  test('the URL month is 1-indexed and the user is encoded', () => {
+    const c = controller({ managerPage: 'manager_approval' });
+    assert.equal(c.reviewUrl('abc 1', 2026, 8), '?id=manager_approval&month=2026-09&review=abc%201');
+    assert.equal(c.reviewUrl('', 2026, 0), '?id=manager_approval&month=2026-01');
+  });
+
+  test('no approvals page configured means no link', () => {
+    assert.equal(controller({ managerPage: '' }).reviewUrl('u1', 2026, 8), '');
+  });
+});
