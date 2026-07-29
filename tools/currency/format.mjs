@@ -12,5 +12,5 @@ function group(intText, currency) {
 export function formatAmount(minor, currency) {
   const major = Math.trunc(Math.abs(minor) / 100);
   const frac = String(Math.abs(minor) % 100).padStart(2, '0');
-  return (minor < 0 ? '-' : '') + group(String(major), 'GBP') + '.' + frac;
+  return (minor < 0 ? '-' : '') + group(String(major), currency) + '.' + frac;
 }
