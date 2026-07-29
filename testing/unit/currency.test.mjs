@@ -8,3 +8,10 @@ for (const c of MATRIX) {
     assert.equal(formatAmount(c.minor, c.currency), c.text);
   });
 }
+
+import { convertMinor } from '../../tools/currency/round.mjs';
+
+test('a converted amount is rounded half up to the nearest minor unit', () => {
+  assert.equal(convertMinor(1, 0.5), 1);
+  assert.equal(convertMinor(100, 1.2345), 123);
+});
