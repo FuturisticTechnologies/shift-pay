@@ -3,5 +3,5 @@
  * minor unit, so a converted total is never a fraction of a paisa or cent.
  */
 export function convertMinor(amountMinor, rate) {
-  return Math.floor(amountMinor * rate);
+  return Math.round(amountMinor * rate);
 }
