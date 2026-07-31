@@ -15,3 +15,15 @@ test('a converted amount is rounded half up to the nearest minor unit', () => {
   assert.equal(convertMinor(1, 0.5), 1);
   assert.equal(convertMinor(100, 1.2345), 123);
 });
+
+import { pastTotalsUnchanged } from '../../tools/currency/history.mjs';
+
+test('a rate change that moves no closed month leaves every past total unchanged', () => {
+  const before = { '2026-08': 500000, '2026-09': 620000 };
+  assert.deepEqual(pastTotalsUnchanged(before, { ...before }, ['2026-08', '2026-09']), { unchanged: true, moved: [] });
+});
+
+test('a closed month whose total moved after a rate change is reported', () => {
+  const before = { '2026-08': 500000 };
+  assert.deepEqual(pastTotalsUnchanged(before, { '2026-08': 510000 }, ['2026-08']), { unchanged: false, moved: ['2026-08'] });
+});
