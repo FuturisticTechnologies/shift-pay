@@ -1,0 +1,26 @@
+{
+  "key": "SP-125",
+  "summary": "Re-running an export never double-counts",
+  "type": "Task",
+  "status": "Test",
+  "status_category": "In Progress",
+  "priority": "Highest",
+  "labels": ["backlog", "role-payroll-hr"],
+  "parent": {"key": "SP-108", "summary": "Payroll and HR export", "status": "To Do"},
+  "assignee": "Maram Divyamadhuri",
+  "qa_assignee": "Geetha Nallamada",
+  "description": "FR-X5 and AC-7: re-running a month regenerates and replaces the file and its log entry instead of adding pay lines. Amounts stay on the summary snapshot and filter to month rows, or the clipped week rows double-count.",
+  "development": {
+    "branches": [{"count": 1, "source": "GitHub", "last_updated": "2026-11-30"}],
+    "pull_requests": [],
+    "note": "A branch is linked. No pull request is recorded in the Development panel."
+  },
+  "approval_trail": [
+    {"date": "2026-11-06", "by": "Maram Divyamadhuri", "text": "Reviewing FR-X5 and AC-7 against the existing export implementation"},
+    {"date": "2026-11-12", "by": "Maram Divyamadhuri", "text": "Development complete; ready for functional testing"},
+    {"date": "2026-11-24", "by": "Maram Divyamadhuri", "text": "Assigned to QA with seven scenarios (run, re-run, log entry, snapshot, month filter, clipped weeks, repeated re-runs)"},
+    {"date": "2026-11-24", "by": "Geetha Nallamada", "text": "Acknowledged; will validate and report discrepancies"}
+  ],
+  "qa_results_recorded": false,
+  "snapshot_note": "Recorded from Jira on 2026-12-03. No QA result is recorded on the ticket after the acknowledgment on 2026-11-24."
+}
