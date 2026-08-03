@@ -320,6 +320,28 @@ api.controller = function ($scope, $element, $timeout) {
     });
   };
 
+  c.onCellKeydown = function ($event, cell) {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf($event.key) !== -1) {
+      $event.preventDefault();
+      var idx = cell.idx;
+      var newIdx = idx;
+      switch ($event.key) {
+        case 'ArrowUp':    newIdx = idx - 7; break;
+        case 'ArrowDown':  newIdx = idx + 7; break;
+        case 'ArrowLeft':  newIdx = idx - 1; break;
+        case 'ArrowRight': newIdx = idx + 1; break;
+      }
+      
+      if (newIdx >= 0 && newIdx < c.cells.length) {
+          var nextCell = c.cells[newIdx];
+          if (nextCell.inMonth) {
+              var el = $element[0].querySelector('.shift-cell[data-idx="' + newIdx + '"]');
+              if (el) el.focus();
+          }
+      }
+    }
+  };
+
   c.onKeydown = function ($event) {
     if ($event.key === 'Escape') {
       if (c.dropdownOpen)      { c.dropdownOpen = false; }

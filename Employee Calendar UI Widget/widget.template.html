@@ -134,6 +134,7 @@
       <div class="shift-cal__grid">
         <button type="button"
                 class="shift-cell"
+                data-idx="{{cell.idx}}"
                 ng-repeat="cell in c.cells track by cell.idx"
                 ng-class="{
                   'shift-cell--outside':  !cell.inMonth,
