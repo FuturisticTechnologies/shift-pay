@@ -147,7 +147,8 @@
                 }"
                 ng-style="cell.shift && {'background-color': c.shiftTypes[cell.shift].colorSoft}"
                 ng-disabled="c.locked || (!cell.inMonth)"
-                ng-click="c.onCellClick(cell, $event)">
+                ng-click="c.onCellClick(cell, $event)"
+                ng-keydown="c.onCellKeydown($event, cell)">
 
           <span class="shift-cell__top">
             <span class="shift-cell__date" ng-bind="cell.day"></span>
