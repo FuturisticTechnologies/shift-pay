@@ -155,7 +155,10 @@
 
     else if (action === 'bulkSave') {
       var bShift = inp.shift;
-      if (!isValidShift(bShift)) return;
+      if (!isValidShift(bShift)) {
+        fail('That shift is not valid — nothing was saved.');
+        return;
+      }
       // CO and compound-OC must be logged individually (entitlement validation too complex for bulk).
       // Only relevant while CO entitlement is enabled; otherwise they are ordinary shifts.
       if (ENTITLEMENTS.blocksBulk(bShift)) {
