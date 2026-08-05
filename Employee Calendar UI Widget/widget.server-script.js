@@ -106,7 +106,10 @@
 
     if (action === 'saveDay') {
       var date = inp.date, newShift = inp.shift;
-      if (!date || !newShift || !isValidShift(newShift)) return;
+      if (!date || !newShift || !isValidShift(newShift)) {
+        fail('That shift or date is not valid — nothing was saved.');
+        return;
+      }
 
       var prevShift = getPrevShift(date);
 
@@ -135,7 +138,10 @@
 
     else if (action === 'clearDay') {
       var clDate = inp.date;
-      if (!clDate) return;
+      if (!clDate) {
+        fail('No date was given — nothing was cleared.');
+        return;
+      }
       var clPrev = getPrevShift(clDate);
       // No new shift: passing null selects the "cannot clear" wording.
       var clReleased = ENTITLEMENTS.releasePrevious(clDate, clPrev, null);
