@@ -123,7 +123,8 @@ api.controller = function ($scope, $element, $timeout) {
   c.saveError           = '';
   c.bulkError           = '';
   c.copyError           = '';
-  c.legendOpen          = false;
+  c.submitError         = '';
+  c.legendOpen         = false;
   c.dropdownOpen        = false;
   c.groupedDropdownList = [];
 
@@ -218,6 +219,23 @@ api.controller = function ($scope, $element, $timeout) {
     // wait for popover to be inserted, then measure
     $timeout(function () { positionPopover($event.currentTarget); });
   };
+
+  /**
+   * A refused action: show the server's message where the user is looking and
+   * stop. Nothing is closed, cleared or repainted as though the write landed.
+   * The entries/comments/allowed lists are re-synced from the response because
+   * a refusal returns the current stored state, and the screen may be stale
+   * (that is often why the server refused).
+   */
+  function fail(field, d) {
+    c[field] = d.error;
+    c.saving = false;
+    c.data.allowedShifts = d.allowedShifts || c.data.allowedShifts;
+    c.data.entries       = d.entries       || c.data.entries;
+    c.data.comments      = d.comments      || c.data.comments;
+    patchMapsFromData();
+    c.refresh();
+  }
 
   c.closePopover = function () {
     c.openCellKey  = null;
