@@ -58,6 +58,19 @@
         data.coNextExpiry = open[i].window_end;
       }
     }
+
+    // Check if expiring soon (within 3 days)
+    var today = new Date();
+    var d = new Date(today.getTime());
+    d.setDate(d.getDate() + 3);
+    var y = d.getFullYear();
+    var m = (d.getMonth() + 1);
+    var day = d.getDate();
+    var expiryThreshold = y + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+
+    if (data.coNextExpiry && data.coNextExpiry <= expiryThreshold) {
+      data.isExpiringSoon = true;
+    }
   }
 
   function pageUrl(value, fallback) {
