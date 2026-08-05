@@ -255,8 +255,7 @@ api.controller = function ($scope, $element, $timeout) {
       comment: c.draftComment || ''
     }).then(function (r) {
       if (r.data.error) {
-        c.saving   = false;
-        c.saveError = r.data.error;
+        fail('saveError', r.data);
         return;
       }
       c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
@@ -275,8 +274,7 @@ api.controller = function ($scope, $element, $timeout) {
     c.saving = true;
     c.server.get({ action: 'clearDay', date: c.openCellKey }).then(function (r) {
       if (r.data.error) {
-        c.saving    = false;
-        c.saveError = r.data.error;
+        fail('saveError', r.data);
         return;
       }
       c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
