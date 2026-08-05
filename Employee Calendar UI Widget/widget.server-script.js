@@ -366,7 +366,10 @@
   function submitMonth(y, m) {
     var ts = readTimesheet(y, m);
     // Already with the manager, or already approved — nothing to do.
-    if (ts.exists && ts.status !== 'rejected') return;
+    if (ts.exists && ts.status !== 'rejected') {
+      fail('This month has already been submitted.');
+      return;
+    }
 
     var entries = readMonthEntries(y, m);
     var missing = 0, dim = daysInMonth(y, m);
@@ -385,7 +388,10 @@
       // Resubmitting after a rejection: reuse the row and clear the old
       // decision, so one month never has two timesheet rows. The manager must
       // act again — a resubmission restarts the approval step.
-      if (!gr.get(ts.sysId)) return;
+      if (!gr.get(ts.sysId)) {
+        fail('Cannot resubmit: the timesheet record could not be found.');
+        return;
+      }
       gr.setValue('status',          'submitted');
       gr.setValue('approver',        '');
       gr.setValue('actioned_on',     '');
