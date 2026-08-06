@@ -327,8 +327,7 @@ api.controller = function ($scope, $element, $timeout) {
     c.saving = true;
     c.server.get({ action: 'bulkSave', dates: dates, shift: shiftKey }).then(function (r) {
       if (r.data.error) {
-        c.saving    = false;
-        c.bulkError = r.data.error;
+        fail('bulkError', r.data);
         return;
       }
       c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
