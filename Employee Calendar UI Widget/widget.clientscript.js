@@ -309,11 +309,11 @@ api.controller = function ($scope, $element, $timeout) {
     c.saving = true;
     c.copyError = '';
     c.server.get({ action: 'copyPreviousMonth', year: c.year, month: c.month }).then(function (r) {
-      c.saving = false;
       if (r.data.error) {
-        c.copyError = r.data.error;
+        fail('copyError', r.data);
         return;
       }
+      c.saving = false;
       c.data          = r.data;
       patchMapsFromData();
       c.refresh();
