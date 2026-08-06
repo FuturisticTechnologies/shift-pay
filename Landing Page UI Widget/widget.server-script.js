@@ -38,6 +38,7 @@
   data.coBalanceTitle = options.co_balance_title || 'Compensatory off';
   data.coBalance      = 0;
   data.coNextExpiry   = '';
+  data.isExpiringSoon = false;
 
   if (CO_ENABLED) {
     var rules = new ShiftPayCalendarRules({
