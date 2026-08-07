@@ -124,7 +124,7 @@ api.controller = function ($scope, $element, $timeout) {
   c.bulkError           = '';
   c.copyError           = '';
   c.submitError         = '';
-  c.legendOpen         = false;
+  c.legendOpen          = false;
   c.dropdownOpen        = false;
   c.groupedDropdownList = [];
 
@@ -167,6 +167,9 @@ api.controller = function ($scope, $element, $timeout) {
     c.selected = {};
     c.bulkMode = false;
     c.saving = true;
+    c.copyError = '';
+    c.bulkError = '';
+    c.submitError = '';
     c.server.get({ action: 'loadMonth', year: y, month: m }).then(function (r) {
       c.saving       = false;
       c.data         = r.data;
