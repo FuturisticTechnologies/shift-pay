@@ -7,10 +7,12 @@ import * as SP from '../lib/shiftpay';
 /**
  * The executable ShiftPay test cases.
  *
- * Nine of the thirty-five in TEST-CASES-SHIFTPAY.md. **Three of them are
- * expected to fail** — TC-SP-004 and TC-SP-005 on real defects, TC-SP-009 on a
- * deliberately introduced one. A red run here is a correct run; see the pack
- * README before "fixing" anything.
+ * Nine of the thirty-five in TEST-CASES-SHIFTPAY.md. **Two of them are
+ * expected to fail** — TC-SP-005 on a real defect, TC-SP-009 on a deliberately
+ * introduced one. TC-SP-004 was a third until SP-164 fixed it in source; it now
+ * passes against a redeployed widget and fails against one that has not been
+ * redeployed. A red run here is a correct run; see the pack README before
+ * "fixing" anything.
  *
  * Every case is read-only or self-reversing. Writes go only to the signed-in
  * account's own calendar, in a future unsubmitted month, and are undone in the

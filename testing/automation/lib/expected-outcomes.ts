@@ -21,7 +21,7 @@ export type Outcome = 'pass' | 'fail';
 
 export interface Expectation {
   outcome: Outcome;
-  /** Why, in one line. Only meaningful for the three that fail. */
+  /** Why, in one line. Only meaningful for the two that fail. */
   because?: string;
   /** The board item tracking it, so a red case leads somewhere. */
   ticket?: string;
