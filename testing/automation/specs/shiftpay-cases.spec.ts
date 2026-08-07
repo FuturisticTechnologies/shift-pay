@@ -432,7 +432,8 @@ test('TC-SP-003 — The CO entitlement lifecycle, end to end', async ({ page }) 
 
   ev.step('Attempt to clear the OC shift the CO depends on — the server must refuse.');
   await SP.openDay(page, saturday);
-  await SP.clearDay(page);
+  const refusalText = await SP.clearDayExpectingRefusal(page);
+  ev.actual(`The popover reported: "${refusalText || '(nothing)'}".`);
   const afterRefusal = await tableApi(page, TABLES.day, {
     query: `u_user=${me}^u_date=${saturday}`,
     fields: ['sys_id', 'u_date', 'u_shift_type'],
@@ -473,7 +474,7 @@ test('TC-SP-003 — The CO entitlement lifecycle, end to end', async ({ page }) 
   ev.observe(
     'The refusal in step 5 is the ordering guard in ShiftPayEntitlements.releasePrevious: removing ' +
       'the OC would leave a CO nobody had earned. It is asserted here at record level. That the ' +
-      'SCREEN does not report the refusal is a separate defect — see TC-SP-004.'
+      'SCREEN reports the refusal is TC-SP-004\'s concern, not this case\'s.'
   );
 
   ev.pass(
