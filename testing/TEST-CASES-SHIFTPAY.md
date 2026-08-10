@@ -305,18 +305,20 @@ appearing proves the form posted, not that payroll's numbers moved.
 **Note**
 - The rate is asserted as the snapshot on the summary row, not as today's catalogue rate. A catalogue rate change after aggregation must not move an already-computed amount, and reading the live rate would hide it if it did.
 
-### TC-SP-004 — A refused write is painted on screen as though it succeeded
+### TC-SP-004 — A refused write is shown to the user, not painted as success
 
 | | |
 |---|---|
 | **Priority** | P1 |
 | **Type** | Negative |
-| **Component** | `c.saveCell` / `c.clearCell` / `c.bulkApply` vs the server's refusal paths |
+| **Component** | `c.saveCell` / `c.clearCell` / `c.bulkApply` / `c.copyPreviousMonth` / `c.submitMonth` vs the server's refusal paths |
 | **Evidence** | UI+record |
-| **Status** | AUTOMATED — expected to FAIL |
+| **Status** | AUTOMATED |
 
-The server refuses correctly. The screen then shows the opposite of what
-happened, and keeps showing it until the page is reloaded.
+Fixed by SP-164. This case was an expected failure; it is now an expected pass,
+and the change is deliberate, not a silently green run. The widget on the
+instance only changes when it is **redeployed** — until then a run against the
+instance still fails this case, correctly, with the old behaviour.
 
 **Precondition**
 - A `grants_co` shift on a Saturday and a `CO` consuming it on a weekday inside the window — the state TC-SP-003 builds. This case builds its own and tears it down.
@@ -329,22 +331,18 @@ happened, and keeps showing it until the page is reloaded.
 - Reload the page and screenshot the same cell again.
 
 **Expected**
-- The clear is refused, and the user is told so — *"Cannot clear — CO on … depends on this entry."* should appear in `.shift-popover__error`.
-- The Saturday cell keeps its chip.
+- The clear is refused, and the user is told so — *"Cannot clear — CO on … depends on this entry."* appears in `.shift-popover__error` and the popover stays open.
+- The Saturday cell keeps its chip, and the screen matches both the record and a reload.
 
 **Actual**
-- The record is correct: the submission row survives untouched and the entitlement is unchanged. The server did its job.
-- The screen is wrong: the popover closes, no error renders anywhere, and the cell goes **empty** — the client deleted the entry from its local map on the success path.
-- After a reload the chip is back, so two captures of the same day show opposite states.
+- With the fixed widget deployed: the refusal text is shown, the chip is unchanged, the record is untouched.
+- Before the fix (or against an instance not yet redeployed): the popover closed, no error rendered and the cell went empty while the record still held the shift.
 
-**Root cause**
-- `c.saveCell`, `c.clearCell` and `c.bulkApply` all branch on `r.data.error`. The server script never sets `data.error` — all six refusal paths use `gs.addErrorMessage()` instead. `r.data.error` is therefore always `undefined`, the client falls through to its success branch, and it optimistically mutates `c.entries`, closes the popover and repaints.
-
-**Scope of the defect**
-- Not just this refusal. Every server-side refusal in the calendar is invisible: month locked, CO dependency, CO unavailable, bulk-blocked shift type, and the incomplete-month submit refusal.
+**Root cause (historical)**
+- `c.saveCell`, `c.clearCell` and `c.bulkApply` branch on `r.data.error`; the server reported refusals only through `gs.addErrorMessage()`, so the client took its success branch and repainted.
 
 **Fix**
-- Mirror the Manager Approval widget, which gets this right: its `fail()` sets `data.actionError` *and* calls `gs.addErrorMessage`, and its template renders `.shift-mgr__error`. Have the calendar's refusal paths set `data.error` and keep the growl.
+- Every refusal path in the calendar server script now sets `data.error` (same wording as the growl, which is kept) and returns the current stored state without mutating anything. The client shows it in `c.saveError` (popover), `c.bulkError` (bulk bar), `c.copyError` (copy-last-month) and `c.submitError` (submit), and never repaints as success when `data.error` is set. A refused submit does not lock the calendar. The pattern is the Manager Approval widget's `fail()`.
 
 **Note**
 - Self-reversing: the server changed nothing, so teardown is simply clearing the CO and then the OC+CO.
