@@ -567,7 +567,7 @@ Two rules neither may break:
 - `testing/automation/` — Playwright: `lib/servicenow.ts` (Table API), `lib/shiftpay.ts` (selectors and date maths), `lib/evidence.ts`, `specs/shiftpay-cases.spec.ts`.
 - `testing/evidence-generator/` — Python; `branding.py` is the only file to touch for a rebrand.
 
-> **Three of the nine automated cases are expected to FAIL. A green run is the broken one.**
+> **Two of the nine automated cases are expected to FAIL (TC-SP-005, TC-SP-009). A green run is the broken one.** TC-SP-004 is fixed in source (SP-164) and passes once the calendar widget is redeployed.
 > Read [`testing/README.md`](testing/README.md) before "fixing" a red case.
 
 Writing cases touch only the signed-in account's own calendar, two months ahead, and reverse themselves. Nothing in the pack approves, rejects or corrects a timesheet.
@@ -725,7 +725,7 @@ Recorded in [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md), 
 
 | ID | Severity | Finding |
 |---|---|---|
-| **TC-SP-004** | P1 | Every server-side refusal in the calendar is invisible **and** the client repaints as if the write succeeded. `c.saveCell` / `c.clearCell` / `c.bulkApply` branch on `r.data.error`; the server sets it nowhere, using `gs.addErrorMessage()` in all six refusal paths. The Manager Approval widget's `fail()` shows the correct pattern. |
+| **TC-SP-004** | P1 | **Fixed in source by SP-164; open on the instance until the calendar widget is redeployed.** Every server-side refusal in the calendar used to be invisible and the client repainted as if the write succeeded. The server now sets `data.error` on every refusal path (keeping `gs.addErrorMessage()`), and the client shows it in `c.saveError` / `c.bulkError` / `c.copyError` / `c.submitError` instead of repainting. The case is now expected to pass. |
 | **TC-SP-005** | P2 | `L` and `Not Eligible` carry `allow_weekend_holiday = true`, so a Saturday offers six shifts where the business rules allow four. A data fix — untick the flag on those two catalogue rows. |
 | **TC-SP-030** | — | `x_shiftpay.holiday_schedule` does not exist — no `x_shiftpay.*` property does — so `holidays()` returns `{}`, no date is ever a holiday, and nothing warns. Not automated: it produces no screenshot. |
 | **TC-SP-031** | — | The employee calendar's five default option table names name no table. It runs only on its `sp_instance` overrides. Not automated, for the same reason. Fixed in source by SP-61, with the Landing Page's two; open on the instance until the widgets are redeployed. |
