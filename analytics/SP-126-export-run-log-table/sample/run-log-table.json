@@ -1,0 +1,19 @@
+{
+  "table": "x_1995110_shift_0_export_run",
+  "note": "Proposed design for SP-126. Not created in the instance. Columns carry no u_ prefix (ticket and CLAUDE.md convention). Names match ShiftPayExportNotifier.RUN_FIELDS and the installer's REQUIRED_FIELDS so the existing notifier can write to it.",
+  "key": ["target_month"],
+  "columns": [
+    {"name": "target_month", "type": "String", "length": 7, "note": "YYYY-MM; the export period. Unique, so a re-run replaces the row (SP-125)."},
+    {"name": "period_label", "type": "String", "length": 40, "note": "e.g. 'August 2026' for the notice text."},
+    {"name": "status", "type": "String", "length": 40, "choices": ["completed", "completed_with_exclusions", "no_approved_timesheets", "no_target_record", "failed"], "note": "The notifier's outcomes."},
+    {"name": "timesheet_count", "type": "Integer", "note": "Approved timesheets exported."},
+    {"name": "total_value", "type": "String", "length": 4000, "shape": "per_currency_list", "note": "JSON list of {currency, amount}. Never a single scalar (BR-X6a)."},
+    {"name": "target_record", "type": "String", "length": 100, "note": "Number of the RITM or HR Case the CSV is attached to."},
+    {"name": "excluded_count", "type": "Integer", "note": "Unapproved timesheets left out; blank if it could not be determined."},
+    {"name": "excluded_list", "type": "String", "length": 65000, "note": "One line per timesheet left out."},
+    {"name": "exception_summary", "type": "String", "length": 200, "note": "Filled for NF-6."},
+    {"name": "exception_detail", "type": "String", "length": 4000, "note": "Filled for NF-6."},
+    {"name": "started_on", "type": "DateTime", "note": "Audit: run start (analyst addition)."},
+    {"name": "finished_on", "type": "DateTime", "note": "Audit: run end (analyst addition)."}
+  ]
+}
