@@ -21,3 +21,13 @@ export function reminderDate(exportDate, workingDaysBefore, holidays = []) {
   }
   return isoOf(ms);
 }
+
+// First working day of a month that is not a holiday. The export runs on this day.
+export function firstWorkingDay(year, month, holidays = []) {
+  let d = Date.UTC(year, month - 1, 1);
+  for (;;) {
+    const iso = isoOf(d);
+    if (isWorkingDay(iso) && holidays.indexOf(iso) === -1) return iso;
+    d += DAY;
+  }
+}
