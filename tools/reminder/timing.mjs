@@ -11,12 +11,13 @@ export function isWorkingDay(iso) {
   return wd !== 0 && wd !== 6;
 }
 
-export function reminderDate(exportDate, workingDaysBefore) {
+export function reminderDate(exportDate, workingDaysBefore, holidays = []) {
   let ms = Date.parse(exportDate + 'T00:00:00Z');
   let left = workingDaysBefore;
   while (left > 0) {
     ms -= DAY;
-    if (isWorkingDay(isoOf(ms))) left--;
+    const iso = isoOf(ms);
+    if (isWorkingDay(iso) && holidays.indexOf(iso) === -1) left--;
   }
   return isoOf(ms);
 }
