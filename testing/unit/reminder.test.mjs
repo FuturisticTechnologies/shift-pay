@@ -35,3 +35,9 @@ test('over twelve months the reminder is always the configured number of working
     assert.equal(isWorkingDay(rem) && cfg.holidays.indexOf(rem) === -1, true, `reminder ${rem}`);
   }
 });
+
+import { targetManagers } from '../../tools/reminder/targets.mjs';
+
+test('the reminder reaches only managers with pending timesheets', () => {
+  assert.deepEqual(targetManagers([{ id: 'm1', pendingTimesheets: 2 }, { id: 'm2', pendingTimesheets: 0 }]), ['m1']);
+});
