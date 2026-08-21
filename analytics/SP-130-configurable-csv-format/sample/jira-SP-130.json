@@ -1,0 +1,26 @@
+{
+  "key": "SP-130",
+  "summary": "Configurable CSV headers, delimiter and encoding",
+  "type": "Task",
+  "status": "To Do",
+  "priority": "Medium",
+  "labels": ["backlog", "role-admin"],
+  "parent": {"key": "SP-108", "summary": "Payroll and HR export", "status": "To Do"},
+  "assignee": "Maram Divyamadhuri",
+  "reporter": "Geetha Nallamada",
+  "description": "FR-X9 and section 9.4: labels and format are settled with each customer's payroll team and must change without code. Default to UTF-8 and the BRD's minimum columns, one row per employee and shift type.",
+  "development": {
+    "pull_requests": [{"state": "MERGED", "last_updated": "2026-12-04T12:52:47"}],
+    "builds": [{"failed": 1, "successful": 0, "last_updated": "2026-11-26"}],
+    "note": "Jira says a pull request was merged on 2026-12-04. No commit in the local history mentions SP-130."
+  },
+  "comments": 0,
+  "repo_history": {
+    "commits_mentioning_SP-130": [
+      "84d4e59 'SP-131: Optional export split by manager or cost centre' (its body says the export writer for SP-130 does not exist yet)"
+    ],
+    "branch": "feature/SP-130-CSV-headers",
+    "branch_tip_has_sp130_commits": false
+  },
+  "snapshot_note": "Recorded from Jira on 2026-12-04. The merged pull request is not identifiable from the local history."
+}
