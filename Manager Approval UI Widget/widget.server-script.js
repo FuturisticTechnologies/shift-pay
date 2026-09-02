@@ -54,6 +54,24 @@
   var PAGE_SIZE  = parseInt(options.default_page_size, 10);
   if (PAGE_SIZES.indexOf(PAGE_SIZE) === -1) PAGE_SIZE = 25;
 
+  // manager_comment is String(1000). The platform truncates silently past that, so
+  // the limit is stated and enforced here; the dialogs' counters read the same
+  // number from data.commentMax rather than repeating it.
+  var COMMENT_MAX = 1000;
+
+  // Quick reasons for the reject dialogs, from a '|'-separated option. Cleaned
+  // here, not trusted: blanks and duplicates dropped, each capped, at most ten.
+  var REASON_MAX_LEN = 200, REASON_MAX_COUNT = 10;
+  var REJECTION_REASONS = (function (raw) {
+    var out = [], seen = {};
+    var parts = ('' + (raw === undefined || raw === null ? '' : raw)).split('|');
+    for (var i = 0; i < parts.length && out.length < REASON_MAX_COUNT; i++) {
+      var t = parts[i].replace(/^\s+|\s+$/g, '').substring(0, REASON_MAX_LEN);
+      if (t && !seen[t.toLowerCase()]) { seen[t.toLowerCase()] = true; out.push(t); }
+    }
+    return out;
+  })(options.rejection_reasons);
+
   var USER_ID = gs.getUserID();
 
   // Must match the employee calendar's option of the same name: a correction
@@ -78,6 +96,8 @@
 
   data.showPay = SHOW_PAY;
   data.pageSizes = PAGE_SIZES;
+  data.commentMax = COMMENT_MAX;
+  data.rejectionReasons = REJECTION_REASONS;
   // The signed-in manager's own id: the client keys their saved view on it, so two
   // managers sharing a browser never inherit each other's filters.
   data.userId = USER_ID;
