@@ -190,8 +190,9 @@
     else if (action === 'reject') {
       // A reason is the entire point of a rejection — the employee has to know
       // what to fix. Enforced here, not only in the dialog.
-      if (!trim(inp.comment)) {
-        fail('A reason is required to reject a timesheet.');
+      var rReasonErr = reasonError(inp.comment);
+      if (rReasonErr) {
+        fail(rReasonErr);
         return;
       }
       var rErr = actionOne(inp.userId, data.year, data.month, 'rejected', trim(inp.comment));
@@ -202,8 +203,9 @@
       var isReject = action === 'bulkReject';
       var bComment = trim(inp.comment);
       // One comment, applied to every rejected timesheet — FR-M7.
-      if (isReject && !bComment) {
-        fail('A reason is required to reject a timesheet.');
+      var bReasonErr = isReject ? reasonError(inp.comment) : '';
+      if (bReasonErr) {
+        fail(bReasonErr);
         return;
       }
       var ids = inp.userIds || [];
@@ -1033,6 +1035,20 @@
     var names = ['January', 'February', 'March', 'April', 'May', 'June',
                  'July', 'August', 'September', 'October', 'November', 'December'];
     return names[m] + ' ' + y;
+  }
+
+  /**
+   * Why a rejection reason is not acceptable, or '' when it is. Blank and
+   * whitespace-only are refused, and so is anything past the column's length,
+   * which the platform would otherwise truncate without a word.
+   */
+  function reasonError(raw) {
+    var t = trim(raw);
+    if (!t) return 'A reason is required to reject a timesheet.';
+    if (t.length > COMMENT_MAX) {
+      return 'The reason is too long (' + t.length + ' of ' + COMMENT_MAX + ' characters).';
+    }
+    return '';
   }
 
   function trim(s) {
