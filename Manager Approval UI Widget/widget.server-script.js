@@ -61,6 +61,9 @@
 
   // Quick reasons for the reject dialogs, from a '|'-separated option. Cleaned
   // here, not trusted: blanks and duplicates dropped, each capped, at most ten.
+  // Same default as option-schema.json: an option never saved reads as undefined,
+  // and an empty string is a deliberate "no quick reasons".
+  var DEFAULT_REASONS = 'Missing on-call dates|Wrong shift on holiday|Weekdays not fully logged|Leave days need a comment';
   var REASON_MAX_LEN = 200, REASON_MAX_COUNT = 10;
   var REJECTION_REASONS = (function (raw) {
     var out = [], seen = {};
@@ -70,7 +73,7 @@
       if (t && !seen[t.toLowerCase()]) { seen[t.toLowerCase()] = true; out.push(t); }
     }
     return out;
-  })(options.rejection_reasons);
+  })(options.rejection_reasons === undefined ? DEFAULT_REASONS : options.rejection_reasons);
 
   var USER_ID = gs.getUserID();
 
