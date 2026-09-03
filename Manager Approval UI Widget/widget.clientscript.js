@@ -195,8 +195,9 @@ api.controller = function ($scope, $element, $timeout) {
   c.confirmBulkReject = function () {
     if (!c.bulkRejecting || c.saving) return;
     var comment = (c.bulkComment || '').replace(/^\s+|\s+$/g, '');
-    if (!comment) {
-      c.bulkError = 'A reason is required to reject a timesheet.';
+    var problem = reasonProblem(comment);
+    if (problem) {
+      c.bulkError = problem;
       return;
     }
     var ids = c.selectedIds();
@@ -462,12 +463,43 @@ api.controller = function ($scope, $element, $timeout) {
     c.rejectError   = '';
   };
 
+  // ───── Rejection reasons: quick picks, counter, inline checks ──────────────
+  // The counter and the checks use the same number the server enforces
+  // (data.commentMax, the manager_comment column length) and count the trimmed
+  // text, which is what the server measures, so what the counter says is what
+  // the server will accept.
+  c.reasonMax = function () { return (c.data && c.data.commentMax) || 1000; };
+
+  c.reasonLength = function (text) {
+    return (text || '').replace(/^\s+|\s+$/g, '').length;
+  };
+
+  c.reasonNearLimit = function (text) { return c.reasonLength(text) > c.reasonMax() * 0.9; };
+
+  function reasonProblem(text) {
+    var n = c.reasonLength(text), max = c.reasonMax();
+    if (!n) return 'A reason is required. Spaces alone do not count.';
+    if (n > max) return 'Shorten the reason by ' + (n - max) + ' character' + (n - max === 1 ? '' : 's') + '.';
+    return '';
+  }
+
+  // A quick reason replaces whatever is in the box (it is a starting point, not an
+  // append) and leaves the box editable, with focus in it, ready to refine.
+  c.useReason = function (which, text) {
+    var id;
+    if (which === 'bulk') { c.bulkComment = text; c.bulkError = ''; id = 'shift-mgr-bulkreason'; }
+    else                  { c.rejectComment = text; c.rejectError = ''; id = 'shift-mgr-reason'; }
+    var box = document.getElementById(id);
+    if (box) { box.focus(); if (box.setSelectionRange) box.setSelectionRange(text.length, text.length); }
+  };
+
   c.confirmReject = function () {
     if (!c.rejecting || c.saving) return;
     var comment = (c.rejectComment || '').replace(/^\s+|\s+$/g, '');
-    if (!comment) {
-      // Belt and braces — the button is disabled and the server refuses too.
-      c.rejectError = 'A reason is required to reject a timesheet.';
+    var problem = reasonProblem(comment);
+    if (problem) {
+      // The button stays enabled so this can be shown; the server refuses too.
+      c.rejectError = problem;
       return;
     }
     var row = c.rejecting;
