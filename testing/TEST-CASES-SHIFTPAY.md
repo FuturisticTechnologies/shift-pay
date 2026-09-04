@@ -16,7 +16,7 @@ them, so a document cannot claim an expected result this file does not contain.
 | Instance | `dev227442.service-now.com` |
 | Portal | `/shiftpay` |
 | Baseline captured | 2026-08-20, direct from instance metadata (re-pointed from `dev307042` that day) |
-| Cases | 46 — **9 automated**, 37 pending |
+| Cases | 47 — **9 automated**, 38 pending |
 
 ---
 
@@ -1021,11 +1021,26 @@ holds — the snapshot, not today's catalogue rate.
 - Closing returns focus to the control that opened it; if that control has gone (the list reloaded), focus lands on the same person's row.
 - With a row focused, J and K move down and up the list, A approves it and R opens the reject dialog; / focuses search; ? opens and closes the shortcut list. None of these fire while typing in a box, with Ctrl/Alt/Cmd held, or with a dialog open, and A and R do nothing until a row has been moved to.
 
+### TC-SP-047 — Quick rejection reasons, the character counter and reason validation
+
+| | |
+|---|---|
+| **Priority** | P2 |
+| **Type** | Boundary |
+| **Component** | `rejection_reasons`, `c.useReason`, `reasonProblem`, `reasonError`, `commentMax` |
+| **Evidence** | UI+record |
+| **Status** | PENDING |
+
+**Expected**
+- Both the single and the bulk reject dialog list the configured quick reasons; choosing one replaces the box's text, leaves it editable and puts focus in it. The option is `|`-separated; blanks and duplicates are dropped, at most 10 reasons of 200 characters are kept, an empty option shows none and a never-saved option shows the four defaults.
+- The counter reads *n / 1000* using the trimmed text, the same number the server measures, and the box stops accepting input at 1000.
+- Choosing *Reject* with an empty or whitespace-only box shows an inline message in the dialog, sends nothing and leaves the timesheet submitted. A hand-made `reject` or `bulkReject` with a blank reason is refused by the server, as is one over 1000 characters; exactly 1000 is accepted. Nothing is stored truncated.
+
 ---
 
 ## Pending, and why
 
-37 of the 46 cases are written but not executed. None is blocked on tooling:
+38 of the 47 cases are written but not executed. None is blocked on tooling:
 
 | Reason | Cases |
 |---|---|
@@ -1033,7 +1048,7 @@ holds — the snapshot, not today's catalogue rate.
 | **Mutates the shared catalogue**, which every other case reads | TC-SP-010, 011, 012, 027, 039, 040 |
 | **Writes approval state** that the demo data depends on | TC-SP-022, 023, 028, 032, 034, 036 |
 | **Needs a second login** | TC-SP-038 |
-| **Straightforward, simply not yet written** | TC-SP-013, 014, 015, 017, 019, 021, 024, 026, 033, 041, 042, 043, 044, 045, 046 |
+| **Straightforward, simply not yet written** | TC-SP-013, 014, 015, 017, 019, 021, 024, 026, 033, 041, 042, 043, 044, 045, 046, 047 |
 | **Real finding, no screenshot** — verified, kept out of the automated set because the brief was UI-visible failures | TC-SP-030, 031 |
 
 The nine automated cases were chosen to be read-only or self-reversing, so a
