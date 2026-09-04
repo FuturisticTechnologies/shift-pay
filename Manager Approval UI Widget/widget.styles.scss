@@ -1036,7 +1036,7 @@
 }
 /* Reason counter sits at the right of the helper line. Near the limit it gains
    weight and ink, not a hue: red is reserved for errors. */
-.shift-mgr__helper:has(.shift-mgr__count) {
+.shift-mgr__helper--count {
   display: flex;
   justify-content: space-between;
   gap: 12px;

@@ -551,7 +551,7 @@
                 aria-describedby="shift-mgr-reason-help shift-mgr-reason-count"
                 rows="3"
                 placeholder="Tell them what to fix…"></textarea>
-      <div class="shift-mgr__helper" ng-class="{'shift-mgr__helper--err': c.rejectError}">
+      <div class="shift-mgr__helper shift-mgr__helper--count" ng-class="{'shift-mgr__helper--err': c.rejectError}">
         <span id="shift-mgr-reason-help" role="alert">
           <span ng-if="!c.rejectError">Sent to the employee and stored on the record.</span>
           <span ng-if="c.rejectError">{{c.rejectError}}</span>
@@ -610,7 +610,7 @@
                 aria-describedby="shift-mgr-bulkreason-help shift-mgr-bulkreason-count"
                 rows="3"
                 placeholder="Tell them what to fix…"></textarea>
-      <div class="shift-mgr__helper" ng-class="{'shift-mgr__helper--err': c.bulkError}">
+      <div class="shift-mgr__helper shift-mgr__helper--count" ng-class="{'shift-mgr__helper--err': c.bulkError}">
         <span id="shift-mgr-bulkreason-help" role="alert">
           <span ng-if="!c.bulkError">Written to each rejected timesheet.</span>
           <span ng-if="c.bulkError">{{c.bulkError}}</span>
