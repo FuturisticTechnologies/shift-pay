@@ -1,0 +1,10 @@
+{
+  "description": "Release steps a dress rehearsal runs in order. A null command means the step is not configured for this environment, and the rehearsal fails on it rather than skipping it.",
+  "steps": [
+    { "name": "install", "command": null },
+    { "name": "config", "command": null },
+    { "name": "smoke", "command": null },
+    { "name": "atf", "command": null },
+    { "name": "export_dry_run", "command": null }
+  ]
+}
