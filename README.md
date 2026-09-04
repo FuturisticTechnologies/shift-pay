@@ -91,6 +91,7 @@ Each widget folder is one Service Portal widget, split into its component fields
 ### ✅ Manager approvals
 - Per-month tabs over the reportees' submitted timesheets
 - Approve or reject singly or in bulk, with a mandatory comment on rejection
+- Rejecting offers configurable quick reasons (`rejection_reasons`, `|`-separated) that fill an editable reason box, a character counter against the stored limit (1000), and an inline message for an empty or whitespace-only reason, in both the single and bulk dialogs
 - Manager dialogs trap focus, close on Escape and return focus to the row that opened them; list shortcuts (J/K move, A approve, R reject, / search, ? help) are listed under *Shortcuts*
 - The manager's month, status filter, search and open review live in the URL (`?month=`, `?status=`, `?q=`, `?review=`) and, per manager, in `localStorage` (`remember_view`); *Reset view* clears them
 - Sort the queue by name, weekdays logged, total pay, submitted date or status; page it for large teams (`default_page_size`); *select all on this page* versus *select all matching* for bulk actions
@@ -570,7 +571,7 @@ Two rules neither may break:
 .\testing\run-case.ps1 TC-SP-003     # or 'all'; -Headless, -NoOpen, -NoAuth
 ```
 
-- [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md) — **the single source of truth for what a case is.** 46 cases, 9 automated. The Word documents merge this definition with the run's JSON; nothing is retyped between them, so a document cannot claim an expected result the spec does not contain.
+- [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md) — **the single source of truth for what a case is.** 47 cases, 9 automated. The Word documents merge this definition with the run's JSON; nothing is retyped between them, so a document cannot claim an expected result the spec does not contain.
 - `testing/automation/` — Playwright: `lib/servicenow.ts` (Table API), `lib/shiftpay.ts` (selectors and date maths), `lib/evidence.ts`, `specs/shiftpay-cases.spec.ts`.
 - `testing/evidence-generator/` — Python; `branding.py` is the only file to touch for a rebrand.
 
