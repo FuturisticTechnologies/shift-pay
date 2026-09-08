@@ -2,7 +2,7 @@
  * Builds the onboarding plan for a pilot customer (SP-247). The config is checked before any step
  * is planned, so a half-filled config fails here and not partway through an install.
  */
-const REQUIRED = ['customer', 'configFile', 'roles'];
+const REQUIRED = ['customer', 'version', 'configFile', 'roles'];
 
 export function buildPlan(config) {
   const missing = REQUIRED.filter(k => !config[k]);
