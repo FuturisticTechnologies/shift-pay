@@ -1,0 +1,11 @@
+{
+  "description": "Every ShiftPay scheduled job, its owner and its schedule. max_minutes is the longest a run should take; grace_minutes is how late a run may start before it counts as overdue.",
+  "jobs": [
+    { "name": "payroll-export", "owner": "ShiftPay platform team", "where": "ServiceNow scheduled job", "schedule": "daily", "interval_minutes": 1440, "grace_minutes": 60, "max_minutes": 60, "enabled": true },
+    { "name": "timesheet-reminders", "owner": "ShiftPay platform team", "where": "ServiceNow scheduled job", "schedule": "daily", "interval_minutes": 1440, "grace_minutes": 120, "max_minutes": 15, "enabled": true },
+    { "name": "audit-housekeeping", "owner": "ShiftPay platform team", "where": "ServiceNow scheduled job", "schedule": "weekly", "interval_minutes": 10080, "grace_minutes": 720, "max_minutes": 30, "enabled": true },
+    { "name": "uptime-portal-checks", "owner": "ShiftPay platform team", "where": "GitHub Actions uptime.yml", "schedule": "every 5 minutes", "interval_minutes": 5, "grace_minutes": 15, "max_minutes": 5, "enabled": true },
+    { "name": "atf-nightly", "owner": "ShiftPay platform team", "where": "GitHub Actions atf-nightly.yml", "schedule": "daily 01:15 UTC", "interval_minutes": 1440, "grace_minutes": 60, "max_minutes": 120, "enabled": true },
+    { "name": "demo-reset", "owner": "ShiftPay platform team", "where": "GitHub Actions demo-reset.yml", "schedule": "daily 02:00 UTC", "interval_minutes": 1440, "grace_minutes": 60, "max_minutes": 30, "enabled": true }
+  ]
+}
