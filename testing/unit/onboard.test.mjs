@@ -22,3 +22,7 @@ test('a config with no customer is refused before any step is planned', () => {
 test('a config with no version is refused before any step is planned', () => {
   assert.throws(() => buildPlan({ ...config, version: undefined }), /version/);
 });
+
+test('a role whose group the customer does not have is reported as unmapped', () => {
+  assert.deepEqual(mapRoles(config.roles, ['Pilot Staff']), { mapping: { employee: 'Pilot Staff' }, unmapped: ['manager'] });
+});
