@@ -1,0 +1,5 @@
+{
+  "requireSecondApprover": true,
+  "alertDaysBeforeExport": 5,
+  "note": "Rate and catalogue changes on hosted instances need a second approver before they take effect."
+}
