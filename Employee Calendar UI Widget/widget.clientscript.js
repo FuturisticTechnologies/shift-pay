@@ -386,19 +386,10 @@ api.controller = function ($scope, $element, $timeout) {
     var dates = [];
     for (var k in c.selected) if (c.selected[k]) dates.push(k);
     if (!dates.length) return;
-    c.saving = true;
-    c.server.get({ action: 'bulkSave', dates: dates, shift: shiftKey }).then(function (r) {
-      if (r.data.error) {
-        fail('bulkError', r.data);
-        return;
-      }
-      c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
-      c.data.entries       = r.data.entries       || c.data.entries;
-      c.data.comments      = r.data.comments      || c.data.comments;
-      patchMapsFromData();
+    call('bulkError', { action: 'bulkSave', dates: dates, shift: shiftKey }, function () { c.bulkApply(shiftKey); }, function (r) {
+      applyDayResponse(r);
       c.selected  = {};
       c.bulkMode  = false;
-      c.bulkError = '';
       c.refresh();
       c.saving = false;
     });

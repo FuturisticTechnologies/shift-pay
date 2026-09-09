@@ -289,7 +289,11 @@
           <button type="button" class="shift-bulkbar__cancel"
                   ng-click="c.exitBulk()">Cancel</button>
         </div>
-        <div class="shift-bulkbar__error" ng-if="c.bulkError" ng-bind="c.bulkError"></div>
+        <div class="shift-bulkbar__error" ng-if="c.bulkError">
+          <span ng-bind="c.bulkError"></span>
+          <button type="button" class="btn btn-link btn-sm shift-retry" ng-if="c.retries.bulkError"
+                  ng-click="c.retry('bulkError')">Retry</button>
+        </div>
       </div>
     </div>
 
