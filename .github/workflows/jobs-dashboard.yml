@@ -1,0 +1,32 @@
+name: jobs-dashboard
+
+# Daily snapshot of every ShiftPay scheduled job: last run, next run, duration and status.
+# The runs file is exported from the instance by the job-status export (see docs/jobs-dashboard.md).
+
+on:
+  schedule:
+    - cron: "30 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dashboard:
+    name: scheduled job dashboard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build the dashboard
+        run: node tools/jobs/dashboard.mjs runs.json > jobs-dashboard.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jobs-dashboard
+          path: jobs-dashboard.md
