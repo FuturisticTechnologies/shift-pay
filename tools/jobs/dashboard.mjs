@@ -29,3 +29,16 @@ export function renderMarkdown(rows) {
   const body = rows.map(r => `| ${r.job} | ${r.owner} | ${r.schedule} | ${r.lastRun} | ${r.nextRun} | ${r.durationMin} | ${r.status} |`);
   return [head, rule, ...body].join('\n') + '\n';
 }
+
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { resolve, dirname, join } from 'node:path';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+// Usage: node tools/jobs/dashboard.mjs <runs.json>. runs.json maps job name to its latest run.
+if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+  const inventory = JSON.parse(readFileSync(join(ROOT, 'deploy', 'jobs', 'inventory.json'), 'utf8')).jobs;
+  const runs = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], 'utf8')) : {};
+  process.stdout.write(renderMarkdown(summarise(inventory, runs)));
+}
