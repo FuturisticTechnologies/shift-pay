@@ -121,6 +121,9 @@ api.controller = function ($scope, $element, $timeout) {
   c.popoverStyle        = {};
   c.saving              = false;
   c.saveError           = '';
+  c.loadError           = '';
+  c.sessionExpired      = false;
+  c.retries             = {};      // map<errorField, function> — repeats the failed action
   c.bulkError           = '';
   c.copyError           = '';
   c.submitError         = '';
@@ -240,6 +243,73 @@ api.controller = function ($scope, $element, $timeout) {
     c.refresh();
   }
 
+  var NETWORK_MSG = 'Could not reach the server. Check your connection and try again.';
+  var SESSION_MSG = 'Your session has expired — sign in again.';
+
+  // Login page that returns to this page once the user has signed in.
+  c.loginUrl = '/login.do?sysparm_goto_url=' +
+    encodeURIComponent(window.location.pathname + window.location.search + window.location.hash);
+
+  function timeoutMs() {
+    var s = Number(c.options && c.options.request_timeout_seconds);
+    return (s > 0 ? s : 30) * 1000;
+  }
+
+  // A login page served in place of JSON arrives as a string / empty body.
+  function looksLikeLogin(r) {
+    return !r || !r.data || typeof r.data !== 'object';
+  }
+
+  // Transport-level failure (network, timeout, session). Nothing is repainted or
+  // locked; the error is shown where the action was started, with a Retry.
+  function transportFail(field, retry, status) {
+    c.saving = false;
+    if (status === 401 || status === 403) {
+      c.sessionExpired = true;
+      c[field] = SESSION_MSG;
+      c.retries[field] = null;
+      return;
+    }
+    c[field] = NETWORK_MSG;
+    c.retries[field] = retry;
+  }
+
+  /**
+   * Run one server action with a failure path and a timeout guard.
+   * `done` makes whichever of response / error / timer lands first the only
+   * one that counts, so a late response after the guard fired is ignored.
+   */
+  function call(field, payload, retry, onOk) {
+    var done = false;
+    c.saving = true;
+    c[field] = '';
+    c.retries[field] = null;
+    c.sessionExpired = false;
+    var timer = $timeout(function () {
+      if (done) return;
+      done = true;
+      transportFail(field, retry, 0);
+    }, timeoutMs());
+    c.server.get(payload).then(function (r) {
+      if (done) return;
+      done = true;
+      $timeout.cancel(timer);
+      if (looksLikeLogin(r)) { transportFail(field, retry, 401); return; }
+      if (r.data.error) { fail(field, r.data); return; }
+      onOk(r);
+    }, function (e) {
+      if (done) return;
+      done = true;
+      $timeout.cancel(timer);
+      transportFail(field, retry, e && e.status);
+    });
+  }
+
+  c.retry = function (field) {
+    var fn = c.retries[field];
+    if (fn) fn();
+  };
+
   c.closePopover = function () {
     c.openCellKey  = null;
     c.draftShift   = null;
@@ -247,6 +317,13 @@ api.controller = function ($scope, $element, $timeout) {
     c.saveError    = '';
     c.dropdownOpen = false;
   };
+
+  function applyDayResponse(r) {
+    c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
+    c.data.entries       = r.data.entries       || c.data.entries;
+    c.data.comments      = r.data.comments      || c.data.comments;
+    patchMapsFromData();
+  }
 
   c.saveCell = function () {
     if (!c.draftShift || !c.openCellKey) return;
