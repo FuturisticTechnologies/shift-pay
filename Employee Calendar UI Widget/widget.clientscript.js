@@ -327,22 +327,13 @@ api.controller = function ($scope, $element, $timeout) {
 
   c.saveCell = function () {
     if (!c.draftShift || !c.openCellKey) return;
-    c.saving = true;
-    c.server.get({
+    call('saveError', {
       action:  'saveDay',
       date:    c.openCellKey,
       shift:   c.draftShift,
       comment: c.draftComment || ''
-    }).then(function (r) {
-      if (r.data.error) {
-        fail('saveError', r.data);
-        return;
-      }
-      c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
-      c.data.entries       = r.data.entries       || c.data.entries;
-      c.data.comments      = r.data.comments      || c.data.comments;
-      patchMapsFromData();
-      c.saveError = '';
+    }, c.saveCell, function (r) {
+      applyDayResponse(r);
       c.closePopover();
       c.refresh();
       c.saving = false;
@@ -351,17 +342,8 @@ api.controller = function ($scope, $element, $timeout) {
 
   c.clearCell = function () {
     if (!c.openCellKey) return;
-    c.saving = true;
-    c.server.get({ action: 'clearDay', date: c.openCellKey }).then(function (r) {
-      if (r.data.error) {
-        fail('saveError', r.data);
-        return;
-      }
-      c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
-      c.data.entries       = r.data.entries       || c.data.entries;
-      c.data.comments      = r.data.comments      || c.data.comments;
-      patchMapsFromData();
-      c.saveError = '';
+    call('saveError', { action: 'clearDay', date: c.openCellKey }, c.clearCell, function (r) {
+      applyDayResponse(r);
       c.closePopover();
       c.refresh();
       c.saving = false;

@@ -231,7 +231,11 @@
               </div>
             </div>
           </div>
-          <div class="shift-popover__error" ng-if="c.saveError" ng-bind="c.saveError"></div>
+          <div class="shift-popover__error" ng-if="c.saveError">
+            <span ng-bind="c.saveError"></span>
+            <button type="button" class="btn btn-link btn-sm shift-retry" ng-if="c.retries.saveError"
+                    ng-click="c.retry('saveError')">Retry</button>
+          </div>
 
           <div class="shift-popover__label">
             <span>Comments</span>
