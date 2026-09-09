@@ -28,3 +28,15 @@ test('a run within its schedule and duration is ok, and a failed run says so', (
 test('a run longer than its max duration is flagged as long running', () => {
   assert.equal(classify(job, run(30, 9), now).status, 'long_running');
 });
+
+import { summarise, renderMarkdown } from '../../tools/jobs/dashboard.mjs';
+
+test('the dashboard lists every job, with its status and a dash where nothing ran', () => {
+  const inventory = [job, { ...job, name: 'y', enabled: false }];
+  const rows = summarise(inventory, { x: run(30) }, now);
+  assert.deepEqual(rows.map(r => r.status), ['ok', 'disabled']);
+  assert.equal(rows[1].lastRun, '-');
+  const md = renderMarkdown(rows);
+  assert.match(md, /\| x \|/);
+  assert.match(md, /\| disabled \|$/m);
+});
