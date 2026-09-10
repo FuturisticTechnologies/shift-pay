@@ -48,6 +48,24 @@
     </div>
   </div>
 
+  <!-- Busy indicator: thin strip, does not cover or block the grid ===== -->
+  <div class="shift-widget__busy" ng-if="c.saving" role="status" aria-live="polite">
+    <i class="fa fa-spinner fa-spin"></i> Working&hellip;
+  </div>
+
+  <!-- Session expired ============================================ -->
+  <div class="shift-widget__sessionerror" ng-if="c.sessionExpired" role="alert">
+    <i class="fa fa-lock"></i>
+    <span>Your session has expired &mdash; <a ng-href="{{c.loginUrl}}">sign in again</a>.</span>
+  </div>
+
+  <!-- Month load error =========================================== -->
+  <div class="shift-widget__loaderror" ng-if="c.loadError" role="alert">
+    <span ng-bind="c.loadError"></span>
+    <button type="button" class="btn btn-link btn-sm" ng-if="c.retries.loadError"
+            ng-click="c.retry('loadError')">Retry</button>
+  </div>
+
   <!-- Config error banner ======================================== -->
   <div class="shift-widget__configerror" ng-if="c.data.configError" role="alert">
     <i class="fa fa-exclamation-triangle"></i>
