@@ -13,3 +13,13 @@ test('a different person approves, and the approval is recorded with its time', 
   assert.equal(done.approvedBy, 'lead');
   assert.equal(done.approvedOn, '2026-09-30T09:00:00Z');
 });
+
+import { alertNearExport } from '../../tools/change/alert.mjs';
+
+test('a change exactly five days before the export raises the alert', () => {
+  assert.equal(alertNearExport('2026-10-01', '2026-10-06', 5), true);
+});
+
+test('a change well away from the export does not raise the alert', () => {
+  assert.equal(alertNearExport('2026-09-01', '2026-10-06', 5), false);
+});
