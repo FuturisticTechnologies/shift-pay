@@ -6,5 +6,5 @@ const DAY = 24 * 60 * 60 * 1000;
 
 export function alertNearExport(effectiveDate, exportDate, days = 5) {
   const gap = Math.abs(Date.parse(exportDate) - Date.parse(effectiveDate)) / DAY;
-  return gap < days;
+  return gap <= days;
 }
