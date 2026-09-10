@@ -352,7 +352,11 @@
               ng-disabled="c.locked || c.saving">
         Copy last month
       </button>
-      <div class="shift-summary__copyerror" ng-if="c.copyError" ng-bind="c.copyError"></div>
+      <div class="shift-summary__copyerror" ng-if="c.copyError">
+        <span ng-bind="c.copyError"></span>
+        <button type="button" class="btn btn-link btn-sm shift-retry" ng-if="c.retries.copyError"
+                ng-click="c.retry('copyError')">Retry</button>
+      </div>
     </aside>
   </div>
 

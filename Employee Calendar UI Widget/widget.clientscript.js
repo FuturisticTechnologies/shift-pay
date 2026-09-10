@@ -368,18 +368,12 @@ api.controller = function ($scope, $element, $timeout) {
    */
   c.copyPreviousMonth = function () {
     if (c.locked || c.saving) return;
-    c.saving = true;
-    c.copyError = '';
-    c.server.get({ action: 'copyPreviousMonth', year: c.year, month: c.month }).then(function (r) {
-      if (r.data.error) {
-        fail('copyError', r.data);
-        return;
-      }
+    call('copyError', { action: 'copyPreviousMonth', year: c.year, month: c.month }, c.copyPreviousMonth, function (r) {
       c.saving = false;
-      c.data          = r.data;
+      c.data   = r.data;
       patchMapsFromData();
       c.refresh();
-    }, function () { c.saving = false; });
+    });
   };
 
   c.bulkApply = function (shiftKey) {
