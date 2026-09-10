@@ -391,14 +391,8 @@ api.controller = function ($scope, $element, $timeout) {
 
   c.submitMonth = function () {
     if (!c.canSubmit) return;
-    c.saving = true;
-    c.submitError = '';
-    c.server.get({ action: 'submitMonth', year: c.year, month: c.month }).then(function (r) {
-      // A refusal leaves the calendar exactly as it was: no lock, no repaint.
-      if (r.data.error) {
-        fail('submitError', r.data);
-        return;
-      }
+    // A refusal leaves the calendar exactly as it was: no lock, no repaint.
+    call('submitError', { action: 'submitMonth', year: c.year, month: c.month }, c.submitMonth, function (r) {
       // Trust the server's own view of the lock rather than assuming success —
       // a rejected submission (e.g. a weekday went missing between render and
       // click) must not leave the calendar locked on screen.

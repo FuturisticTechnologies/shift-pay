@@ -379,8 +379,11 @@
            ng-bind="c.submitHint"></div>
       <div class="shift-widget__submiterror"
            role="alert"
-           ng-if="c.submitError"
-           ng-bind="c.submitError"></div>
+           ng-if="c.submitError">
+        <span ng-bind="c.submitError"></span>
+        <button type="button" class="btn btn-link btn-sm shift-retry" ng-if="c.retries.submitError"
+                ng-click="c.retry('submitError')">Retry</button>
+      </div>
     </div>
   </div>
 
