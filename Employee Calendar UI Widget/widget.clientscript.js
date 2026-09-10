@@ -169,11 +169,14 @@ api.controller = function ($scope, $element, $timeout) {
     c.openCellKey = null;
     c.selected = {};
     c.bulkMode = false;
-    c.saving = true;
     c.copyError = '';
     c.bulkError = '';
     c.submitError = '';
-    c.server.get({ action: 'loadMonth', year: y, month: m }).then(function (r) {
+    loadMonth(y, m);
+  };
+
+  function loadMonth(y, m) {
+    call('loadError', { action: 'loadMonth', year: y, month: m }, function () { loadMonth(y, m); }, function (r) {
       c.saving       = false;
       c.data         = r.data;
       c.year         = r.data.year;
@@ -186,7 +189,7 @@ api.controller = function ($scope, $element, $timeout) {
       patchMapsFromData();
       c.refresh();
     });
-  };
+  }
 
   c.onCellClick = function (cell, $event) {
     if (!cell.inMonth || c.locked) return;
