@@ -7,10 +7,11 @@ export function evaluate(snapshot, policy) {
   const out = [];
   const bg = policy.break_glass.account;
   for (const u of snapshot.admins) {
-    if (u.sso !== true) out.push({ kind: 'admin_without_sso', user: u.user_name });
-    if (u.mfa !== true) out.push({ kind: 'admin_without_mfa', user: u.user_name });
-    if (u.local_password_enabled && u.user_name !== bg) out.push({ kind: 'local_password_enabled', user: u.user_name });
-    if (u.user_name === bg && !(snapshot.vault_entries || []).includes(bg)) {
+    const isBreakGlass = u.user_name === bg;
+    if (!isBreakGlass && u.sso !== true) out.push({ kind: 'admin_without_sso', user: u.user_name });
+    if (!isBreakGlass && u.mfa !== true) out.push({ kind: 'admin_without_mfa', user: u.user_name });
+    if (u.local_password_enabled && !isBreakGlass) out.push({ kind: 'local_password_enabled', user: u.user_name });
+    if (isBreakGlass && !(snapshot.vault_entries || []).includes(bg)) {
       out.push({ kind: 'break_glass_not_in_vault', user: bg });
     }
   }
