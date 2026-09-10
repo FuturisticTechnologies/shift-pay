@@ -1,0 +1,10 @@
+{
+  "description": "Admin access policy for hosted ShiftPay instances. Admin logins use company SSO with MFA. Local admin passwords are off, except for one break-glass account whose password lives in the vault.",
+  "sso": "required",
+  "mfa": "required",
+  "local_admin_passwords": "off",
+  "break_glass": {
+    "account": "shiftpay_breakglass",
+    "vault": "password held in the company vault, never on the instance"
+  }
+}
