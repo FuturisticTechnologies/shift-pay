@@ -29,3 +29,9 @@ test('break-glass must have its password in the vault, and any use is a high-sev
   const used = evaluate(snap({ break_glass_logins: [{ at: '2026-09-10T08:00:00Z' }] }), policy);
   assert.deepEqual(used, [{ kind: 'break_glass_used', severity: 'high', at: '2026-09-10T08:00:00Z' }]);
 });
+
+test('break-glass use is always reported at high severity, even with an otherwise clean snapshot', () => {
+  const [finding] = evaluate(snap({ break_glass_logins: [{ at: '2026-10-01T00:00:00Z' }] }), policy);
+  assert.equal(finding.severity, 'high');
+  assert.equal(finding.kind, 'break_glass_used');
+});
