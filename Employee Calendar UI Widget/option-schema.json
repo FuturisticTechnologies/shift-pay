@@ -29,6 +29,14 @@
     "section": "Behaviour"
   },
   {
+    "name": "request_timeout_seconds",
+    "label": "Server call timeout (seconds)",
+    "type": "integer",
+    "default": 30,
+    "hint": "A save, bulk, copy, submit or month-load call that has not returned after this long stops showing as working and offers a retry. A response arriving afterwards is ignored.",
+    "section": "Behaviour"
+  },
+  {
     "name": "shift_table",
     "label": "Day-entry table",
     "type": "string",
