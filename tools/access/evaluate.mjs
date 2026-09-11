@@ -20,3 +20,15 @@ export function evaluate(snapshot, policy) {
   }
   return out;
 }
+
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+
+// Usage: node tools/access/evaluate.mjs <snapshot.json> <policy.json>. Exits 1 on any finding.
+if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+  const [snapshotPath, policyPath] = process.argv.slice(2);
+  const found = evaluate(JSON.parse(readFileSync(snapshotPath, 'utf8')), JSON.parse(readFileSync(policyPath, 'utf8')));
+  for (const f of found) console.log(JSON.stringify(f));
+  if (found.length) process.exitCode = 1;
+}
