@@ -23,3 +23,10 @@ test('a change exactly five days before the export raises the alert', () => {
 test('a change well away from the export does not raise the alert', () => {
   assert.equal(alertNearExport('2026-09-01', '2026-10-06', 5), false);
 });
+
+import { diffValues } from '../../tools/change/record.mjs';
+
+test('only the changed field is recorded', () => {
+  assert.deepEqual(diffValues({ rate: 120, name: 'Day' }, { rate: 130, name: 'Day' }),
+    [{ field: 'rate', before: 120, after: 130 }]);
+});
