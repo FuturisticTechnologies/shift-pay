@@ -24,4 +24,4 @@ jobs:
           node-version: 22
 
       - name: Check the snapshot against the policy
-        run: node tools/access/evaluate.mjs access-snapshot.json deploy/access/policy.json
+        run: node tools/access/evaluate.mjs admin-access-snapshot.json deploy/access/policy.json
