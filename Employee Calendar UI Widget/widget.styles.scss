@@ -943,3 +943,35 @@
   from { opacity: 0; }
   to   { opacity: 1; }
 }
+
+.shift-confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.5);
+}
+.shift-confirm__dialog {
+  background: #fff;
+  border-radius: 8px;
+  padding: 20px 24px;
+  width: 480px;
+  max-width: 92vw;
+  max-height: 85vh;
+  overflow-y: auto;
+  outline: none;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+.shift-confirm__title { margin: 0 0 12px; font-size: 18px; }
+.shift-confirm__heading { margin: 12px 0 4px; font-size: 13px; text-transform: uppercase; color: #6b7280; }
+.shift-confirm__list { margin: 0; padding-left: 18px; }
+.shift-confirm__warning {
+  margin: 14px 0 0;
+  padding: 8px 10px;
+  background: #fef3c7;
+  border-radius: 4px;
+  font-size: 13px;
+}
+.shift-confirm__actions { margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; }
