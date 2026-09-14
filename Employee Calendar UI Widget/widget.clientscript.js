@@ -44,7 +44,8 @@ api.controller = function ($scope, $element, $timeout) {
         currency:  row.currency || '',
         color:     color,
         colorSoft: softTint(color, 0.88),
-        group:     row.day_category || 'other'
+        group:     row.day_category || 'other',
+        ocRole:    row.oc_role || 'none'
       };
       c.shiftTypes[row.sys_id] = entry;
       c.shiftTypeList.push(entry);
@@ -391,6 +392,34 @@ api.controller = function ($scope, $element, $timeout) {
       c.saving = false;
     });
   };
+
+  function optionOn(name) {
+    var v = c.options && c.options[name];
+    return !(v === false || v === 'false');
+  }
+
+  function buildConfirmSummary() {
+    var prefix = c.year + '-' + ('0' + (c.month + 1)).slice(-2) + '-';
+    var counts = c.shiftTypeList
+      .map(function (t) { return { type: t, count: c.currentMonthCounts[t.key] || 0 }; })
+      .filter(function (x) { return x.count > 0; });
+    var days = [], grants = [], consumes = [];
+    Object.keys(c.entries).sort().forEach(function (k) {
+      if (k.indexOf(prefix) !== 0) return;
+      var t = c.shiftTypes[c.entries[k]];
+      if (!t) return;
+      if (c.comments[k]) days.push({ date: k, text: c.comments[k] });
+      if (t.ocRole === 'grants_co')   grants.push({ date: k, label: t.label });
+      if (t.ocRole === 'consumes_co') consumes.push({ date: k, label: t.label });
+    });
+    return {
+      counts:   counts,
+      comments: days,
+      showCo:   optionOn('enable_co_entitlement') && (grants.length || consumes.length) > 0,
+      grants:   grants,
+      consumes: consumes
+    };
+  }
 
   c.submitMonth = function () {
     if (!c.canSubmit) return;
