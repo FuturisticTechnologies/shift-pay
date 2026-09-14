@@ -11,3 +11,8 @@ test('the same instant logged in Kolkata falls on the next day', () => {
   const row = { instant: '2026-10-31T23:30:00Z', storedDate: '2026-11-01', exportedPeriod: '2026-11' };
   assert.deepEqual(agree(row, 'Asia/Kolkata'), []);
 });
+
+test('a New York year-end row is judged on New York time, not UTC', () => {
+  const row = { instant: '2027-01-01T04:00:00Z', storedDate: '2026-12-31', exportedPeriod: '2026-12' };
+  assert.deepEqual(agree(row, 'America/New_York'), []);
+});
