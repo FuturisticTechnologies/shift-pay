@@ -1,0 +1,6 @@
+[
+  { "name": "London month end", "zone": "Europe/London", "instant": "2026-10-31T23:30:00Z", "storedDate": "2026-10-31", "exportedPeriod": "2026-10" },
+  { "name": "Kolkata month end", "zone": "Asia/Kolkata", "instant": "2026-10-31T23:30:00Z", "storedDate": "2026-11-01", "exportedPeriod": "2026-11" },
+  { "name": "New York year end", "zone": "America/New_York", "instant": "2027-01-01T04:00:00Z", "storedDate": "2026-12-31", "exportedPeriod": "2026-12" },
+  { "name": "London daylight saving switch", "zone": "Europe/London", "instant": "2026-03-29T01:30:00Z", "storedDate": "2026-03-29", "exportedPeriod": "2026-03" }
+]
