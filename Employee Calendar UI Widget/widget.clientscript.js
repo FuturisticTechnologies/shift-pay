@@ -398,6 +398,40 @@ api.controller = function ($scope, $element, $timeout) {
     return !(v === false || v === 'false');
   }
 
+  // Footer button: open the summary dialog, or submit straight away when
+  // confirm_submit is off.
+  c.startSubmit = function () {
+    if (!c.canSubmit || c.saving) return;
+    if (!optionOn('confirm_submit')) { c.submitMonth(); return; }
+    c.confirm = buildConfirmSummary();
+    c.confirmOpen = true;
+    $timeout(function () {
+      var el = $element[0].querySelector('.shift-confirm__dialog');
+      if (el) el.focus();
+    });
+  };
+
+  c.closeConfirm = function () {
+    if (!c.confirmOpen) return;
+    c.confirmOpen = false;
+    $timeout(function () {
+      var btn = $element[0].querySelector('.shift-widget__submit');
+      if (btn) btn.focus();
+    });
+  };
+
+  c.confirmSubmit = function () {
+    c.closeConfirm();
+    c.submitMonth();
+  };
+
+  c.onConfirmKeydown = function ($event) {
+    if ($event.key === 'Escape' || $event.keyCode === 27) {
+      $event.stopPropagation();
+      c.closeConfirm();
+    }
+  };
+
   function buildConfirmSummary() {
     var prefix = c.year + '-' + ('0' + (c.month + 1)).slice(-2) + '-';
     var counts = c.shiftTypeList
