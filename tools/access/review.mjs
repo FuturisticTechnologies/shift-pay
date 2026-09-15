@@ -11,7 +11,8 @@ export function addWorkingDays(from, n, holidays = []) {
   while (left > 0) {
     d = new Date(d.getTime() + DAY);
     const key = d.toISOString().slice(0, 10);
-    if (d.getUTCDay() === 0 || off.has(key)) continue;
+    const day = d.getUTCDay();
+    if (day === 0 || day === 6 || off.has(key)) continue;
     left--;
   }
   return d;
