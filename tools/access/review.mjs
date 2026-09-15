@@ -28,3 +28,13 @@ export function buildReview(holders, owners, now = Date.now(), holidays = []) {
   }
   return rows;
 }
+
+export function renderCsv(rows) {
+  const head = 'role,owner,user,confirmed,remove_by';
+  return [head, ...rows.map(r => [r.role, r.owner, r.user, r.confirmed ? 'yes' : 'no', r.removeBy].join(','))].join('\n') + '\n';
+}
+
+// Rows whose role owner has not confirmed them. Each one is due for removal by removeBy.
+export function removalList(rows, confirmed) {
+  return rows.filter(r => !confirmed.has(`${r.role}|${r.user}`));
+}
