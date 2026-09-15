@@ -16,3 +16,7 @@ test('an edited payroll file verifies as changed', () => {
   const log = appendEntry([], 'pay-2026-10.csv', 'a,b\n1,2\n', '2026-11-02T09:00:00Z');
   assert.equal(verify(log, 'pay-2026-10.csv', 'a,b\n1,3\n'), 'changed');
 });
+
+test('a file with no entry in the run log is reported as not recorded', () => {
+  assert.equal(verify([], 'pay-2026-11.csv', 'a,b\n'), 'not_recorded');
+});
