@@ -16,3 +16,11 @@ test('a New York year-end row is judged on New York time, not UTC', () => {
   const row = { instant: '2027-01-01T04:00:00Z', storedDate: '2026-12-31', exportedPeriod: '2026-12' };
   assert.deepEqual(agree(row, 'America/New_York'), []);
 });
+
+import { readFileSync } from 'node:fs';
+import { runCases } from '../../tools/tz/nightly.mjs';
+
+test('every case in deploy/tz/cases.json agrees', () => {
+  const cases = JSON.parse(readFileSync(new URL('../../deploy/tz/cases.json', import.meta.url), 'utf8'));
+  assert.deepEqual(runCases(cases), []);
+});
