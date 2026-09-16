@@ -10,6 +10,6 @@ export function appendEntry(log, file, content, recordedOn) {
 
 export function verify(log, file, content) {
   const entry = log.find(e => e.file === file);
-  if (!entry) return 'changed';
+  if (!entry) return 'not_recorded';
   return sha256Hex(content) === entry.sha256 ? 'match' : 'changed';
 }
