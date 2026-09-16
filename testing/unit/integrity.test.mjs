@@ -20,3 +20,10 @@ test('an edited payroll file verifies as changed', () => {
 test('a file with no entry in the run log is reported as not recorded', () => {
   assert.equal(verify([], 'pay-2026-11.csv', 'a,b\n'), 'not_recorded');
 });
+
+import { buildManifest } from '../../tools/integrity/manifest.mjs';
+
+test('the manifest lists each file as "hash  path", sorted by path', () => {
+  const m = buildManifest([{ path: 'b.csv', sha256: 'bb' }, { path: 'a.csv', sha256: 'aa' }]);
+  assert.equal(m, 'aa  a.csv\nbb  b.csv\n');
+});
