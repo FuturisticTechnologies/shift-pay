@@ -677,6 +677,56 @@ api.controller = function ($scope, $element, $timeout) {
     }
   };
 
+  // Focus goes into a dialog when it opens and back to what opened it when it
+  // closes. The invoker is remembered as it was at the moment of the click: a
+  // Review button is disabled while its request runs, and the row itself can be
+  // re-rendered by the reload, so the row id is kept as a fallback target.
+  var lastFocused = null;
+  var returnStack = [];
+
+  rootEl.addEventListener('focusin', function (e) { lastFocused = e.target; });
+  $scope.$on('$destroy', function () { returnStack = []; lastFocused = null; });
+
+  function rowIdOf(el) {
+    var tr = el && el.closest ? el.closest('tr[data-user]') : null;
+    return tr ? tr.getAttribute('data-user') : '';
+  }
+
+  function openDialogCount() {
+    return (c.data && c.data.detail ? 1 : 0) + (c.rejecting ? 1 : 0) +
+           (c.bulkRejecting ? 1 : 0) + (c.correcting ? 1 : 0);
+  }
+
+  function focusIntoDialog() {
+    var dlg = topDialog();
+    if (!dlg) return;
+    // a text box first (reject / correct reasons), otherwise the first control
+    var target = dlg.querySelector('textarea, input:not([type="checkbox"])') || focusablesIn(dlg)[0];
+    if (!target) { dlg.setAttribute('tabindex', '-1'); target = dlg; }
+    target.focus();
+  }
+
+  function restoreFocus(entry) {
+    if (!entry) return;
+    var el = entry.el;
+    if (el && document.body.contains(el) && !el.disabled) { el.focus(); return; }
+    var row = entry.rowId ? rootEl.querySelector('tr[data-user="' + entry.rowId + '"]') : null;
+    if (row) { row.focus(); return; }
+    rootEl.focus();
+  }
+
+  $scope.$watch(openDialogCount, function (now, before) {
+    if (now === before) return;
+    var popped = null, i;
+    for (i = before; i < now; i++) returnStack.push({ el: lastFocused, rowId: rowIdOf(lastFocused) });
+    for (i = now; i < before; i++) popped = returnStack.pop();
+    // wait a tick so the dialog (or the row) is in the DOM before focusing
+    $timeout(function () {
+      if (now > before) focusIntoDialog();
+      else restoreFocus(popped);
+    }, 0);
+  });
+
   // ───── Saved and shareable view ───────────────────────────────────────────
   // The month, status filter, search text and open review live in the URL query
   // string, so a link reproduces the screen. The URL wins; localStorage (per
