@@ -38,3 +38,14 @@ export function renderCsv(rows) {
 export function removalList(rows, confirmed) {
   return rows.filter(r => !confirmed.has(`${r.role}|${r.user}`));
 }
+
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+
+// Usage: node tools/access/review.mjs <holders.json> <owners.json>. Prints the review as CSV.
+if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+  const holders = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+  const owners = JSON.parse(readFileSync(process.argv[3], 'utf8')).owners;
+  process.stdout.write(renderCsv(buildReview(holders, owners)));
+}
