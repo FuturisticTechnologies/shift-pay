@@ -1,4 +1,4 @@
-api.controller = function ($scope) {
+api.controller = function ($scope, $element, $timeout) {
   /**
    * Team Timesheet Approvals — Client Script
    * ========================================
@@ -624,6 +624,58 @@ api.controller = function ($scope) {
     return (neg ? '-' : '') + rest + ',' + last3;
   }
 
+
+  // ───── Dialogs: focus trap, Escape, focus return ──────────────────────────
+  // The review panel, single reject, bulk reject and correction dialogs are all
+  // ng-if'd elements with role="dialog", appended in that order, so the last one
+  // in the DOM is the one on top. One helper serves all four, rather than four
+  // copies that drift.
+  var rootEl = $element[0];
+  var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), ' +
+                  'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  function topDialog() {
+    var all = rootEl.querySelectorAll('[role="dialog"]');
+    return all.length ? all[all.length - 1] : null;
+  }
+
+  function focusablesIn(el) {
+    return Array.prototype.filter.call(el.querySelectorAll(FOCUSABLE), function (n) {
+      return n.offsetParent !== null;
+    });
+  }
+
+  // Tab wraps inside the dialog instead of walking out into the page behind it.
+  function trapTab(e, dlg) {
+    var list = focusablesIn(dlg);
+    if (!list.length) { e.preventDefault(); dlg.focus(); return; }
+    var first = list[0], last = list[list.length - 1], active = document.activeElement;
+    if (!dlg.contains(active)) { e.preventDefault(); first.focus(); }
+    else if (e.shiftKey && (active === first || active === dlg)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+  }
+
+  // Closes only the dialog on top. Priority mirrors the DOM order above.
+  function closeTopDialog() {
+    if (c.correcting)          { c.cancelCorrect(); return true; }
+    if (c.bulkRejecting)       { c.cancelBulkReject(); return true; }
+    if (c.rejecting)           { c.cancelReject(); return true; }
+    if (c.data && c.data.detail) { c.closeDetail(); return true; }
+    return false;
+  }
+
+  c.onKeydown = function (e) {
+    var dlg = topDialog();
+    if (!dlg) return;
+    if (e.key === 'Escape') {
+      // Esc closes the dialog, never the page behind it, and never while a write
+      // is in flight (the dialog would vanish under a request still deciding).
+      e.preventDefault();
+      if (!c.saving) closeTopDialog();
+    } else if (e.key === 'Tab') {
+      trapTab(e, dlg);
+    }
+  };
 
   // ───── Saved and shareable view ───────────────────────────────────────────
   // The month, status filter, search text and open review live in the URL query
