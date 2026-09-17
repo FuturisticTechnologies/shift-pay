@@ -27,3 +27,10 @@ test('cost is summed by month, project and environment, and currencies are kept 
     { month: '2026-09', project: 'shift-pay', environment: 'prod', currency: 'USD', amount: 10.3 },
   ]);
 });
+
+import { suggestions } from '../../tools/cost/suggest.mjs';
+
+test('idle runners and a bucket with no lifecycle rule each give a suggestion; a busy stack gives none', () => {
+  assert.equal(suggestions({ runnerIdleMinutesPerDay: 300, storage: { lifecycleRule: false } }).length, 2);
+  assert.deepEqual(suggestions({ runnerIdleMinutesPerDay: 30, storage: { lifecycleRule: true } }), []);
+});
