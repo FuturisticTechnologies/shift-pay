@@ -13,3 +13,15 @@ export function monthlyByTag(rows) {
     return { month, project, environment, currency, amount: cents / 100 };
   }).sort((a, b) => (a.month + a.project + a.environment + a.currency).localeCompare(b.month + b.project + b.environment + b.currency));
 }
+
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+
+// Usage: node tools/cost/summary.mjs <cost-export.json>. Prints a markdown table.
+if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+  const rows = monthlyByTag(JSON.parse(readFileSync(process.argv[2], 'utf8')));
+  const lines = ['| Month | Project | Environment | Currency | Cost |', '|---|---|---|---|---|'];
+  for (const r of rows) lines.push(`| ${r.month} | ${r.project} | ${r.environment} | ${r.currency} | ${r.amount.toFixed(2)} |`);
+  process.stdout.write(lines.join('\n') + '\n');
+}
