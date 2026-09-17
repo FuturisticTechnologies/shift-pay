@@ -664,16 +664,81 @@ api.controller = function ($scope, $element, $timeout) {
     return false;
   }
 
+  // ───── List shortcuts ─────────────────────────────────────────────────────
+  // J / K move between rows, A approves and R rejects the focused row, / jumps
+  // to search, ? shows the list. They are plain letters, so they are ignored
+  // while typing, with a modifier held, and whenever a dialog is open. A and R
+  // act only on a row the manager has deliberately moved to: there is no
+  // "current row" to approve by accident from a fresh page.
+  c.helpOpen = false;
+  c.toggleHelp = function () { c.helpOpen = !c.helpOpen; };
+
+  function isTyping(t) {
+    if (!t) return false;
+    var tag = (t.tagName || '').toLowerCase();
+    return tag === 'input' || tag === 'textarea' || tag === 'select' || !!t.isContentEditable;
+  }
+
+  function focusedRowEl() {
+    var a = document.activeElement;
+    return a && a.closest ? a.closest('tbody tr[data-user]') : null;
+  }
+
+  function moveRow(delta) {
+    var list = rootEl.querySelectorAll('tbody tr[data-user]');
+    if (!list.length) return;
+    var cur = focusedRowEl(), idx = -1;
+    for (var i = 0; i < list.length; i++) if (list[i] === cur) idx = i;
+    var next = idx === -1 ? (delta > 0 ? 0 : list.length - 1)
+                          : Math.max(0, Math.min(list.length - 1, idx + delta));
+    list[next].focus();
+    if (list[next].scrollIntoView) list[next].scrollIntoView({ block: 'nearest' });
+  }
+
+  function focusedRow() {
+    var el = focusedRowEl();
+    if (!el) return null;
+    var id = el.getAttribute('data-user'), rows = c.pageRows || [];
+    for (var i = 0; i < rows.length; i++) if (rows[i].userId === id) return rows[i];
+    return null;
+  }
+
   c.onKeydown = function (e) {
     var dlg = topDialog();
-    if (!dlg) return;
-    if (e.key === 'Escape') {
-      // Esc closes the dialog, never the page behind it, and never while a write
-      // is in flight (the dialog would vanish under a request still deciding).
-      e.preventDefault();
-      if (!c.saving) closeTopDialog();
-    } else if (e.key === 'Tab') {
-      trapTab(e, dlg);
+    if (dlg) {
+      if (e.key === 'Escape') {
+        // Esc closes the dialog, never the page behind it, and never while a write
+        // is in flight (the dialog would vanish under a request still deciding).
+        e.preventDefault();
+        if (!c.saving) closeTopDialog();
+      } else if (e.key === 'Tab') {
+        trapTab(e, dlg);
+      }
+      return;
+    }
+    if (e.key === 'Escape' && c.helpOpen) { c.helpOpen = false; return; }
+    if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
+
+    var row;
+    switch (e.key) {
+      case 'j': e.preventDefault(); moveRow(1);  break;
+      case 'k': e.preventDefault(); moveRow(-1); break;
+      case 'a':
+        row = focusedRow();
+        if (row && row.canAction && !c.saving) { e.preventDefault(); c.approve(row); }
+        break;
+      case 'r':
+        row = focusedRow();
+        if (row && row.canAction && !c.saving) { e.preventDefault(); c.openReject(row); }
+        break;
+      case '/':
+        var box = rootEl.querySelector('.shift-mgr__search input');
+        if (box) { e.preventDefault(); box.focus(); }
+        break;
+      case '?':
+        e.preventDefault();
+        c.helpOpen = !c.helpOpen;
+        break;
     }
   };
 
