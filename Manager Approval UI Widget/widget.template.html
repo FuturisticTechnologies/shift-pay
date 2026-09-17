@@ -13,7 +13,8 @@
    - Red is reserved for destructive and error only.
   Classes are namespaced `shift-mgr-` so nothing collides with the calendar.
 -->
-<div class="shift-mgr" ng-class="{'shift-mgr--busy': c.saving}">
+<div class="shift-mgr" ng-class="{'shift-mgr--busy': c.saving}"
+     tabindex="-1" ng-keydown="c.onKeydown($event)">
 
   <!-- Header ==================================================== -->
   <div class="shift-mgr__header">
@@ -193,6 +194,7 @@
         </thead>
         <tbody>
           <tr ng-repeat="row in c.pageRows track by row.userId"
+              data-user="{{row.userId}}" tabindex="-1"
               ng-class="{'shift-mgr__row--todo': row.canAction,
                          'shift-mgr__row--done': !row.canAction,
                          'shift-mgr__row--sel':  c.selected[row.userId] && row.canAction}">
