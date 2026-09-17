@@ -111,6 +111,27 @@
               ng-if="c.viewIsCustom()" ng-click="c.resetView()" ng-disabled="c.saving">
         <i class="fa fa-undo" aria-hidden="true"></i> Reset view
       </button>
+      <!-- Shortcut list. Deliberately not role="dialog": it does not trap focus, and
+           the dialog helper treats the last role="dialog" as the one on top. -->
+      <span class="shift-mgr__helpwrap">
+        <button type="button" class="shift-mgr__helpbtn"
+                ng-click="c.toggleHelp()"
+                aria-expanded="{{c.helpOpen ? 'true' : 'false'}}" aria-controls="shift-mgr-shortcuts"
+                title="Keyboard shortcuts (?)">
+          <i class="fa fa-keyboard-o" aria-hidden="true"></i> Shortcuts
+        </button>
+        <div class="shift-mgr__help" id="shift-mgr-shortcuts" ng-if="c.helpOpen" aria-label="Keyboard shortcuts">
+          <dl class="shift-mgr__helplist">
+            <dt><kbd>J</kbd> <kbd>K</kbd></dt><dd>Next / previous row</dd>
+            <dt><kbd>A</kbd></dt><dd>Approve the focused row</dd>
+            <dt><kbd>R</kbd></dt><dd>Reject the focused row</dd>
+            <dt><kbd>/</kbd></dt><dd>Search</dd>
+            <dt><kbd>?</kbd></dt><dd>Show or hide this list</dd>
+            <dt><kbd>Esc</kbd></dt><dd>Close a dialog or this list</dd>
+          </dl>
+          <p class="shift-mgr__helpnote">Shortcuts pause while you type in a box or have a dialog open.</p>
+        </div>
+      </span>
       <span class="shift-mgr__paynote" ng-if="!c.data.showPay">
         <i class="fa fa-eye-slash" aria-hidden="true"></i> Pay amounts hidden
       </span>
