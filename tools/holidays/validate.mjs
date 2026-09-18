@@ -1,6 +1,6 @@
 /**
  * Holiday file check (SP-236). Rejects a holiday file before it reaches the import set:
- * a malformed or missing date, an empty name, or a date that appears twice.
+ * a malformed or impossible date, an empty name, or a date that appears twice.
  */
 export function parseRows(text) {
   const rows = [];
@@ -12,12 +12,18 @@ export function parseRows(text) {
   return rows;
 }
 
+// A date that only looks right: 2027-02-30 matches the pattern but is not a real day.
+function isRealDate(s) {
+  const d = new Date(`${s}T00:00:00Z`);
+  return !isNaN(d) && d.toISOString().slice(0, 10) === s;
+}
+
 export function validateRows(rows) {
   const errors = [];
   const seen = new Set();
   for (const r of rows) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date)) {
-      errors.push({ line: r.line, reason: 'date must be YYYY-MM-DD' });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(r.date) || !isRealDate(r.date)) {
+      errors.push({ line: r.line, reason: 'date must be a real date in YYYY-MM-DD' });
       continue;
     }
     if (!r.name) errors.push({ line: r.line, reason: 'name is empty' });
