@@ -1,0 +1,32 @@
+name: cost-summary
+
+# Monthly cost summary for the PO, split by project and environment. The cost export is the
+# tagged Cost Explorer report for the pipeline accounts, saved as cost-export.json.
+
+on:
+  schedule:
+    - cron: "0 7 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  summary:
+    name: monthly pipeline cost
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build the summary
+        run: node tools/cost/summary.mjs cost-export.json > cost-summary.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cost-summary
+          path: cost-summary.md
