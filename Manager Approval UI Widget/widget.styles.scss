@@ -259,6 +259,96 @@
   border-bottom: 1px solid var(--shift-border);
   flex-wrap: wrap;
 }
+/* Shortcut list */
+.shift-mgr__helpwrap {
+  position: relative;
+  margin-left: auto;
+}
+.shift-mgr__helpbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid var(--shift-border);
+  border-radius: var(--shift-radius-sm);
+  background: var(--shift-surface);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--shift-text-mute);
+  cursor: pointer;
+}
+.shift-mgr__helpbtn:hover {
+  color: var(--shift-text);
+  border-color: var(--shift-border-2);
+}
+.shift-mgr__help {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  width: 260px;
+  padding: 12px 14px;
+  background: var(--shift-surface);
+  border: 1px solid var(--shift-border-2);
+  border-radius: var(--shift-radius);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+  font-size: 12px;
+}
+.shift-mgr__helplist {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  margin: 0;
+}
+.shift-mgr__helplist dt {
+  font-weight: 400;
+  white-space: nowrap;
+}
+.shift-mgr__helplist dd {
+  margin: 0;
+  color: var(--shift-text-body);
+}
+.shift-mgr__help kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 1px 5px;
+  border: 1px solid var(--shift-border-2);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--shift-bg-subtle);
+  font-family: var(--shift-mono);
+  font-size: 11px;
+  text-align: center;
+  color: var(--shift-text);
+}
+.shift-mgr__helpnote {
+  margin: 10px 0 0;
+  color: var(--shift-text-mute);
+}
+
+/* Keyboard focus: the row the shortcuts will act on must be unmistakable, and the
+   rule uses ink like the rest of the widget rather than a new accent colour. */
+.shift-mgr__table tbody tr:focus {
+  outline: none;
+}
+.shift-mgr__table tbody tr:focus td {
+  background: var(--shift-bg-subtle);
+}
+.shift-mgr__table tbody tr:focus td:first-child {
+  box-shadow: inset 3px 0 0 var(--shift-text);
+}
+.shift-mgr__helpbtn:focus-visible,
+.shift-mgr__panel :focus-visible,
+.shift-mgr__modal :focus-visible {
+  outline: 2px solid var(--shift-text);
+  outline-offset: 2px;
+}
+/* A dialog that took focus itself (nothing focusable inside) should not draw a ring */
+.shift-mgr__panel:focus,
+.shift-mgr__modal:focus {
+  outline: none;
+}
+
 /* Bulk action bar — present only while something is selected, so the resting
    screen is not carrying a permanently greyed-out toolbar. */
 .shift-mgr__bulkbar {
