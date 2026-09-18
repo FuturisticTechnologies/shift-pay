@@ -7,7 +7,7 @@ import * as SP from '../lib/shiftpay';
 /**
  * The executable ShiftPay test cases.
  *
- * Nine of the forty-five in TEST-CASES-SHIFTPAY.md. **TC-SP-005 is expected to
+ * Nine of the forty-six in TEST-CASES-SHIFTPAY.md. **TC-SP-005 is expected to
  * fail**, on a real defect. TC-SP-004 and TC-SP-009 were defects too — SP-164 and
  * SP-57 fixed them in source — so each passes against a redeployed widget and
  * fails against one that has not been redeployed. A red run here can be a
