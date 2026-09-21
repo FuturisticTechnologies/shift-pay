@@ -17,3 +17,9 @@ test('30 February is rejected even though it matches the date pattern', () => {
   assert.equal(errors.length, 1);
   assert.match(errors[0].reason, /real date/);
 });
+
+test('a row from another year is reported when the year is given', () => {
+  const rows = parseRows('date,name\n2028-01-01,New Year\n');
+  assert.deepEqual(validateRows(rows).map(e => e.line), []);
+  assert.equal(validateRows(rows, 2027).length, 1);
+});
