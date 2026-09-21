@@ -18,7 +18,7 @@ function isRealDate(s) {
   return !isNaN(d) && d.toISOString().slice(0, 10) === s;
 }
 
-export function validateRows(rows) {
+export function validateRows(rows, year) {
   const errors = [];
   const seen = new Set();
   for (const r of rows) {
@@ -26,6 +26,7 @@ export function validateRows(rows) {
       errors.push({ line: r.line, reason: 'date must be a real date in YYYY-MM-DD' });
       continue;
     }
+    if (year && r.date.slice(0, 4) !== String(year)) errors.push({ line: r.line, reason: `date ${r.date} is not in ${year}` });
     if (!r.name) errors.push({ line: r.line, reason: 'name is empty' });
     if (seen.has(r.date)) errors.push({ line: r.line, reason: `duplicate date ${r.date}` });
     seen.add(r.date);
