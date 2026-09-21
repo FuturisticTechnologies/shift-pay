@@ -10,3 +10,13 @@ test('an update merges only when CI has passed', () => {
 test('a security fix with failing CI is held, not merged', () => {
   assert.equal(mergeDecision({ updateType: 'patch', ciPassed: false, isSecurity: true }), 'hold');
 });
+
+import { securityOverdue } from '../../tools/deps/overdue.mjs';
+
+test('a security update open for 49 hours is past a 48-hour limit', () => {
+  assert.equal(securityOverdue('2026-10-01T09:00:00Z', '2026-10-03T10:00:00Z'), true);
+});
+
+test('a security update open for 47 hours is still within the limit', () => {
+  assert.equal(securityOverdue('2026-10-01T09:00:00Z', '2026-10-03T08:00:00Z'), false);
+});
