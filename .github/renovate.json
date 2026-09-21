@@ -4,5 +4,14 @@
   "timezone": "Europe/London",
   "schedule": ["before 6am on monday"],
   "automerge": false,
-  "platformAutomerge": true
+  "platformAutomerge": true,
+  "packageRules": [
+    { "matchUpdateTypes": ["minor", "patch"], "groupName": "weekly minor and patch updates" },
+    { "matchUpdateTypes": ["major"], "automerge": false }
+  ],
+  "vulnerabilityAlerts": {
+    "labels": ["security"],
+    "schedule": ["at any time"],
+    "stabilityDays": "0 d"
+  }
 }
