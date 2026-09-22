@@ -1,0 +1,9 @@
+{
+  "description": "What a configuration bundle carries. config is copied; transactional is never copied, and a bundle that names one is refused. Confirm the export settings table name on each instance before the first export.",
+  "config": ["u_shift_type_catalog", "cmn_schedule", "cmn_schedule_span"],
+  "config_properties": [
+    "x_1995110_shift_0.co_module_enabled",
+    "x_1995110_shift_0.export_split_by"
+  ],
+  "transactional": ["u_shift_submission", "u_shift_submission_summary", "u_shift_submission_lock", "u_shift_co_entitlement", "x_1995110_shift_0_shift_day_change"]
+}
