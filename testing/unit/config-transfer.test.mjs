@@ -10,3 +10,11 @@ test('a bundle keeps configuration and refuses transactional data', () => {
   assert.throws(() => buildBundle({ u_shift_submission: [] }, {}, config), /transactional/);
   assert.throws(() => buildBundle({ sys_user: [] }, {}, config), /not a configuration table/);
 });
+
+import { validateBundle } from '../../tools/config-transfer/validate.mjs';
+
+test('validation flags a transactional table and a secret-looking property', () => {
+  const errors = validateBundle({ schema: 1, tables: { u_shift_submission: [] }, properties: { 'x.api_password': 'x' } }, config);
+  assert.equal(errors.length, 2);
+  assert.deepEqual(validateBundle({ schema: 1, tables: {}, properties: { 'x.export_split_by': 'none' } }, config), []);
+});
