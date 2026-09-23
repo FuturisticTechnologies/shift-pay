@@ -18,3 +18,13 @@ test('validation flags a transactional table and a secret-looking property', () 
   assert.equal(errors.length, 2);
   assert.deepEqual(validateBundle({ schema: 1, tables: {}, properties: { 'x.export_split_by': 'none' } }, config), []);
 });
+
+import { previewDiff } from '../../tools/config-transfer/diff.mjs';
+
+test('the preview counts added, changed and removed rows and lists changed properties', () => {
+  const current = { tables: { t: [{ sys_id: '1', v: 1 }, { sys_id: '2', v: 1 }] }, properties: { p: 'a' } };
+  const incoming = { tables: { t: [{ sys_id: '1', v: 2 }, { sys_id: '3', v: 1 }] }, properties: { p: 'b' } };
+  const d = previewDiff(current, incoming);
+  assert.deepEqual(d.tables.t, { added: 1, removed: 1, changed: 1 });
+  assert.deepEqual(d.properties.p, { from: 'a', to: 'b' });
+});
