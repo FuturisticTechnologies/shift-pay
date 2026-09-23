@@ -28,3 +28,11 @@ test('the preview counts added, changed and removed rows and lists changed prope
   assert.deepEqual(d.tables.t, { added: 1, removed: 1, changed: 1 });
   assert.deepEqual(d.properties.p, { from: 'a', to: 'b' });
 });
+
+import { parseArgs } from '../../tools/config-transfer/cli.mjs';
+
+test('import previews unless --apply is given', () => {
+  assert.equal(parseArgs(['import', 'b.json']).apply, false);
+  assert.equal(parseArgs(['import', 'b.json', '--apply']).apply, true);
+  assert.throws(() => parseArgs(['delete', 'b.json']), /usage/);
+});
