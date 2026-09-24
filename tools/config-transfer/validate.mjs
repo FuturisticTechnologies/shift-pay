@@ -14,3 +14,5 @@ export function validateBundle(bundle, config) {
   }
   return errors;
 }
+
+export const EXPECTED_SCHEMA = 1;
