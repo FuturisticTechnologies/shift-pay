@@ -33,3 +33,39 @@ import { parseCsv, toCsv, weekStart } from './unlogged-days.mjs';
 import { fromMinor } from './export-reconcile.mjs';
 
 const DIRECTIONS = ['in', 'out'];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const NO_CAUSE = 'not recorded';
+
+// Hundredths of a percent, half up.
+const rateHundredths = (n, d) => Math.floor((n * 20000 + d) / (2 * d));
+const pct = (n, d) => fromMinor(BigInt(rateHundredths(n, d)));
+
+// v1: anything that is not ok counts as an exception.
+const isException = (r) => r.outcome !== 'ok';
+
+function checkPunch(r) {
+  if (!DIRECTIONS.includes(r.direction)) {
+    throw new Error(`punch ${r.punch_id}: direction "${r.direction}" is not in or out`);
+  }
+  if (!DATE_RE.test(r.date)) throw new Error(`punch ${r.punch_id}: date "${r.date}" is not YYYY-MM-DD`);
+}
+
+function tally(rows) {
+  const t = { punches: rows.length, missed_in: 0, missed_out: 0, corrected_in: 0, corrected_out: 0, exceptions: 0 };
+  for (const r of rows) {
+    if (!isException(r)) continue;
+    t.exceptions += 1;
+    t[`${r.outcome}_${r.direction}`] += 1;
+  }
+  return t;
+}
+
+function groupBy(rows, keyOf) {
+  const m = new Map();
+  for (const r of rows) {
+    const k = keyOf(r);
+    if (!m.has(k)) m.set(k, []);
+    m.get(k).push(r);
+  }
+  return m;
+}
