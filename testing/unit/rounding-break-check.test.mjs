@@ -102,3 +102,11 @@ describe('summary by rule', () => {
     assert.deepEqual(summary, [{ rule_id: 'R15N', timesheets: 2, not_ok: 1, net_difference_hours: '0.08' }]);
   });
 });
+
+describe('the break threshold', () => {
+  test('a span exactly on the threshold has no break deducted', () => {
+    const rule = parseRule(RULES[0]);
+    assert.equal(paidMinutes(360, rule), 360);
+    assert.equal(paidMinutes(361, rule), 330); // 361 - 30 = 331, nearest 15 is 330
+  });
+});

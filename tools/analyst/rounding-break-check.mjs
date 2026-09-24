@@ -82,7 +82,7 @@ export function roundMinutes(minutes, rule) {
 }
 
 export function breakMinutes(span, rule) {
-  return rule.breakAfter !== null && span >= rule.breakAfter ? rule.breakMinutes : 0;
+  return rule.breakAfter !== null && span > rule.breakAfter ? rule.breakMinutes : 0;
 }
 
 // `rounding` and `breaks` switch a rule off so a difference can be traced to it.
