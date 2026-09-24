@@ -27,3 +27,8 @@ write step is a manual change on the target instance until it is built.
 
 Properties whose names or values look like passwords, secrets or tokens are refused, so a bundle
 cannot carry credentials.
+
+## Checks on import
+
+A bundle must carry the schema version this tool writes. An older or newer bundle is refused
+rather than guessed at.
