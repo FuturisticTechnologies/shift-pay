@@ -1,6 +1,6 @@
 # Analyst tools
 
-Read-only CSV tools for the analyst tickets SP-158 to SP-163. Each one reads CSV extracts and writes CSV; none calls the instance. The export generator (SP-124/125/130) and the ledger, roster and reminder sources are not in the repository, so each tool states the CSV it expects at the top of its source file.
+Read-only CSV tools for the analyst tickets SP-158 to SP-163 and SP-270 onwards. Each one reads CSV extracts and writes CSV; none calls the instance. The export generator (SP-124/125/130) and the ledger, roster and reminder sources are not in the repository, so each tool states the CSV it expects at the top of its source file.
 
 Run the unit tests with `node --test "testing/unit/*.test.mjs"`. Sample inputs are in `samples/`.
 
@@ -72,3 +72,16 @@ node tools/analyst/check-export-format.mjs \
 ```
 
 The records for `origin/main` and `development` are in `record/`. The checker exits 1 when it finds a violation.
+
+## Rounding and unpaid break check (SP-270)
+
+`rounding-break-check.mjs` runs each timesheet through its configured rounding and unpaid break rule and compares the paid hours with the exported hours, using a hand-calculated value where one is given. A difference is traced to the rule that was left out.
+
+```
+node tools/analyst/rounding-break-check.mjs \
+  --rules tools/analyst/samples/rounding-break/rules.csv \
+  --timesheets tools/analyst/samples/rounding-break/timesheets.csv \
+  --exported tools/analyst/samples/rounding-break/exported.csv --out-dir out
+```
+
+Writes `rounding-break-check.csv` and `rounding-break-by-rule.csv`. Statuses: `OK`, `DIFFERENCE`, `HAND_CALC_DISAGREES`, `MISSING_EXPORT`, `EXPORT_WITHOUT_TIMESHEET`. `rounding-break-definitions.md` states the order the rules apply in.
