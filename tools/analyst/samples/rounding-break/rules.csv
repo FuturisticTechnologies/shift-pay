@@ -1,0 +1,5 @@
+rule_id,rounding_mode,rounding_minutes,break_after_minutes,break_minutes
+R15N,nearest,15,360,30
+R06U,up,6,,
+R05D,down,5,300,15
+R00,none,,,
