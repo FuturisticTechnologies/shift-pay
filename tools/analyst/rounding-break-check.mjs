@@ -165,3 +165,46 @@ export function checkTimesheets({ rules, timesheets, exported }) {
     .map((s) => ({ rule_id: s.rule_id, timesheets: s.timesheets, not_ok: s.not_ok, net_difference_hours: fromMinor(s.net) }));
   return { rows, summary };
 }
+
+const CHECK_COLUMNS = [
+  'timesheet_id', 'date', 'rule_id', 'span_minutes', 'calculated_hours', 'hand_hours',
+  'exported_hours', 'difference', 'status', 'cause',
+];
+const RULE_COLUMNS = ['rule_id', 'timesheets', 'not_ok', 'net_difference_hours'];
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const missing = ['rules', 'timesheets', 'exported', 'out-dir'].filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const read = (p) => parseCsv(readFileSync(p, 'utf8'));
+  const { rows, summary } = checkTimesheets({
+    rules: read(args.rules),
+    timesheets: read(args.timesheets),
+    exported: read(args.exported),
+  });
+  mkdirSync(args['out-dir'], { recursive: true });
+  writeFileSync(join(args['out-dir'], 'rounding-break-check.csv'), toCsv(rows, CHECK_COLUMNS));
+  writeFileSync(join(args['out-dir'], 'rounding-break-by-rule.csv'), toCsv(summary, RULE_COLUMNS));
+  const notOk = rows.filter((r) => r.status !== 'OK').length;
+  console.log(`${rows.length} timesheets checked; ${notOk} not OK.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`rounding-break-check: ${err.message}`);
+    process.exit(2);
+  }
+}
