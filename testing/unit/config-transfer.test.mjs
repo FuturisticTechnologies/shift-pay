@@ -36,3 +36,8 @@ test('import previews unless --apply is given', () => {
   assert.equal(parseArgs(['import', 'b.json', '--apply']).apply, true);
   assert.throws(() => parseArgs(['delete', 'b.json']), /usage/);
 });
+
+test('a bundle from another schema version is refused', () => {
+  const errors = validateBundle({ schema: 2, tables: {}, properties: {} }, config);
+  assert.match(errors[0], /schema 2 is not 1/);
+});
