@@ -35,3 +35,41 @@ import { parseCsv, toCsv } from './unlogged-days.mjs';
 import { toMinor, fromMinor } from './export-reconcile.mjs';
 
 const MODES = ['none', 'nearest', 'up', 'down'];
+
+const CLOCK_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export function clockMinutes(value, label) {
+  const m = CLOCK_RE.exec(String(value ?? '').trim());
+  if (!m) throw new Error(`${label} "${value}" is not a time as HH:MM`);
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+// A shift that ends at or before its start runs past midnight.
+export function spanMinutes(start, end, label) {
+  const s = clockMinutes(start, `${label} start`);
+  const e = clockMinutes(end, `${label} end`);
+  return e > s ? e - s : e + 1440 - s;
+}
+
+export function parseRule(row) {
+  const mode = row.rounding_mode || 'none';
+  if (!MODES.includes(mode)) {
+    throw new Error(`rule ${row.rule_id}: rounding_mode "${mode}" is not one of ${MODES.join(', ')}`);
+  }
+  const whole = (v, name) => {
+    if (v === '' || v === undefined) return 0;
+    if (!/^\d+$/.test(v)) throw new Error(`rule ${row.rule_id}: ${name} "${v}" is not a whole number of minutes`);
+    return Number(v);
+  };
+  const rule = {
+    id: row.rule_id,
+    mode,
+    increment: whole(row.rounding_minutes, 'rounding_minutes'),
+    breakAfter: row.break_after_minutes === '' ? null : whole(row.break_after_minutes, 'break_after_minutes'),
+    breakMinutes: whole(row.break_minutes, 'break_minutes'),
+  };
+  if (mode !== 'none' && rule.increment === 0) {
+    throw new Error(`rule ${row.rule_id}: rounding_minutes is required for ${mode}`);
+  }
+  return rule;
+}
