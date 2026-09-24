@@ -69,3 +69,70 @@ function groupBy(rows, keyOf) {
   }
   return m;
 }
+
+export function buildPunchReport({ punches, minPunches }) {
+  if (minPunches === undefined || minPunches === null || minPunches === '') {
+    throw new Error('minPunches is required: the volume needed to rank a site has no default');
+  }
+  const min = Number(minPunches);
+  if (!Number.isInteger(min) || min < 1) throw new Error('minPunches must be a whole number of at least 1');
+
+  const rows = punches.map((p) => {
+    checkPunch(p);
+    return { ...p, week: weekStart(p.date) };
+  });
+
+  const weekly = [];
+  for (const [key, group] of groupBy(rows, (r) => `${r.site}|${r.shift}|${r.week}`)) {
+    const [site, shift, week] = key.split('|');
+    const t = tally(group);
+    weekly.push({ site, shift, week_start: week, ...t, rate_pct: pct(t.exceptions, t.punches) });
+  }
+  weekly.sort((a, b) => a.site.localeCompare(b.site) || a.shift.localeCompare(b.shift) || a.week_start.localeCompare(b.week_start));
+
+  const sites = [];
+  for (const [site, group] of groupBy(rows, (r) => r.site)) {
+    const t = tally(group);
+    sites.push({ site, punches: t.punches, exceptions: t.exceptions, rate_pct: pct(t.exceptions, t.punches), rank: '', note: '' });
+  }
+  const worse = (a, b) => b.exceptions * a.punches - a.exceptions * b.punches
+    || b.exceptions - a.exceptions || a.site.localeCompare(b.site);
+  const ranked = sites.filter((s) => s.punches >= min).sort(worse);
+  ranked.forEach((s, i) => { s.rank = i + 1; });
+  for (const s of sites) if (s.punches < min) s.note = 'LOW_VOLUME';
+  const siteRows = [...ranked, ...sites.filter((s) => s.punches < min).sort((a, b) => a.site.localeCompare(b.site))];
+
+  const causes = [];
+  for (const [key, group] of groupBy(rows.filter(isException), (r) => `${r.site}|${r.cause || NO_CAUSE}`)) {
+    const [site, cause] = key.split('|');
+    const siteTotal = siteRows.find((s) => s.site === site).exceptions;
+    causes.push({ site, cause, events: group.length, share_pct: pct(group.length, siteTotal) });
+  }
+  causes.sort((a, b) => a.site.localeCompare(b.site) || b.events - a.events || a.cause.localeCompare(b.cause));
+
+  const byWeek = [...groupBy(rows, (r) => r.week)].sort(([a], [b]) => a.localeCompare(b));
+  let previous = null;
+  const trend = byWeek.map(([week, group]) => {
+    const t = tally(group);
+    const now = rateHundredths(t.exceptions, t.punches);
+    const row = {
+      week_start: week, punches: t.punches, exceptions: t.exceptions, rate_pct: fromMinor(BigInt(now)),
+      change_pp: previous === null ? '' : fromMinor(BigInt(now - previous)),
+    };
+    previous = now;
+    return row;
+  });
+
+  return { weekly, sites: siteRows, causes, trend, direction: direction(trend) };
+}
+
+// The last half of the weeks against the first half; an odd middle week is left out.
+export function direction(trend) {
+  const half = Math.floor(trend.length / 2);
+  if (half < 1) return 'NOT_ENOUGH_WEEKS';
+  const sum = (weeks, k) => weeks.reduce((n, w) => n + w[k], 0);
+  const first = trend.slice(0, half);
+  const last = trend.slice(trend.length - half);
+  const cmp = sum(last, 'exceptions') * sum(first, 'punches') - sum(first, 'exceptions') * sum(last, 'punches');
+  return cmp > 0 ? 'RISING' : cmp < 0 ? 'FALLING' : 'FLAT';
+}
