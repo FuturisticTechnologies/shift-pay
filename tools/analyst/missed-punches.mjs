@@ -136,3 +136,47 @@ export function direction(trend) {
   const cmp = sum(last, 'exceptions') * sum(first, 'punches') - sum(first, 'exceptions') * sum(last, 'punches');
   return cmp > 0 ? 'RISING' : cmp < 0 ? 'FALLING' : 'FLAT';
 }
+
+const WEEKLY_COLUMNS = [
+  'site', 'shift', 'week_start', 'punches', 'missed_in', 'missed_out', 'corrected_in', 'corrected_out', 'exceptions', 'rate_pct',
+];
+const SITE_COLUMNS = ['rank', 'site', 'punches', 'exceptions', 'rate_pct', 'note'];
+const CAUSE_COLUMNS = ['site', 'cause', 'events', 'share_pct'];
+const TREND_COLUMNS = ['week_start', 'punches', 'exceptions', 'rate_pct', 'change_pp'];
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const missing = ['punches', 'min-punches', 'out-dir'].filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const report = buildPunchReport({
+    punches: parseCsv(readFileSync(args.punches, 'utf8')),
+    minPunches: args['min-punches'],
+  });
+  mkdirSync(args['out-dir'], { recursive: true });
+  const out = (name, rows, cols) => writeFileSync(join(args['out-dir'], name), toCsv(rows, cols));
+  out('punch-weekly.csv', report.weekly, WEEKLY_COLUMNS);
+  out('punch-site-ranking.csv', report.sites, SITE_COLUMNS);
+  out('punch-causes.csv', report.causes, CAUSE_COLUMNS);
+  out('punch-trend.csv', report.trend, TREND_COLUMNS);
+  console.log(`${report.sites.length} sites, ${report.trend.length} weeks; overall rate is ${report.direction}.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`missed-punches: ${err.message}`);
+    process.exit(2);
+  }
+}
