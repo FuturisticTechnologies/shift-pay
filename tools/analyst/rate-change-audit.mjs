@@ -132,3 +132,41 @@ export function auditChanges({ cards, changes }) {
     }));
   return { rows, summary };
 }
+
+const AUDIT_COLUMNS = [
+  'change_id', 'worker_id', 'grade', 'effective_date', 'applied_from', 'days_late', 'card_rate',
+  'applied_rate', 'flags', 'rate_impact', 'late_impact', 'total_impact',
+];
+const GRADE_COLUMNS = ['grade', 'changes', 'flagged', 'overpaid', 'underpaid', 'net'];
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const missing = ['rate-cards', 'changes', 'out-dir'].filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const read = (p) => parseCsv(readFileSync(p, 'utf8'));
+  const { rows, summary } = auditChanges({ cards: read(args['rate-cards']), changes: read(args.changes) });
+  mkdirSync(args['out-dir'], { recursive: true });
+  writeFileSync(join(args['out-dir'], 'rate-audit.csv'), toCsv(rows, AUDIT_COLUMNS));
+  writeFileSync(join(args['out-dir'], 'rate-audit-by-grade.csv'), toCsv(summary, GRADE_COLUMNS));
+  console.log(`${rows.length} rate changes audited; ${rows.filter((r) => r.flags).length} flagged.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`rate-change-audit: ${err.message}`);
+    process.exit(2);
+  }
+}
