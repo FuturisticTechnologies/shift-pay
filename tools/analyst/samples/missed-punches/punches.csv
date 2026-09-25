@@ -1,0 +1,32 @@
+punch_id,site,shift,date,direction,outcome,cause
+P01,LDN,early,2026-09-07,in,ok,
+P02,LDN,early,2026-09-07,out,ok,
+P03,LDN,late,2026-09-08,in,missed,badge fault
+P04,LDN,late,2026-09-08,out,ok,
+P05,MAN,early,2026-09-08,in,ok,
+P06,MAN,early,2026-09-08,out,corrected,forgot to clock out
+P07,MAN,night,2026-09-09,in,ok,
+P08,MAN,night,2026-09-09,out,missed,device offline
+P09,BHM,early,2026-09-10,in,ok,
+P10,BHM,early,2026-09-10,out,ok,
+P11,LDN,early,2026-09-14,in,corrected,forgot to clock in
+P12,LDN,early,2026-09-14,out,ok,
+P13,LDN,late,2026-09-15,in,ok,
+P14,LDN,late,2026-09-15,out,missed,badge fault
+P15,MAN,early,2026-09-15,in,missed,device offline
+P16,MAN,early,2026-09-15,out,corrected,forgot to clock out
+P17,MAN,night,2026-09-16,in,corrected,device offline
+P18,MAN,night,2026-09-16,out,ok,
+P19,BHM,early,2026-09-17,in,ok,
+P20,BHM,early,2026-09-17,out,ok,
+P21,LDN,early,2026-09-21,in,ok,
+P22,LDN,early,2026-09-21,out,ok,
+P23,LDN,late,2026-09-22,in,ok,
+P24,LDN,late,2026-09-22,out,ok,
+P25,MAN,early,2026-09-22,in,missed,
+P26,MAN,early,2026-09-22,out,missed,device offline
+P27,MAN,night,2026-09-23,in,corrected,forgot to clock in
+P28,MAN,night,2026-09-23,out,ok,
+P29,BHM,early,2026-09-24,in,missed,badge fault
+P30,BHM,early,2026-09-24,out,ok,
+P31,KWK,early,2026-09-24,in,missed,device offline
