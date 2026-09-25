@@ -66,3 +66,69 @@ export function cardRate(cards, grade, date) {
 }
 
 const optionalHours = (v) => (v ? toMinor(v) : 0n);
+
+export function auditChanges({ cards, changes }) {
+  const cardRows = cards.map((c) => {
+    checkDate(c.effective_date, `rate card for ${c.grade}`);
+    return { grade: c.grade, effective_date: c.effective_date, rate: toMinor(c.rate) };
+  });
+
+  const rows = changes.map((ch) => {
+    checkDate(ch.effective_date, `change ${ch.change_id} effective_date`);
+    if (ch.applied_from) checkDate(ch.applied_from, `change ${ch.change_id} applied_from`);
+    const card = cardRate(cardRows, ch.grade, ch.effective_date);
+    const oldRate = toMinor(ch.old_rate);
+    const newRate = toMinor(ch.new_rate);
+    const hoursLate = optionalHours(ch.hours_late);
+    const hoursNew = optionalHours(ch.hours_at_new_rate);
+
+    const flags = [];
+    let rateImpact = 0n;
+    let lateImpact = 0n;
+    if (card === null) {
+      flags.push('NO_CARD');
+    } else {
+      if (newRate !== card) {
+        flags.push('RATE_DIFFERS');
+        rateImpact = mulRound(newRate - card, hoursNew);
+      }
+      if (!ch.applied_from) flags.push('NOT_APPLIED');
+      else if (ch.applied_from > ch.effective_date) flags.push('APPLIED_LATE');
+      if (flags.includes('NOT_APPLIED') || flags.includes('APPLIED_LATE')) {
+        lateImpact = mulRound(oldRate - card, hoursLate);
+      }
+    }
+    return {
+      change_id: ch.change_id,
+      worker_id: ch.worker_id,
+      grade: ch.grade,
+      effective_date: ch.effective_date,
+      applied_from: ch.applied_from,
+      days_late: ch.applied_from ? String(Math.max(0, daysBetween(ch.effective_date, ch.applied_from))) : '',
+      card_rate: card === null ? '' : fromMinor(card),
+      applied_rate: fromMinor(newRate),
+      flags: flags.join(' '),
+      rate_impact: fromMinor(rateImpact),
+      late_impact: fromMinor(lateImpact),
+      total_impact: fromMinor(rateImpact + lateImpact),
+    };
+  });
+
+  const byGrade = new Map();
+  for (const r of rows) {
+    if (!byGrade.has(r.grade)) byGrade.set(r.grade, { grade: r.grade, changes: 0, flagged: 0, over: 0n, under: 0n });
+    const g = byGrade.get(r.grade);
+    g.changes += 1;
+    if (r.flags) g.flagged += 1;
+    const total = toMinor(r.total_impact);
+    if (total > 0n) g.over += total;
+    else g.under += total;
+  }
+  const summary = [...byGrade.values()]
+    .sort((a, b) => a.grade.localeCompare(b.grade))
+    .map((g) => ({
+      grade: g.grade, changes: g.changes, flagged: g.flagged,
+      overpaid: fromMinor(g.over), underpaid: fromMinor(g.under), net: fromMinor(g.over + g.under),
+    }));
+  return { rows, summary };
+}
