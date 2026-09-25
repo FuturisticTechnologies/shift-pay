@@ -105,3 +105,13 @@ describe('bad input', () => {
     assert.throws(() => run([punch('A', 's', 'in', 'ok', '', '08/09/2026')]), /not YYYY-MM-DD/);
   });
 });
+
+describe('outcomes', () => {
+  test('an outcome the tool does not know is not counted as OK', () => {
+    assert.throws(() => run([punch('A', 's', 'in', 'late')]), /outcome "late"/);
+  });
+
+  test('ok is never an exception', () => {
+    assert.equal(run([punch('A', 's', 'in', 'ok')]).weekly[0].exceptions, 0);
+  });
+});

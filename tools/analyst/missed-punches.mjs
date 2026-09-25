@@ -33,6 +33,7 @@ import { parseCsv, toCsv, weekStart } from './unlogged-days.mjs';
 import { fromMinor } from './export-reconcile.mjs';
 
 const DIRECTIONS = ['in', 'out'];
+const OUTCOMES = ['ok', 'missed', 'corrected'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const NO_CAUSE = 'not recorded';
 
@@ -40,10 +41,13 @@ const NO_CAUSE = 'not recorded';
 const rateHundredths = (n, d) => Math.floor((n * 20000 + d) / (2 * d));
 const pct = (n, d) => fromMinor(BigInt(rateHundredths(n, d)));
 
-// v1: anything that is not ok counts as an exception.
-const isException = (r) => r.outcome !== 'ok';
+// Only these two outcomes are exceptions; anything else stops the run in checkPunch.
+const isException = (r) => r.outcome === 'missed' || r.outcome === 'corrected';
 
 function checkPunch(r) {
+  if (!OUTCOMES.includes(r.outcome)) {
+    throw new Error(`punch ${r.punch_id}: outcome "${r.outcome}" is not ok, missed or corrected`);
+  }
   if (!DIRECTIONS.includes(r.direction)) {
     throw new Error(`punch ${r.punch_id}: direction "${r.direction}" is not in or out`);
   }
