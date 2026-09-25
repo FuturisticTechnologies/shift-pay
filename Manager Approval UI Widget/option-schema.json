@@ -30,6 +30,38 @@
     "section": "Behaviour"
   },
   {
+    "name": "variance_oncall_days",
+    "label": "Flag a month with at least this many on-call days",
+    "type": "integer",
+    "default": 6,
+    "hint": "Review flag, advisory only. On-call days are days logged with a shift that is allowed on weekends and holidays but not on weekdays. 1 to 31; anything else falls back to 6.",
+    "section": "Review flags"
+  },
+  {
+    "name": "variance_cost_pct",
+    "label": "Flag cost this many percent above the trailing average",
+    "type": "integer",
+    "default": 20,
+    "hint": "Review flag, advisory only, and shown only when pay amounts are shown to managers. Compares the month's total, per currency, with the average of the months before it. 1 to 500; anything else falls back to 20.",
+    "section": "Review flags"
+  },
+  {
+    "name": "variance_baseline_months",
+    "label": "Months in the trailing average",
+    "type": "integer",
+    "default": 3,
+    "hint": "How many calendar months before the displayed one make up the average. A month with no timesheet is skipped, not counted as zero. 1 to 12; anything else falls back to 3.",
+    "section": "Review flags"
+  },
+  {
+    "name": "variance_max_run_days",
+    "label": "Flag a run of this many working days in a row",
+    "type": "integer",
+    "default": 10,
+    "hint": "Review flag, advisory only. Counts consecutive calendar days with a worked shift inside the displayed month; a day off, or a day with nothing logged, ends the run. 3 to 31; anything else falls back to 10.",
+    "section": "Review flags"
+  },
+  {
     "name": "rejection_reasons",
     "label": "Quick rejection reasons",
     "type": "string",
