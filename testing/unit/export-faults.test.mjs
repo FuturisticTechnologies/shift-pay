@@ -13,3 +13,13 @@ test('every injected fault fails the run, raises one admin alert and writes a fa
     assert.equal(deps.runLog.at(-1).status, 'failed', fault);
   }
 });
+
+test('a rerun after a failed attachment write gives one target line, not a duplicate', async () => {
+  const deps = makeDeps('attachment_write_fails');
+  await exportRun(deps, 'run-2');
+  const retry = makeDeps('none');
+  retry.targets = deps.targets;
+  const result = await exportRun(retry, 'run-2');
+  assert.equal(result.status, 'success');
+  assert.deepEqual(retry.targets, ['run-2']);
+});
