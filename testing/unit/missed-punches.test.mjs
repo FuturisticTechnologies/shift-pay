@@ -69,3 +69,39 @@ describe('causes', () => {
     ]);
   });
 });
+
+describe('trend', () => {
+  const week = (date, ok, bad) => [
+    ...Array.from({ length: ok }, () => punch('A', 's', 'in', 'ok', '', date)),
+    ...Array.from({ length: bad }, () => punch('A', 's', 'in', 'missed', '', date)),
+  ];
+
+  test('week on week change is in percentage points', () => {
+    const r = run([...week('2026-09-07', 2, 2), ...week('2026-09-14', 3, 1)]);
+    assert.deepEqual(r.trend.map((t) => [t.rate_pct, t.change_pp]), [['50.00', ''], ['25.00', '-25.00']]);
+  });
+
+  test('a falling rate over the weeks is FALLING', () => {
+    const r = run([...week('2026-09-07', 2, 2), ...week('2026-09-14', 3, 1), ...week('2026-09-21', 4, 0)]);
+    assert.equal(r.direction, 'FALLING');
+  });
+
+  test('a rising rate is RISING and an unchanged one is FLAT', () => {
+    assert.equal(run([...week('2026-09-07', 4, 0), ...week('2026-09-14', 2, 2)]).direction, 'RISING');
+    assert.equal(run([...week('2026-09-07', 3, 1), ...week('2026-09-14', 3, 1)]).direction, 'FLAT');
+  });
+
+  test('one week is not enough to call a trend', () => {
+    assert.equal(direction([{ punches: 4, exceptions: 1 }]), 'NOT_ENOUGH_WEEKS');
+  });
+});
+
+describe('bad input', () => {
+  test('a direction that is not in or out stops the run', () => {
+    assert.throws(() => run([punch('A', 's', 'sideways', 'ok')]), /direction "sideways"/);
+  });
+
+  test('a date that is not YYYY-MM-DD stops the run', () => {
+    assert.throws(() => run([punch('A', 's', 'in', 'ok', '', '08/09/2026')]), /not YYYY-MM-DD/);
+  });
+});
