@@ -71,3 +71,35 @@ describe('arithmetic', () => {
     assert.equal(daysBetween('2026-07-01', '2026-07-15'), 14);
   });
 });
+
+describe('both problems on one change', () => {
+  test('the two impacts add up', () => {
+    const [r] = audit([change({ new_rate: '12.80', applied_from: '2026-07-15', hours_late: '80' })]);
+    assert.equal(r.flags, 'RATE_DIFFERS APPLIED_LATE');
+    assert.equal(r.total_impact, '8.00'); // 48.00 - 40.00
+  });
+});
+
+describe('summary by grade', () => {
+  test('overpayments and underpayments are kept apart before they are netted', () => {
+    const { summary } = auditChanges({
+      cards: CARDS,
+      changes: [
+        change({ change_id: 'C1', new_rate: '12.80' }),
+        change({ change_id: 'C2', applied_from: '2026-07-15', hours_late: '80' }),
+        change({ change_id: 'C3' }),
+      ],
+    });
+    assert.deepEqual(summary, [{ grade: 'A', changes: 3, flagged: 2, overpaid: '48.00', underpaid: '-40.00', net: '8.00' }]);
+  });
+});
+
+describe('bad input', () => {
+  test('a date that is not a date stops the run', () => {
+    assert.throws(() => audit([change({ effective_date: '2026-13-40' })]), /not a date/);
+  });
+
+  test('hours with more than two places stop the run', () => {
+    assert.throws(() => audit([change({ hours_at_new_rate: '1.234' })]), /at most 2 places/);
+  });
+});
