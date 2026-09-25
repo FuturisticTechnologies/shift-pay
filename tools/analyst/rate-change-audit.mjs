@@ -59,9 +59,11 @@ export function mulRound(minor, hundredths) {
   return product < 0n ? -rounded : rounded;
 }
 
-// Cards must be passed with their rate already in minor units.
+// The card in force is the latest entry on or before the date. Rates are already in minor units.
 export function cardRate(cards, grade, date) {
-  const found = cards.find((c) => c.grade === grade && c.effective_date <= date);
+  const found = cards
+    .filter((c) => c.grade === grade && c.effective_date <= date)
+    .sort((a, b) => b.effective_date.localeCompare(a.effective_date))[0];
   return found ? found.rate : null;
 }
 

@@ -103,3 +103,20 @@ describe('bad input', () => {
     assert.throws(() => audit([change({ hours_at_new_rate: '1.234' })]), /at most 2 places/);
   });
 });
+
+describe('which card is in force', () => {
+  test('the latest entry on or before the effective date is used, not the first', () => {
+    const cards = [
+      { grade: 'A', effective_date: '2026-01-01', rate: '12.00' },
+      { grade: 'A', effective_date: '2026-07-01', rate: '12.50' },
+    ];
+    const [r] = audit([change({ effective_date: '2026-08-01', applied_from: '2026-08-01' })], cards);
+    assert.equal(r.card_rate, '12.50');
+    assert.equal(r.flags, '');
+  });
+
+  test('a card that starts after the change does not apply to it', () => {
+    const [r] = audit([change({ effective_date: '2026-06-30', applied_from: '2026-06-30' })]);
+    assert.equal(r.flags, 'NO_CARD');
+  });
+});
