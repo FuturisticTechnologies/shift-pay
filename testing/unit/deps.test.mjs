@@ -20,3 +20,11 @@ test('a security update open for 49 hours is past a 48-hour limit', () => {
 test('a security update open for 47 hours is still within the limit', () => {
   assert.equal(securityOverdue('2026-10-01T09:00:00Z', '2026-10-03T08:00:00Z'), false);
 });
+
+import { readFileSync } from 'node:fs';
+import { problems } from '../../tools/deps/check.mjs';
+
+test('the shipped Renovate config passes the policy check', () => {
+  const cfg = JSON.parse(readFileSync(new URL('../../.github/renovate.json', import.meta.url), 'utf8'));
+  assert.deepEqual(problems(cfg), []);
+});
