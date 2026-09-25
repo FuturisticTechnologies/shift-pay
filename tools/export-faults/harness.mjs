@@ -21,6 +21,7 @@ export function makeDeps(fault) {
       if (fault === 'attachment_write_fails') throw new Error('attachment write failed');
       deps.attachments.push(runId);
     },
+    hasTarget(runId) { return deps.targets.includes(runId); },
     async alert(message) { deps.alerts.push(message); },
     async log(entry) { deps.runLog.push(entry); },
   };

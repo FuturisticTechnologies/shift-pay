@@ -12,7 +12,7 @@ export async function exportRun(deps, runId) {
   }
   if (approved.length === 0) return fail(deps, runId, 'no approved timesheets');
   try {
-    await deps.createTarget(runId);
+    if (!deps.hasTarget(runId)) await deps.createTarget(runId);
     await deps.writeAttachment(runId);
   } catch (err) {
     return fail(deps, runId, err.message);
