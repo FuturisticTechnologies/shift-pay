@@ -75,6 +75,18 @@
     return out;
   })(options.rejection_reasons === undefined ? DEFAULT_REASONS : options.rejection_reasons);
 
+  // Thresholds for the advisory review flags. Each is clamped to a sane range and
+  // falls back to its default when absent or junk, so a bad option can neither
+  // disable the flags by accident nor flag every month.
+  function intOption(name, fallback, min, max) {
+    var n = parseInt(options[name], 10);
+    return (isNaN(n) || n < min || n > max) ? fallback : n;
+  }
+  var FLAG_ONCALL_DAYS    = intOption('variance_oncall_days', 6, 1, 31);
+  var FLAG_COST_PCT       = intOption('variance_cost_pct', 20, 1, 500);
+  var FLAG_BASELINE_MONTHS = intOption('variance_baseline_months', 3, 1, 12);
+  var FLAG_MAX_RUN_DAYS   = intOption('variance_max_run_days', 10, 3, 31);
+
   var USER_ID = gs.getUserID();
 
   // Must match the employee calendar's option of the same name: a correction
