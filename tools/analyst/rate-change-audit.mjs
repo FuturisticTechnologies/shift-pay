@@ -37,3 +37,32 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseCsv, toCsv } from './unlogged-days.mjs';
 import { toMinor, fromMinor } from './export-reconcile.mjs';
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 86400000;
+
+function checkDate(value, label) {
+  if (!DATE_RE.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`))) {
+    throw new Error(`${label}: "${value}" is not a date as YYYY-MM-DD`);
+  }
+}
+
+export function daysBetween(from, to) {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+}
+
+// Money in minor units x hours in hundredths, back to minor units, half away from zero.
+export function mulRound(minor, hundredths) {
+  const product = minor * hundredths;
+  const abs = product < 0n ? -product : product;
+  const rounded = (abs + 50n) / 100n;
+  return product < 0n ? -rounded : rounded;
+}
+
+// Cards must be passed with their rate already in minor units.
+export function cardRate(cards, grade, date) {
+  const found = cards.find((c) => c.grade === grade && c.effective_date <= date);
+  return found ? found.rate : null;
+}
+
+const optionalHours = (v) => (v ? toMinor(v) : 0n);
