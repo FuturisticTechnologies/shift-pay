@@ -51,7 +51,7 @@ export function runManagerServer({ input = {}, user = 'manager-1', seed = {}, op
   };
 
   const sandbox = loadScriptInclude(
-    ['ShiftPayEntitlements', 'ShiftPayCalendarRules', 'ShiftPayAggregator', 'ShiftPayMoney'],
+    ['ShiftPayEntitlements', 'ShiftPayCalendarRules', 'ShiftPayAggregator', 'ShiftPayMoney', 'ShiftPayVariance'],
     { gs, GlideRecord: fakeGlide(tables), GlideDateTime: GlideDateTimeStub }
   );
   sandbox.options = options;
