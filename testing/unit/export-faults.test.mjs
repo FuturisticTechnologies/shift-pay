@@ -23,3 +23,11 @@ test('a rerun after a failed attachment write gives one target line, not a dupli
   assert.equal(result.status, 'success');
   assert.deepEqual(retry.targets, ['run-2']);
 });
+
+import { runAll } from '../../tools/export-faults/run.mjs';
+
+test('the nightly runner catches every fault', async () => {
+  const results = await runAll();
+  assert.equal(results.length, FAULTS.length);
+  assert.ok(results.every(r => r.caught), JSON.stringify(results));
+});
