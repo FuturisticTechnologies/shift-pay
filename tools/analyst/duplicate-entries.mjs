@@ -1,0 +1,33 @@
+/**
+ * SP-273 — Shifts and timesheet entries recorded twice for the same worker, start and site.
+ *
+ * Finds the records that repeat another record, quantifies the hours and pay they add,
+ * and reports which source created each duplicate and how long after the original.
+ * Read-only; it takes a CSV extract and writes CSV.
+ *
+ * The extract is not in the repository, so it is an input.
+ *
+ * Input (UTF-8 CSV, header row; times 'YYYY-MM-DD HH:MM'; hours and pay are decimals, at most 2 places):
+ *   records.csv   record_id, record_type, worker_id, site, start, hours, pay, source, created_on
+ *                 record_type is shift or timesheet; the two are never compared with each other.
+ *                 source is the system or process that created the row; blank is reported as unknown.
+ *
+ * Definitions:
+ *   duplicate group  two or more records of the same type with the same worker, site and start.
+ *   original         the record in a group created first (ties go to the lowest record_id).
+ *   duplicate        every other record in the group.
+ *   affected         the hours and pay of the duplicates only. The original is not counted.
+ *   pay_differs      the group's records do not all carry the same pay.
+ *   gap_minutes      minutes from the original's created_on to the duplicate's.
+ *
+ * Usage:
+ *   node tools/analyst/duplicate-entries.mjs --records records.csv --out-dir out
+ */
+
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parseCsv, toCsv } from './unlogged-days.mjs';
+import { toMinor, fromMinor } from './export-reconcile.mjs';
+
+const TYPES = ['shift', 'timesheet'];
