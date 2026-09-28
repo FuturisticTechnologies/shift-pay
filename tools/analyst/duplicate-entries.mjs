@@ -54,14 +54,15 @@ export function findDuplicates({ records }) {
   const groups = new Map();
   for (const r of records) {
     checkRecord(r);
-    const key = `${r.worker_id}|${r.site}|${r.start}`;
+    const key = `${r.record_type}|${r.worker_id}|${r.site}|${r.start}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push({ ...r, hoursMinor: toMinor(r.hours), payMinor: toMinor(r.pay), source: r.source || UNKNOWN });
   }
 
   const dupGroups = [...groups.values()]
     .filter((g) => g.length > 1)
-    .sort((a, b) => a[0].start.localeCompare(b[0].start) || a[0].worker_id.localeCompare(b[0].worker_id));
+    .sort((a, b) => a[0].start.localeCompare(b[0].start) || a[0].worker_id.localeCompare(b[0].worker_id)
+      || a[0].record_type.localeCompare(b[0].record_type));
 
   const rows = [];
   const bySource = new Map();

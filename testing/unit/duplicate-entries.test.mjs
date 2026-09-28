@@ -85,3 +85,17 @@ describe('bad input', () => {
     assert.throws(() => find([rec({ pay: '96.001' })]), /at most 2 places/);
   });
 });
+
+describe('shifts and timesheets', () => {
+  test('a shift and a timesheet entry for the same start are not duplicates of each other', () => {
+    const { rows } = find([rec(), rec({ record_type: 'timesheet', created_on: '2026-09-08 06:00' })]);
+    assert.equal(rows.length, 0);
+  });
+
+  test('two timesheet entries for the same start are', () => {
+    const { totals } = find([
+      rec({ record_type: 'timesheet' }), rec({ record_type: 'timesheet', created_on: '2026-09-07 17:01' }),
+    ]);
+    assert.equal(totals.duplicate_records, 1);
+  });
+});
