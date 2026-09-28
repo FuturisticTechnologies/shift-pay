@@ -736,6 +736,83 @@
     return map;
   }
 
+  // ───── Review flags (advisory) ────────────────────────────────────────────
+  // Things a manager would otherwise have to spot by eye, each with the evidence
+  // that raised it. They are information only: nothing here is read by approve,
+  // reject or any other write, and a flagged month can be approved as it stands.
+  //
+  // What counts as on-call, and as a day off, comes from the catalogue columns
+  // (allow_weekday / allow_weekend_holiday / day_category), never from a name.
+
+  var MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  function shortDate(key) {
+    return parseInt(key.substring(8, 10), 10) + ' ' + MONTH_SHORT[parseInt(key.substring(5, 7), 10) - 1];
+  }
+
+  function dayAfter(key) {
+    var d = new Date(Date.UTC(parseInt(key.substring(0, 4), 10),
+                              parseInt(key.substring(5, 7), 10) - 1,
+                              parseInt(key.substring(8, 10), 10) + 1));
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+
+  // Allowed at weekends/holidays but not on weekdays: that is what makes a shift on-call.
+  function isOnCall(cat) { return !!cat && cat.allow_weekend_holiday && !cat.allow_weekday; }
+
+  // A shift of a type that has since been removed is not known to be a day off,
+  // so it counts as worked rather than quietly breaking a run.
+  function isWorked(cat) { return !cat || cat.day_category !== 'off'; }
+
+  function onCallFlag(keys, days) {
+    var hits = [];
+    for (var i = 0; i < keys.length; i++) {
+      if (isOnCall(catalogById[days[keys[i]].shiftId])) hits.push(keys[i]);
+    }
+    if (hits.length < FLAG_ONCALL_DAYS) return null;
+    var shown = [];
+    for (var j = 0; j < hits.length && j < 8; j++) shown.push(parseInt(hits[j].substring(8, 10), 10));
+    return {
+      kind: 'oncall',
+      title: 'Many on-call days',
+      evidence: hits.length + ' on-call days this month (' + shown.join(', ') +
+                (hits.length > 8 ? ', …' : '') + '). Flagged at ' + FLAG_ONCALL_DAYS + ' or more.'
+    };
+  }
+
+  // The longest unbroken stretch of worked calendar days inside the month. It does
+  // not look across the month boundary: the detail only holds this month's days.
+  function longRunFlag(keys, days) {
+    var best = 0, bestStart = '', bestEnd = '';
+    var len = 0, start = '', prev = '';
+    for (var i = 0; i < keys.length; i++) {
+      var key = keys[i];
+      if (!isWorked(catalogById[days[key].shiftId])) { prev = ''; len = 0; continue; }
+      if (prev && dayAfter(prev) === key) len++;
+      else { len = 1; start = key; }
+      prev = key;
+      if (len > best) { best = len; bestStart = start; bestEnd = key; }
+    }
+    if (best < FLAG_MAX_RUN_DAYS) return null;
+    return {
+      kind: 'run',
+      title: 'Long run without a day off',
+      evidence: best + ' days in a row, ' + shortDate(bestStart) + ' to ' + shortDate(bestEnd) +
+                '. Flagged at ' + FLAG_MAX_RUN_DAYS + ' or more, counted within this month.'
+    };
+  }
+
+  function reviewFlags(userId, y, m, detail) {
+    var days = detail.days || {};
+    var keys = Object.keys(days).sort();
+    var flags = [];
+    var oc = onCallFlag(keys, days);
+    var run = longRunFlag(keys, days);
+    if (oc)  flags.push(oc);
+    if (run) flags.push(run);
+    return flags;
+  }
+
   /**
    * Everything behind the Review button for one reportee-month.
    *
