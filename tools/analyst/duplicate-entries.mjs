@@ -31,3 +31,21 @@ import { parseCsv, toCsv } from './unlogged-days.mjs';
 import { toMinor, fromMinor } from './export-reconcile.mjs';
 
 const TYPES = ['shift', 'timesheet'];
+const STAMP_RE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/;
+const UNKNOWN = 'unknown';
+
+const stampMs = (s) => Date.parse(`${s.replace(' ', 'T')}:00Z`);
+
+function checkRecord(r) {
+  if (!TYPES.includes(r.record_type)) {
+    throw new Error(`record ${r.record_id}: record_type "${r.record_type}" is not shift or timesheet`);
+  }
+  for (const f of ['start', 'created_on']) {
+    if (!STAMP_RE.test(r[f]) || Number.isNaN(stampMs(r[f]))) {
+      throw new Error(`record ${r.record_id}: ${f} "${r[f]}" is not 'YYYY-MM-DD HH:MM'`);
+    }
+  }
+}
+
+// Earliest created first; the lowest record_id breaks a tie.
+const byCreation = (a, b) => a.created_on.localeCompare(b.created_on) || a.record_id.localeCompare(b.record_id);
