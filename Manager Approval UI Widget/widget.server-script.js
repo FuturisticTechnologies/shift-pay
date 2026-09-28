@@ -802,14 +802,59 @@
     };
   }
 
+  // Cost against the trailing average, by ShiftPayVariance: the same comparison
+  // the payroll variance report makes, on the same snapshotted month rows, with
+  // week rows left out and currencies never added. Pay is withheld from the
+  // browser when show_pay_amounts is off, so this flag does not exist then.
+  function costFlag(userId, y, m) {
+    var curIdx = y * 12 + m;
+    var rows = [];
+    var gr = new GlideRecord(TABLE_SUM);
+    gr.addQuery('u_user', userId);
+    gr.addQuery('u_period_type', 'month');
+    gr.addQuery('u_year', '>=', y - 1);
+    gr.query();
+    while (gr.next()) {
+      var ry = parseInt(gr.getValue('u_year'), 10);
+      var rm = parseInt(gr.getValue('u_month'), 10);          // stored 1-indexed
+      var idx = ry * 12 + (rm - 1);
+      if (idx > curIdx) continue;                              // nothing after the month under review
+      rows.push({ userId: userId, periodType: 'month', year: ry, month: rm,
+                  currency: gr.getValue('u_currency') || '',
+                  amount: parseFloat(gr.getValue('u_amount')) || 0 });
+    }
+    var result = new ShiftPayVariance({
+      baselineMonths: FLAG_BASELINE_MONTHS,
+      threshold:      FLAG_COST_PCT / 100
+    }).compute(rows);
+
+    var parts = [];
+    for (var i = 0; i < result.rows.length; i++) {
+      var r = result.rows[i];
+      if (r.year !== y || r.month !== m + 1 || r.status !== 'increase') continue;
+      parts.push((r.currency ? r.currency + ' ' : '') + Math.round(r.current) + ' against an average of ' +
+                 (r.currency ? r.currency + ' ' : '') + Math.round(r.baseline) +
+                 (r.variancePct === null ? '' : ' (+' + Math.round(r.variancePct * 100) + '%)') +
+                 ' over the ' + r.baselineMonths + ' prior month' + (r.baselineMonths === 1 ? '' : 's'));
+    }
+    if (!parts.length) return null;
+    return {
+      kind: 'cost',
+      title: 'Cost well above the usual',
+      evidence: parts.join('; ') + '. Flagged at +' + FLAG_COST_PCT + '% or more.'
+    };
+  }
+
   function reviewFlags(userId, y, m, detail) {
     var days = detail.days || {};
     var keys = Object.keys(days).sort();
     var flags = [];
-    var oc = onCallFlag(keys, days);
-    var run = longRunFlag(keys, days);
-    if (oc)  flags.push(oc);
-    if (run) flags.push(run);
+    var cost = SHOW_PAY ? costFlag(userId, y, m) : null;
+    var oc   = onCallFlag(keys, days);
+    var run  = longRunFlag(keys, days);
+    if (cost) flags.push(cost);
+    if (oc)   flags.push(oc);
+    if (run)  flags.push(run);
     return flags;
   }
 
@@ -941,6 +986,9 @@
         changedOn: au.getDisplayValue('changed_on') || ''
       });
     }
+
+    // Advisory only: computed for display and read by nothing that writes.
+    detail.flags = reviewFlags(userId, y, m, detail);
 
     return detail;
   }
