@@ -3,7 +3,7 @@
  * exist in the payroll file. A line is identified by employee, period and shift type.
  */
 export function lineKey(row) {
-  return row.employee;
+  return row.employee + '|' + row.shift;
 }
 
 export function previewRerun(approved, existingLines) {
