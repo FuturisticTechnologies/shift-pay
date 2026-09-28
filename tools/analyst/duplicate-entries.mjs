@@ -108,3 +108,42 @@ export function findDuplicates({ records }) {
   const totals = { groups: dupGroups.length, duplicate_records: duplicates, hours: fromMinor(hours), pay: fromMinor(pay) };
   return { rows, sources, totals };
 }
+
+const ROW_COLUMNS = [
+  'group_id', 'record_type', 'worker_id', 'site', 'start', 'record_id', 'role', 'source',
+  'created_on', 'gap_minutes', 'hours', 'pay', 'pay_differs',
+];
+const SOURCE_COLUMNS = ['original_source', 'duplicate_source', 'duplicates', 'hours', 'pay'];
+const TOTAL_COLUMNS = ['groups', 'duplicate_records', 'hours', 'pay'];
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const missing = ['records', 'out-dir'].filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const { rows, sources, totals } = findDuplicates({ records: parseCsv(readFileSync(args.records, 'utf8')) });
+  mkdirSync(args['out-dir'], { recursive: true });
+  writeFileSync(join(args['out-dir'], 'duplicate-entries.csv'), toCsv(rows, ROW_COLUMNS));
+  writeFileSync(join(args['out-dir'], 'duplicate-by-source.csv'), toCsv(sources, SOURCE_COLUMNS));
+  writeFileSync(join(args['out-dir'], 'duplicate-totals.csv'), toCsv([totals], TOTAL_COLUMNS));
+  console.log(`${totals.groups} duplicate groups; ${totals.duplicate_records} duplicate records, ${totals.hours} hours, ${totals.pay} pay.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`duplicate-entries: ${err.message}`);
+    process.exit(2);
+  }
+}
