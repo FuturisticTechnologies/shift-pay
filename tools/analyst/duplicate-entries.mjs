@@ -49,3 +49,62 @@ function checkRecord(r) {
 
 // Earliest created first; the lowest record_id breaks a tie.
 const byCreation = (a, b) => a.created_on.localeCompare(b.created_on) || a.record_id.localeCompare(b.record_id);
+
+export function findDuplicates({ records }) {
+  const groups = new Map();
+  for (const r of records) {
+    checkRecord(r);
+    const key = `${r.worker_id}|${r.site}|${r.start}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push({ ...r, hoursMinor: toMinor(r.hours), payMinor: toMinor(r.pay), source: r.source || UNKNOWN });
+  }
+
+  const dupGroups = [...groups.values()]
+    .filter((g) => g.length > 1)
+    .sort((a, b) => a[0].start.localeCompare(b[0].start) || a[0].worker_id.localeCompare(b[0].worker_id));
+
+  const rows = [];
+  const bySource = new Map();
+  let hours = 0n;
+  let pay = 0n;
+  let duplicates = 0;
+  dupGroups.forEach((group, i) => {
+    group.sort(byCreation);
+    const [original] = group;
+    const payDiffers = group.some((r) => r.payMinor !== original.payMinor);
+    group.forEach((r, j) => {
+      const isDuplicate = j > 0;
+      rows.push({
+        group_id: `G${String(i + 1).padStart(3, '0')}`,
+        record_type: r.record_type,
+        worker_id: r.worker_id,
+        site: r.site,
+        start: r.start,
+        record_id: r.record_id,
+        role: isDuplicate ? 'DUPLICATE' : 'ORIGINAL',
+        source: r.source,
+        created_on: r.created_on,
+        gap_minutes: isDuplicate ? String(Math.round((stampMs(r.created_on) - stampMs(original.created_on)) / 60000)) : '',
+        hours: fromMinor(r.hoursMinor),
+        pay: fromMinor(r.payMinor),
+        pay_differs: payDiffers ? 'Y' : '',
+      });
+      if (!isDuplicate) return;
+      duplicates += 1;
+      hours += r.hoursMinor;
+      pay += r.payMinor;
+      const k = `${original.source}|${r.source}`;
+      if (!bySource.has(k)) bySource.set(k, { original_source: original.source, duplicate_source: r.source, duplicates: 0, hours: 0n, pay: 0n });
+      const s = bySource.get(k);
+      s.duplicates += 1;
+      s.hours += r.hoursMinor;
+      s.pay += r.payMinor;
+    });
+  });
+
+  const sources = [...bySource.values()]
+    .sort((a, b) => b.duplicates - a.duplicates || a.duplicate_source.localeCompare(b.duplicate_source) || a.original_source.localeCompare(b.original_source))
+    .map((s) => ({ ...s, hours: fromMinor(s.hours), pay: fromMinor(s.pay) }));
+  const totals = { groups: dupGroups.length, duplicate_records: duplicates, hours: fromMinor(hours), pay: fromMinor(pay) };
+  return { rows, sources, totals };
+}
