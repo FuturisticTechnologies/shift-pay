@@ -96,3 +96,15 @@ node tools/analyst/missed-punches.mjs \
 ```
 
 Writes `punch-weekly.csv`, `punch-site-ranking.csv`, `punch-causes.csv` and `punch-trend.csv`. `--min-punches` is required: a site below it is listed as `LOW_VOLUME` and not ranked. `missed-punches-definitions.md` states what is counted.
+
+## Pay rate change audit (SP-272)
+
+`rate-change-audit.mjs` compares each rate change with the approved rate card for the same grade and effective date, flags a rate that differs, a change applied late and a change never applied, and reports the pay impact of each.
+
+```
+node tools/analyst/rate-change-audit.mjs \
+  --rate-cards tools/analyst/samples/rate-change-audit/rate-cards.csv \
+  --changes tools/analyst/samples/rate-change-audit/rate-changes.csv --out-dir out
+```
+
+Writes `rate-audit.csv` and `rate-audit-by-grade.csv`. Flags: `RATE_DIFFERS`, `APPLIED_LATE`, `NOT_APPLIED`, `NO_CARD`. A negative impact is an underpayment. `rate-change-audit-definitions.md` states how each impact is worked out.
