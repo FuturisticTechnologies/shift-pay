@@ -108,3 +108,14 @@ node tools/analyst/rate-change-audit.mjs \
 ```
 
 Writes `rate-audit.csv` and `rate-audit-by-grade.csv`. Flags: `RATE_DIFFERS`, `APPLIED_LATE`, `NOT_APPLIED`, `NO_CARD`. A negative impact is an underpayment. `rate-change-audit-definitions.md` states how each impact is worked out.
+
+## Duplicate shift and timesheet entries (SP-273)
+
+`duplicate-entries.mjs` finds shifts or timesheet entries recorded twice for the same worker, site and start, totals the hours and pay the duplicates add, and reports which source created each one.
+
+```
+node tools/analyst/duplicate-entries.mjs \
+  --records tools/analyst/samples/duplicate-entries/records.csv --out-dir out
+```
+
+Writes `duplicate-entries.csv`, `duplicate-by-source.csv` and `duplicate-totals.csv`. Only the duplicates count towards the totals, not the original. `duplicate-entries-definitions.md` states what counts as a duplicate.
