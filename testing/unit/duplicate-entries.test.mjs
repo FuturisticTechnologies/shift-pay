@@ -59,3 +59,29 @@ describe('which source made the duplicate', () => {
     assert.equal(sources[0].duplicate_source, 'unknown');
   });
 });
+
+describe('pay that differs inside a group', () => {
+  test('is flagged on every row of the group', () => {
+    const { rows } = find([rec(), rec({ pay: '104.00', created_on: '2026-09-07 17:05' })]);
+    assert.deepEqual(rows.map((r) => r.pay_differs), ['Y', 'Y']);
+  });
+
+  test('is not flagged when every record carries the same pay', () => {
+    const { rows } = find([rec(), rec({ created_on: '2026-09-07 17:05' })]);
+    assert.deepEqual(rows.map((r) => r.pay_differs), ['', '']);
+  });
+});
+
+describe('bad input', () => {
+  test('a record type that is neither shift nor timesheet', () => {
+    assert.throws(() => find([rec({ record_type: 'roster' })]), /record_type "roster"/);
+  });
+
+  test('a start that is not a date and time', () => {
+    assert.throws(() => find([rec({ start: '07/09/2026 09:00' })]), /start "07\/09\/2026 09:00"/);
+  });
+
+  test('pay with more than two places', () => {
+    assert.throws(() => find([rec({ pay: '96.001' })]), /at most 2 places/);
+  });
+});
