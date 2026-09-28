@@ -25,3 +25,8 @@ and nothing here reaches it.
 
 Status: the real export is not wired into these tests yet. Until it is, a pass means the contract
 holds, not that the instance behaves the same way.
+
+## Adding a fault
+
+Add the name to `tools/export-faults/faults.mjs` and a case to `makeDeps` in `harness.mjs`. The
+unit test and the nightly runner pick it up from the list.
