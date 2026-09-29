@@ -13,3 +13,12 @@ export function scanText(text) {
   });
   return hits;
 }
+
+export function scanFiles(files, read) {
+  const report = {};
+  for (const file of files) {
+    const hits = scanText(read(file));
+    if (hits.length) report[file] = hits;
+  }
+  return report;
+}
