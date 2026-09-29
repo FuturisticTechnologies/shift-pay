@@ -45,6 +45,14 @@
     "section": "Behaviour"
   },
   {
+    "name": "undo_seconds",
+    "label": "Undo toast duration (seconds)",
+    "type": "integer",
+    "default": 8,
+    "hint": "How long the toast offering Undo stays on screen after a clear, bulk apply or copy of last month.",
+    "section": "Behaviour"
+  },
+  {
     "name": "shift_table",
     "label": "Day-entry table",
     "type": "string",

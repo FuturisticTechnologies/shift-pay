@@ -329,6 +329,47 @@ api.controller = function ($scope, $element, $timeout) {
     patchMapsFromData();
   }
 
+  // ───── Toast with undo ────────────────────────────────────────────────────
+  // c.toast = { message, undoFn, timer }. One at a time; showing a new one
+  // replaces the old toast and its undo.
+  var SHORT_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var LONG_MONTHS  = ['January','February','March','April','May','June',
+                      'July','August','September','October','November','December'];
+
+  c.toast      = null;
+  c.toastError = '';
+
+  function undoMs() {
+    var s = Number(c.options && c.options.undo_seconds);
+    return (s > 0 ? s : 8) * 1000;
+  }
+
+  c.dismissToast = function () {
+    if (c.toast && c.toast.timer) $timeout.cancel(c.toast.timer);
+    c.toast      = null;
+    c.toastError = '';
+  };
+
+  function showToast(message, undoFn) {
+    c.dismissToast();
+    c.toast = { message: message, undoFn: undoFn, timer: $timeout(c.dismissToast, undoMs()) };
+  }
+
+  // A refused undo step stays on screen: stop the countdown and the undo.
+  $scope.$watch(function () { return c.toastError; }, function (err) {
+    if (!err || !c.toast) return;
+    if (c.toast.timer) $timeout.cancel(c.toast.timer);
+    c.toast.timer  = null;
+    c.toast.undoFn = null;
+  });
+
+  c.undo = function () {
+    if (!c.toast || !c.toast.undoFn || c.saving || c.locked) return;
+    if (c.toast.timer) $timeout.cancel(c.toast.timer);
+    c.toast.timer = null;
+    c.toast.undoFn();
+  };
+
   c.saveCell = function () {
     if (!c.draftShift || !c.openCellKey) return;
     call('saveError', {
