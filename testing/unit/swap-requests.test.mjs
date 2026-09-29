@@ -94,3 +94,20 @@ describe('bad input', () => {
     assert.throws(() => report([req({ raised_on: '7 Sep 08:00' })]), /raised_on "7 Sep 08:00"/);
   });
 });
+
+describe('median with an even count', () => {
+  test('is the mean of the two middle decisions, half minutes included', () => {
+    // 60 and 61 minutes: the median is 60.5 minutes = 1.0083 hours = 1.01.
+    const { decisions } = report([req({ decided_on: '2026-09-07 09:00' }), req({ decided_on: '2026-09-07 09:01' })]);
+    assert.equal(decisions[0].median_hours, '1.01');
+  });
+
+  test('four decisions of 1, 2, 3 and 10 hours have a median of 2.50', () => {
+    const { decisions } = report([
+      req({ decided_on: '2026-09-07 09:00' }), req({ decided_on: '2026-09-07 10:00' }),
+      req({ decided_on: '2026-09-07 11:00' }), req({ decided_on: '2026-09-07 18:00' }),
+    ]);
+    assert.equal(decisions[0].median_hours, '2.50');
+    assert.equal(decisions[0].average_hours, '4.00');
+  });
+});
