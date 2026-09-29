@@ -72,3 +72,25 @@ describe('checkRequest', () => {
     assert.throws(() => checkRequest(req({ decided_on: '2026-09-07 07:00' })), /decided_on is before raised_on/);
   });
 });
+
+describe('bad input', () => {
+  test('a status the tool does not know', () => {
+    assert.throws(() => report([req({ status: 'withdrawn' })]), /status "withdrawn"/);
+  });
+
+  test('a decided request with no decision time', () => {
+    assert.throws(() => report([rejected({ decided_on: '' })]), /decided_on is blank/);
+  });
+
+  test('a pending request that already has a decision time', () => {
+    assert.throws(() => report([pending({ decided_on: '2026-09-07 10:00' })]), /pending request has a decided_on/);
+  });
+
+  test('an approved request without its paid hours', () => {
+    assert.throws(() => report([req({ paid_hours_after: '' })]), /needs paid_hours_before and paid_hours_after/);
+  });
+
+  test('a time that is not a date and time', () => {
+    assert.throws(() => report([req({ raised_on: '7 Sep 08:00' })]), /raised_on "7 Sep 08:00"/);
+  });
+});
