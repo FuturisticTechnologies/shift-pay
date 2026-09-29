@@ -66,3 +66,68 @@ export function checkRequest(r) {
   }
   return { ...r, week: weekStart(r.raised_on.slice(0, 10)), minutes, change };
 }
+
+// Hours to two places, half up, from minutes held as an exact fraction num/den.
+const hoursFromMinutes = (num, den) => fromMinor(BigInt(Math.floor((num * 200 + 60 * den) / (120 * den))));
+
+// Returns the median doubled, so an even count keeps its half minute.
+function medianTimes2(sorted) {
+  const n = sorted.length;
+  return n % 2 ? sorted[(n - 1) / 2] * 2 : sorted[n / 2] + sorted[n / 2 - 1];
+}
+
+function groupBy(rows, keyOf) {
+  const m = new Map();
+  for (const r of rows) {
+    const k = keyOf(r);
+    if (!m.has(k)) m.set(k, []);
+    m.get(k).push(r);
+  }
+  return m;
+}
+
+export function buildSwapReport({ requests }) {
+  const rows = requests.map(checkRequest);
+
+  const weekly = [];
+  for (const [key, group] of groupBy(rows, (r) => `${r.site}|${r.week}|${r.request_type}`)) {
+    const [site, week, type] = key.split('|');
+    const count = (s) => group.filter((r) => r.status === s).length;
+    weekly.push({
+      site, week_start: week, request_type: type, raised: group.length,
+      approved: count('approved'), rejected: count('rejected'), pending: count('pending'),
+    });
+  }
+  weekly.sort((a, b) => a.site.localeCompare(b.site) || a.week_start.localeCompare(b.week_start) || a.request_type.localeCompare(b.request_type));
+
+  const decisionRow = (site, type, group) => {
+    const times = group.filter((r) => r.minutes !== null).map((r) => r.minutes).sort((a, b) => a - b);
+    if (times.length === 0) return { site, request_type: type, decided: 0, average_hours: '', median_hours: '', longest_hours: '' };
+    const sum = times.reduce((a, b) => a + b, 0);
+    return {
+      site, request_type: type, decided: times.length,
+      average_hours: hoursFromMinutes(sum, times.length),
+      median_hours: hoursFromMinutes(medianTimes2(times), 2),
+      longest_hours: hoursFromMinutes(times[times.length - 1], 1),
+    };
+  };
+  const decisions = [];
+  for (const [key, group] of groupBy(rows, (r) => `${r.site}|${r.request_type}`)) {
+    const [site, type] = key.split('|');
+    decisions.push(decisionRow(site, type, group));
+  }
+  for (const [type, group] of groupBy(rows, (r) => r.request_type)) decisions.push(decisionRow('ALL', type, group));
+  decisions.sort((a, b) => (a.site === 'ALL') - (b.site === 'ALL') || a.site.localeCompare(b.site) || a.request_type.localeCompare(b.request_type));
+
+  const paid = [];
+  for (const [type, group] of groupBy(rows, (r) => r.request_type)) {
+    const approved = group.filter((r) => r.status === 'approved');
+    const changed = approved.filter((r) => r.change !== 0n);
+    paid.push({
+      request_type: type, approved: approved.length, changed_paid_hours: changed.length,
+      net_paid_hours_change: fromMinor(approved.reduce((n, r) => n + r.change, 0n)),
+    });
+  }
+  paid.sort((a, b) => a.request_type.localeCompare(b.request_type));
+  return { weekly, decisions, paid };
+}
