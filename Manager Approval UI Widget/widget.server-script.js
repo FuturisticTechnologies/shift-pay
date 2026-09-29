@@ -744,9 +744,8 @@
   // What counts as on-call, and as a day off, comes from the catalogue columns
   // (allow_weekday / allow_weekend_holiday / day_category), never from a name.
 
-  var MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-
   function shortDate(key) {
+    var MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
     return parseInt(key.substring(8, 10), 10) + ' ' + MONTH_SHORT[parseInt(key.substring(5, 7), 10) - 1];
   }
 
