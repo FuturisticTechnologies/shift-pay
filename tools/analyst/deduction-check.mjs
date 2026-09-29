@@ -138,3 +138,44 @@ export function checkDeductions({ attendance, rates, applied, graceMinutes, late
   }));
   return { rows, summary };
 }
+
+const ROW_COLUMNS = ['worker_id', 'date', 'deduction_type', 'late_minutes', 'expected', 'applied', 'difference', 'status', 'cause'];
+const SUMMARY_COLUMNS = ['deduction_type', 'checked', 'differences', 'expected_total', 'applied_total', 'net_difference'];
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const missing = ['attendance', 'rates', 'applied', 'grace-minutes', 'late-basis', 'out-dir'].filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const read = (p) => parseCsv(readFileSync(p, 'utf8'));
+  const { rows, summary } = checkDeductions({
+    attendance: read(args.attendance),
+    rates: read(args.rates),
+    applied: read(args.applied),
+    graceMinutes: args['grace-minutes'],
+    lateBasis: args['late-basis'],
+  });
+  mkdirSync(args['out-dir'], { recursive: true });
+  writeFileSync(join(args['out-dir'], 'deduction-check.csv'), toCsv(rows, ROW_COLUMNS));
+  writeFileSync(join(args['out-dir'], 'deduction-summary.csv'), toCsv(summary, SUMMARY_COLUMNS));
+  console.log(`${rows.length} deductions checked; ${rows.filter((r) => r.status !== 'OK').length} differ.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`deduction-check: ${err.message}`);
+    process.exit(2);
+  }
+}
