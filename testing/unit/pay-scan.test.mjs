@@ -11,3 +11,11 @@ test('a line with a currency symbol or code next to a number is flagged, and the
 test('a bare amount with two decimal places is flagged too', () => {
   assert.deepEqual(scanText('paid 4500.00 in total\n'), [{ line: 1, kind: 'decimal' }]);
 });
+
+import { scanFiles } from '../../tools/security/pay-scan.mjs';
+
+test('scanFiles reports only the files that have a hit', () => {
+  const files = { 'a.log': 'nothing here', 'b.log': 'GBP 10' };
+  const report = scanFiles(Object.keys(files), f => files[f]);
+  assert.deepEqual(Object.keys(report), ['b.log']);
+});
