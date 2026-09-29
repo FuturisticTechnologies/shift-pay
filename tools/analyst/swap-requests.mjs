@@ -33,3 +33,36 @@ import { toMinor, fromMinor } from './export-reconcile.mjs';
 
 const TYPES = ['swap', 'cover'];
 const STATUSES = ['approved', 'rejected', 'pending'];
+const STAMP_RE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/;
+
+const stampMs = (s) => Date.parse(`${s.replace(' ', 'T')}:00Z`);
+
+function stamp(value, label) {
+  if (!STAMP_RE.test(value) || Number.isNaN(stampMs(value))) {
+    throw new Error(`${label} "${value}" is not 'YYYY-MM-DD HH:MM'`);
+  }
+  return stampMs(value);
+}
+
+export function checkRequest(r) {
+  const label = `request ${r.request_id}`;
+  if (!TYPES.includes(r.request_type)) throw new Error(`${label}: request_type "${r.request_type}" is not swap or cover`);
+  if (!STATUSES.includes(r.status)) throw new Error(`${label}: status "${r.status}" is not approved, rejected or pending`);
+  const raised = stamp(r.raised_on, `${label} raised_on`);
+  let minutes = null;
+  if (r.status === 'pending') {
+    if (r.decided_on) throw new Error(`${label}: a pending request has a decided_on`);
+  } else {
+    if (!r.decided_on) throw new Error(`${label}: ${r.status} but decided_on is blank`);
+    minutes = (stamp(r.decided_on, `${label} decided_on`) - raised) / 60000;
+    if (minutes < 0) throw new Error(`${label}: decided_on is before raised_on`);
+  }
+  let change = null;
+  if (r.status === 'approved') {
+    if (!r.paid_hours_before || !r.paid_hours_after) {
+      throw new Error(`${label}: an approved request needs paid_hours_before and paid_hours_after`);
+    }
+    change = toMinor(r.paid_hours_after) - toMinor(r.paid_hours_before);
+  }
+  return { ...r, week: weekStart(r.raised_on.slice(0, 10)), minutes, change };
+}
