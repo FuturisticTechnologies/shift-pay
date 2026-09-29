@@ -370,6 +370,58 @@ api.controller = function ($scope, $element, $timeout) {
     c.toast.undoFn();
   };
 
+  function copyMap(o) {
+    var out = {};
+    for (var k in o) out[k] = o[k];
+    return out;
+  }
+
+  function snapshotDays() {
+    return { entries: copyMap(c.entries), comments: copyMap(c.comments) };
+  }
+
+  // Dates whose shift or comment differs from the snapshot, with the old values.
+  function changedSince(snap) {
+    var seen = {}, out = [];
+    [snap.entries, c.entries, snap.comments, c.comments].forEach(function (m) {
+      for (var k in m) seen[k] = true;
+    });
+    Object.keys(seen).sort().forEach(function (k) {
+      var ps = snap.entries[k] || null, pc = snap.comments[k] || '';
+      if (ps !== (c.entries[k] || null) || pc !== (c.comments[k] || '')) {
+        out.push({ date: k, shift: ps, comment: pc });
+      }
+    });
+    return out;
+  }
+
+  // Replays the inverse one date at a time through the normal save/clear actions,
+  // so entitlement rules still apply; stops at the first refusal.
+  function undoSteps(items, i) {
+    if (i >= items.length) {
+      c.dismissToast();
+      c.refresh();
+      c.saving = false;
+      return;
+    }
+    var it = items[i];
+    var payload = it.shift
+      ? { action: 'saveDay', date: it.date, shift: it.shift, comment: it.comment }
+      : { action: 'clearDay', date: it.date };
+    call('toastError', payload, function () { undoSteps(items, i); }, function (r) {
+      applyDayResponse(r);
+      undoSteps(items, i + 1);
+    });
+  }
+
+  function undoFor(items) {
+    return function () { undoSteps(items, 0); };
+  }
+
+  function dayLabel(key) {
+    return Number(key.slice(8, 10)) + ' ' + SHORT_MONTHS[Number(key.slice(5, 7)) - 1];
+  }
+
   c.saveCell = function () {
     if (!c.draftShift || !c.openCellKey) return;
     call('saveError', {
