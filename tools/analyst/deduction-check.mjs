@@ -40,3 +40,19 @@ import { mulRound } from './rate-change-audit.mjs';
 
 const BASES = ['full', 'excess'];
 const TYPES = ['late', 'unpaid_leave'];
+
+export function lateMinutes(scheduled, actual, label) {
+  const diff = clockMinutes(actual, `${label} actual_start`) - clockMinutes(scheduled, `${label} scheduled_start`);
+  return diff > 0 ? diff : 0;
+}
+
+// v1: lateness at or beyond the grace is deducted.
+export function deductibleMinutes(late, grace, basis) {
+  if (late < grace) return 0;
+  return basis === 'full' ? late : late - grace;
+}
+
+// rate (minor units) x minutes / 60, half up.
+export const lateAmount = (rateMinor, minutes) => (rateMinor * BigInt(minutes) * 2n + 60n) / 120n;
+
+const keyOf = (worker, date, type) => `${worker}|${date}|${type}`;
