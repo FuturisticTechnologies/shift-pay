@@ -131,3 +131,41 @@ export function buildSwapReport({ requests }) {
   paid.sort((a, b) => a.request_type.localeCompare(b.request_type));
   return { weekly, decisions, paid };
 }
+
+const WEEKLY_COLUMNS = ['site', 'week_start', 'request_type', 'raised', 'approved', 'rejected', 'pending'];
+const DECISION_COLUMNS = ['site', 'request_type', 'decided', 'average_hours', 'median_hours', 'longest_hours'];
+const PAID_COLUMNS = ['request_type', 'approved', 'changed_paid_hours', 'net_paid_hours_change'];
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const missing = ['requests', 'out-dir'].filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const report = buildSwapReport({ requests: parseCsv(readFileSync(args.requests, 'utf8')) });
+  mkdirSync(args['out-dir'], { recursive: true });
+  const out = (name, rows, cols) => writeFileSync(join(args['out-dir'], name), toCsv(rows, cols));
+  out('swap-weekly.csv', report.weekly, WEEKLY_COLUMNS);
+  out('swap-decision-time.csv', report.decisions, DECISION_COLUMNS);
+  out('swap-paid-hours.csv', report.paid, PAID_COLUMNS);
+  const raised = report.weekly.reduce((n, w) => n + w.raised, 0);
+  console.log(`${raised} requests across ${report.weekly.length} site-week-type rows.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`swap-requests: ${err.message}`);
+    process.exit(2);
+  }
+}
