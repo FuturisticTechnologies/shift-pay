@@ -439,11 +439,15 @@ api.controller = function ($scope, $element, $timeout) {
 
   c.clearCell = function () {
     if (!c.openCellKey) return;
-    call('saveError', { action: 'clearDay', date: c.openCellKey }, c.clearCell, function (r) {
+    var key  = c.openCellKey;
+    var snap = snapshotDays();
+    call('saveError', { action: 'clearDay', date: key }, c.clearCell, function (r) {
       applyDayResponse(r);
       c.closePopover();
       c.refresh();
       c.saving = false;
+      var items = changedSince(snap);
+      if (items.length) showToast('Cleared ' + dayLabel(key), undoFor(items));
     });
   };
 
