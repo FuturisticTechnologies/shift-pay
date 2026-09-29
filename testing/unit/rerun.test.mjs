@@ -21,3 +21,12 @@ test('a second shift type for the same employee is a new line, not a duplicate',
   const existing = [{ employee: 'e1', shift: 'Day' }];
   assert.deepEqual(previewRerun(approved, existing), { newLines: 1, duplicates: ['e1|Day'] });
 });
+
+import { totalsEntry } from '../../tools/export/log.mjs';
+
+test('the re-run log records both totals and whether they changed', () => {
+  const e = totalsEntry({ month: '2026-09', before: 4200, after: 4350, reason: 'late timesheet', admin: 'admin', at: '2026-09-30T10:00:00Z' });
+  assert.equal(e.changed, true);
+  assert.equal(e.before, 4200);
+  assert.equal(e.after, 4350);
+});
