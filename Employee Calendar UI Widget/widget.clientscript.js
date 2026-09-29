@@ -481,12 +481,19 @@ api.controller = function ($scope, $element, $timeout) {
     var dates = [];
     for (var k in c.selected) if (c.selected[k]) dates.push(k);
     if (!dates.length) return;
+    var snap = snapshotDays();
     call('bulkError', { action: 'bulkSave', dates: dates, shift: shiftKey }, function () { c.bulkApply(shiftKey); }, function (r) {
       applyDayResponse(r);
       c.selected  = {};
       c.bulkMode  = false;
       c.refresh();
       c.saving = false;
+      var items = changedSince(snap);
+      if (items.length) {
+        var t = c.shiftTypes[shiftKey];
+        showToast(items.length + (items.length === 1 ? ' day' : ' days') + ' set to ' + (t ? t.label : 'the chosen shift'),
+          undoFor(items));
+      }
     });
   };
 
