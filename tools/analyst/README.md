@@ -119,3 +119,14 @@ node tools/analyst/duplicate-entries.mjs \
 ```
 
 Writes `duplicate-entries.csv`, `duplicate-by-source.csv` and `duplicate-totals.csv`. Only the duplicates count towards the totals, not the original. `duplicate-entries-definitions.md` states what counts as a duplicate.
+
+## Swap and cover requests (SP-274)
+
+`swap-requests.mjs` counts the swap and cover requests raised, approved, rejected and pending by site and week, reports the time to decision, and shows how many approved requests changed the paid hours.
+
+```
+node tools/analyst/swap-requests.mjs \
+  --requests tools/analyst/samples/swap-requests/requests.csv --out-dir out
+```
+
+Writes `swap-weekly.csv`, `swap-decision-time.csv` and `swap-paid-hours.csv`. Pending requests are counted but have no decision time. `swap-requests-definitions.md` states what is measured.
