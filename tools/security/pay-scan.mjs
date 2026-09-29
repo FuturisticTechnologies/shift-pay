@@ -22,3 +22,22 @@ export function scanFiles(files, read) {
   }
   return report;
 }
+
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+// Usage: node tools/security/pay-scan.mjs [files...]. With no files, scans the test evidence under testing/.
+// Evidence is results folders, logs and CSV files. Lockfiles and binaries are not evidence.
+const isEvidence = f => f.indexOf('results/') !== -1 || f.endsWith('.log') || f.endsWith('.csv');
+if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+  const files = process.argv.length > 2
+    ? process.argv.slice(2)
+    : execFileSync('git', ['ls-files', 'testing'], { encoding: 'utf8' }).split('\n').filter(isEvidence);
+  const report = scanFiles(files, f => readFileSync(f, 'utf8'));
+  for (const [file, hits] of Object.entries(report)) {
+    for (const h of hits) console.log(`${file}:${h.line}: pay-looking ${h.kind} value`);
+  }
+  if (Object.keys(report).length) process.exitCode = 1;
+}
