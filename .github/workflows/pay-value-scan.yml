@@ -1,0 +1,26 @@
+name: pay-value-scan
+
+# Fails if a pay-looking value appears in test evidence: results folders, logs and CSV files under testing/.
+
+on:
+  pull_request:
+  push:
+    branches: [main, development]
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: pay values in test evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Scan the test evidence
+        run: node tools/security/pay-scan.mjs
