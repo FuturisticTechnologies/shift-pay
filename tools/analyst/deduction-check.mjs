@@ -56,3 +56,85 @@ export function deductibleMinutes(late, grace, basis) {
 export const lateAmount = (rateMinor, minutes) => (rateMinor * BigInt(minutes) * 2n + 60n) / 120n;
 
 const keyOf = (worker, date, type) => `${worker}|${date}|${type}`;
+
+function explain({ type, rate, expected, applied, att, grace, basis }) {
+  if (!att) return 'no attendance record for that day';
+  if (applied === expected * 2n && expected > 0n) return 'deducted twice';
+  if (type === 'late') {
+    if (expected === 0n && att.late > 0) return 'late within the grace period';
+    if (lateAmount(rate.rate, att.late) === applied) return 'grace period not applied';
+    const other = basis === 'full' ? 'excess' : 'full';
+    if (lateAmount(rate.rate, deductibleMinutes(att.late, grace, other)) === applied) return `late basis "${other}" used`;
+  } else if (expected === 0n) {
+    return 'no unpaid leave recorded for that day';
+  }
+  return 'not explained by the configured rules';
+}
+
+export function checkDeductions({ attendance, rates, applied, graceMinutes, lateBasis }) {
+  if (graceMinutes === undefined || graceMinutes === null || graceMinutes === '') {
+    throw new Error('graceMinutes is required: the grace period has no default');
+  }
+  const grace = Number(graceMinutes);
+  if (!Number.isInteger(grace) || grace < 0) throw new Error('graceMinutes must be a whole number of minutes, 0 or more');
+  if (!BASES.includes(lateBasis)) throw new Error(`lateBasis is required and must be one of ${BASES.join(', ')}`);
+
+  const rateOf = new Map(rates.map((r) => [r.worker_id, { rate: toMinor(r.hourly_rate), dayHours: toMinor(r.daily_hours) }]));
+  const att = new Map();
+  const expected = new Map();
+  for (const a of attendance) {
+    const rate = rateOf.get(a.worker_id);
+    if (!rate) throw new Error(`worker ${a.worker_id} on ${a.date} has no row in rates.csv`);
+    if (a.status === 'unpaid_leave') {
+      att.set(keyOf(a.worker_id, a.date, 'unpaid_leave'), { late: 0 });
+      expected.set(keyOf(a.worker_id, a.date, 'unpaid_leave'), mulRound(rate.rate, rate.dayHours));
+    } else if (a.status === 'present') {
+      const late = lateMinutes(a.scheduled_start, a.actual_start, `${a.worker_id} ${a.date}`);
+      att.set(keyOf(a.worker_id, a.date, 'late'), { late });
+      const minutes = deductibleMinutes(late, grace, lateBasis);
+      if (minutes > 0) expected.set(keyOf(a.worker_id, a.date, 'late'), lateAmount(rate.rate, minutes));
+    } else {
+      throw new Error(`${a.worker_id} ${a.date}: status "${a.status}" is not present or unpaid_leave`);
+    }
+  }
+
+  const got = new Map();
+  for (const d of applied) {
+    if (!TYPES.includes(d.deduction_type)) {
+      throw new Error(`${d.worker_id} ${d.date}: deduction_type "${d.deduction_type}" is not late or unpaid_leave`);
+    }
+    const k = keyOf(d.worker_id, d.date, d.deduction_type);
+    got.set(k, (got.get(k) || 0n) + toMinor(d.amount));
+  }
+
+  const rows = [];
+  for (const k of [...new Set([...expected.keys(), ...got.keys()])].sort()) {
+    const [worker, date, type] = k.split('|');
+    const want = expected.get(k) ?? 0n;
+    const have = got.get(k) ?? 0n;
+    const a = att.get(k);
+    const row = {
+      worker_id: worker, date, deduction_type: type, late_minutes: type === 'late' && a ? String(a.late) : '',
+      expected: fromMinor(want), applied: fromMinor(have), difference: fromMinor(have - want), status: 'OK', cause: '',
+    };
+    if (have !== want) {
+      row.status = !got.has(k) ? 'MISSING_DEDUCTION' : !expected.has(k) ? 'UNEXPECTED_DEDUCTION' : 'AMOUNT_DIFFERS';
+      row.cause = got.has(k) ? explain({ type, rate: rateOf.get(worker), expected: want, applied: have, att: a, grace, basis: lateBasis }) : '';
+    }
+    rows.push(row);
+  }
+
+  const byType = new Map(TYPES.map((t) => [t, { deduction_type: t, checked: 0, differences: 0, expected: 0n, applied: 0n }]));
+  for (const r of rows) {
+    const s = byType.get(r.deduction_type);
+    s.checked += 1;
+    if (r.status !== 'OK') s.differences += 1;
+    s.expected += toMinor(r.expected);
+    s.applied += toMinor(r.applied);
+  }
+  const summary = [...byType.values()].map((s) => ({
+    deduction_type: s.deduction_type, checked: s.checked, differences: s.differences,
+    expected_total: fromMinor(s.expected), applied_total: fromMinor(s.applied), net_difference: fromMinor(s.applied - s.expected),
+  }));
+  return { rows, summary };
+}
