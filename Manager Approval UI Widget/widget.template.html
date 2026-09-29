@@ -424,6 +424,17 @@
           </span>
         </div>
 
+        <div ng-if="c.data.detail.flags.length" class="shift-mgr__flags">
+          <h4 class="shift-mgr__h4">Worth a look <span class="shift-mgr__hint">— advisory, does not block approval</span></h4>
+          <div class="shift-mgr__flag" ng-repeat="f in c.data.detail.flags track by f.kind">
+            <span class="shift-mgr__flagglyph" aria-hidden="true">{{c.flagGlyph(f.kind)}}</span>
+            <span>
+              <span class="shift-mgr__flagtitle">{{f.title}}</span>
+              <span class="shift-mgr__flagevidence">{{f.evidence}}</span>
+            </span>
+          </div>
+        </div>
+
         <div ng-if="c.data.detail.comments.length">
           <h4 class="shift-mgr__h4">Employee comments</h4>
           <div class="shift-mgr__comment" ng-repeat="cm in c.data.detail.comments track by cm.date">
