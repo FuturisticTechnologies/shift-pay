@@ -55,7 +55,7 @@ function indexHours(rows, field, label) {
   return m;
 }
 
-// v1: the verdict for one exception, given what the approved records hold.
+// The verdict for one exception, given what the approved records hold.
 export function judge(kind, { paid, timesheet, onLeave }) {
   if (kind === 'ZERO_PAID') {
     if (onLeave) return ['GENUINE', 'approved leave for the run'];
@@ -86,7 +86,7 @@ export function findExceptions({ payRuns, schedule, timesheets, leave = [], abov
     const [run, worker] = k.split('|');
     const p = paid.get(k) ?? 0n;
     const s = scheduled.get(k) ?? 0n;
-    const kind = s > 0n && p === 0n ? 'ZERO_PAID' : p - s >= threshold && p > s ? 'ABOVE_EXPECTED' : null;
+    const kind = s > 0n && p === 0n ? 'ZERO_PAID' : p - s > threshold ? 'ABOVE_EXPECTED' : null;
     if (!kind) continue;
     const ts = sheetHours.has(k) ? sheetHours.get(k) : null;
     const [verdict, reason] = judge(kind, { paid: p, timesheet: ts, onLeave: leaveKeys.has(k) });

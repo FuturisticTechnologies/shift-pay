@@ -103,3 +103,17 @@ describe('inputs that stop the run', () => {
     assert.throws(() => find({ payRuns: [paid('W1', '1.234')] }), /paid_hours "1\.234"/);
   });
 });
+
+describe('the threshold boundary', () => {
+  test('hours exactly at the threshold above the schedule are not well above it', () => {
+    assert.deepEqual(find({ payRuns: [paid('W1', '44')], schedule: [sched('W1', '40')] }).rows, []);
+  });
+
+  test('one hundredth beyond the threshold is', () => {
+    assert.equal(find({ payRuns: [paid('W1', '44.01')], schedule: [sched('W1', '40')] }).rows.length, 1);
+  });
+
+  test('a threshold of zero flags any hour above the schedule but not equal hours', () => {
+    assert.equal(find({ aboveHours: '0', payRuns: [paid('W1', '40.01'), paid('W2', '40')], schedule: [sched('W1', '40'), sched('W2', '40')] }).rows.length, 1);
+  });
+});
