@@ -36,3 +36,34 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseCsv, toCsv } from './unlogged-days.mjs';
 import { toMinor, fromMinor } from './export-reconcile.mjs';
+
+const APPROVED = 'approved';
+const keyOf = (run, worker) => `${run}|${worker}`;
+
+// Hours are held in hundredths so the comparisons are exact.
+const hours = (value, label) => {
+  try {
+    return toMinor(value);
+  } catch {
+    throw new Error(`${label} "${value}" is not an hour value with at most 2 places`);
+  }
+};
+
+function indexHours(rows, field, label) {
+  const m = new Map();
+  for (const r of rows) m.set(keyOf(r.run_id, r.worker_id), (m.get(keyOf(r.run_id, r.worker_id)) || 0n) + hours(r[field], label));
+  return m;
+}
+
+// v1: the verdict for one exception, given what the approved records hold.
+export function judge(kind, { paid, timesheet, onLeave }) {
+  if (kind === 'ZERO_PAID') {
+    if (onLeave) return ['GENUINE', 'approved leave for the run'];
+    if (timesheet === null) return ['DATA_ERROR', 'no approved timesheet for the run'];
+    if (timesheet === 0n) return ['GENUINE', 'approved timesheet records no hours'];
+    return ['DATA_ERROR', `approved timesheet has ${fromMinor(timesheet)} hours but none were paid`];
+  }
+  if (timesheet === null) return ['DATA_ERROR', 'paid above schedule with no approved timesheet'];
+  if (timesheet >= paid) return ['GENUINE', 'approved timesheet covers the hours paid'];
+  return ['DATA_ERROR', `paid ${fromMinor(paid)} but the approved timesheet has ${fromMinor(timesheet)}`];
+}
