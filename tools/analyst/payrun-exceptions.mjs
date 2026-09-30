@@ -67,3 +67,44 @@ export function judge(kind, { paid, timesheet, onLeave }) {
   if (timesheet >= paid) return ['GENUINE', 'approved timesheet covers the hours paid'];
   return ['DATA_ERROR', `paid ${fromMinor(paid)} but the approved timesheet has ${fromMinor(timesheet)}`];
 }
+
+export function findExceptions({ payRuns, schedule, timesheets, leave = [], aboveHours }) {
+  if (aboveHours === undefined || aboveHours === null || aboveHours === '') {
+    throw new Error('aboveHours is required: what counts as well above the schedule has no default');
+  }
+  const threshold = hours(aboveHours, 'aboveHours');
+  if (threshold < 0n) throw new Error('aboveHours must not be negative');
+
+  const paid = indexHours(payRuns, 'paid_hours', 'paid_hours');
+  const scheduled = indexHours(schedule, 'scheduled_hours', 'scheduled_hours');
+  const approvedSheets = timesheets.filter((t) => t.status === APPROVED);
+  const sheetHours = indexHours(approvedSheets, 'timesheet_hours', 'timesheet_hours');
+  const leaveKeys = new Set(leave.filter((l) => l.status === APPROVED).map((l) => keyOf(l.run_id, l.worker_id)));
+
+  const rows = [];
+  for (const k of [...new Set([...paid.keys(), ...scheduled.keys()])].sort()) {
+    const [run, worker] = k.split('|');
+    const p = paid.get(k) ?? 0n;
+    const s = scheduled.get(k) ?? 0n;
+    const kind = s > 0n && p === 0n ? 'ZERO_PAID' : p - s >= threshold && p > s ? 'ABOVE_EXPECTED' : null;
+    if (!kind) continue;
+    const ts = sheetHours.has(k) ? sheetHours.get(k) : null;
+    const [verdict, reason] = judge(kind, { paid: p, timesheet: ts, onLeave: leaveKeys.has(k) });
+    rows.push({
+      run_id: run, worker_id: worker, exception: kind, scheduled_hours: fromMinor(s), paid_hours: fromMinor(p),
+      timesheet_hours: ts === null ? '' : fromMinor(ts), on_leave: leaveKeys.has(k) ? 'Y' : '', verdict, reason,
+    });
+  }
+
+  const byRun = new Map();
+  for (const r of rows) {
+    if (!byRun.has(r.run_id)) byRun.set(r.run_id, { run_id: r.run_id, zero_paid: 0, above_expected: 0, genuine: 0, data_errors: 0 });
+    const s = byRun.get(r.run_id);
+    if (r.exception === 'ZERO_PAID') s.zero_paid += 1;
+    else s.above_expected += 1;
+    if (r.verdict === 'GENUINE') s.genuine += 1;
+    else s.data_errors += 1;
+  }
+  const summary = [...byRun.values()].sort((a, b) => a.run_id.localeCompare(b.run_id));
+  return { rows, summary };
+}
