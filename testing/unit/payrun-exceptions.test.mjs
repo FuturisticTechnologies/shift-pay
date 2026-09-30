@@ -70,3 +70,36 @@ describe('judge', () => {
     assert.deepEqual(judge('ZERO_PAID', { paid: 0n, timesheet: null, onLeave: true }), ['GENUINE', 'approved leave for the run']);
   });
 });
+
+describe('summary by run', () => {
+  test('counts each kind and each verdict per run', () => {
+    const { summary } = find({
+      payRuns: [paid('W1', '0'), paid('W2', '52'), paid('W3', '0', 'R2')],
+      schedule: [sched('W1', '40'), sched('W2', '40'), sched('W3', '40', 'R2')],
+      timesheets: [sheet('W2', '52')],
+      leave: [leaveOf('W1')],
+    });
+    assert.deepEqual(summary, [
+      { run_id: 'R1', zero_paid: 1, above_expected: 1, genuine: 2, data_errors: 0 },
+      { run_id: 'R2', zero_paid: 1, above_expected: 0, genuine: 0, data_errors: 1 },
+    ]);
+  });
+
+  test('a run with no exceptions has no row', () => {
+    assert.deepEqual(find({ payRuns: [paid('W1', '40')], schedule: [sched('W1', '40')] }).summary, []);
+  });
+});
+
+describe('inputs that stop the run', () => {
+  test('the threshold has no default', () => {
+    assert.throws(() => findExceptions({ payRuns: [], schedule: [], timesheets: [] }), /aboveHours is required/);
+  });
+
+  test('a negative threshold', () => {
+    assert.throws(() => find({ aboveHours: '-1' }), /must not be negative/);
+  });
+
+  test('hours with more than two places', () => {
+    assert.throws(() => find({ payRuns: [paid('W1', '1.234')] }), /paid_hours "1\.234"/);
+  });
+});
