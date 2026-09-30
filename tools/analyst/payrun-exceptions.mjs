@@ -108,3 +108,46 @@ export function findExceptions({ payRuns, schedule, timesheets, leave = [], abov
   const summary = [...byRun.values()].sort((a, b) => a.run_id.localeCompare(b.run_id));
   return { rows, summary };
 }
+
+const ROW_COLUMNS = [
+  'run_id', 'worker_id', 'exception', 'scheduled_hours', 'paid_hours', 'timesheet_hours', 'on_leave', 'verdict', 'reason',
+];
+const SUMMARY_COLUMNS = ['run_id', 'zero_paid', 'above_expected', 'genuine', 'data_errors'];
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const missing = ['pay-runs', 'schedule', 'timesheets', 'above-hours', 'out-dir'].filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const read = (p) => parseCsv(readFileSync(p, 'utf8'));
+  const { rows, summary } = findExceptions({
+    payRuns: read(args['pay-runs']),
+    schedule: read(args.schedule),
+    timesheets: read(args.timesheets),
+    leave: args.leave && existsSync(args.leave) ? read(args.leave) : [],
+    aboveHours: args['above-hours'],
+  });
+  mkdirSync(args['out-dir'], { recursive: true });
+  writeFileSync(join(args['out-dir'], 'payrun-exceptions.csv'), toCsv(rows, ROW_COLUMNS));
+  writeFileSync(join(args['out-dir'], 'payrun-exceptions-by-run.csv'), toCsv(summary, SUMMARY_COLUMNS));
+  console.log(`${rows.length} exceptions; ${rows.filter((r) => r.verdict === 'DATA_ERROR').length} are data errors.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`payrun-exceptions: ${err.message}`);
+    process.exit(2);
+  }
+}
