@@ -67,3 +67,47 @@ describe('differences and their causes', () => {
     assert.equal(r.cause, 'late basis "excess" used');
   });
 });
+
+describe('summary', () => {
+  test('totals expected and applied by type and nets the difference', () => {
+    const { summary } = checkDeductions({
+      attendance: [present('2026-09-08', '09:20'), leave('2026-09-09')],
+      rates: RATES,
+      applied: [took('2026-09-08', 'late', '4.00'), took('2026-09-09', 'unpaid_leave', '192.00')],
+      graceMinutes: 5,
+      lateBasis: 'full',
+    });
+    assert.deepEqual(summary, [
+      { deduction_type: 'late', checked: 1, differences: 0, expected_total: '4.00', applied_total: '4.00', net_difference: '0.00' },
+      { deduction_type: 'unpaid_leave', checked: 1, differences: 1, expected_total: '96.00', applied_total: '192.00', net_difference: '96.00' },
+    ]);
+  });
+});
+
+describe('inputs that stop the run', () => {
+  test('the grace period has no default', () => {
+    assert.throws(() => checkDeductions({ attendance: [], rates: RATES, applied: [], lateBasis: 'full' }), /graceMinutes is required/);
+  });
+
+  test('the late basis has no default', () => {
+    assert.throws(() => checkDeductions({ attendance: [], rates: RATES, applied: [], graceMinutes: 5 }), /lateBasis is required/);
+  });
+
+  test('a worker with no rate', () => {
+    assert.throws(() => check([present('2026-09-08', '09:20', 'W9')], []), /worker W9/);
+  });
+
+  test('an attendance status the tool does not know', () => {
+    assert.throws(() => check([{ ...leave('2026-09-09'), status: 'sick' }], []), /status "sick"/);
+  });
+
+  test('a deduction type the tool does not know', () => {
+    assert.throws(() => check([], [took('2026-09-09', 'fine', '5.00')]), /deduction_type "fine"/);
+  });
+
+  test('a deduction with no attendance record is unexpected and says so', () => {
+    const [r] = check([], [took('2026-09-09', 'late', '5.00')]);
+    assert.equal(r.status, 'UNEXPECTED_DEDUCTION');
+    assert.equal(r.cause, 'no attendance record for that day');
+  });
+});
