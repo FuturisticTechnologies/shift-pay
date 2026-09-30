@@ -18,3 +18,16 @@ reach logs or test evidence.
 `tools/security/pay-scan.mjs` flags lines that look like a pay amount: a currency symbol or code
 next to a number, or a number with two decimal places. It reports the file, the line and the kind,
 never the value.
+
+## Decisions (proposed, awaiting approval)
+
+- **Pay fields.** No field-level encryption is added. The instance's encryption at rest and TLS
+  cover the pay fields. Field-level encryption would break the reporting that reads the summary
+  table. Revisit if a checklist item above fails.
+- **Payroll CSV attachments.** Not encrypted separately. They sit on the instance, behind the same
+  access controls and encryption at rest. Each export run's attachment is kept only as long as the
+  retention setting allows.
+- **Pay in logs and evidence.** Blocked by the pay-value scan in CI. Pay values are never
+  written to test evidence; the scan is the check that proves it.
+
+Approval: pending. These are proposals until the role owner signs them off.
