@@ -111,3 +111,15 @@ describe('inputs that stop the run', () => {
     assert.equal(r.cause, 'no attendance record for that day');
   });
 });
+
+describe('the grace boundary', () => {
+  test('arriving exactly on the grace is not deducted, one minute more is', () => {
+    assert.equal(deductibleMinutes(5, 5, 'full'), 0);
+    assert.equal(deductibleMinutes(6, 5, 'full'), 6);
+    assert.equal(deductibleMinutes(6, 5, 'excess'), 1);
+  });
+
+  test('a five minute lateness with a five minute grace expects no deduction', () => {
+    assert.deepEqual(check([present('2026-09-08', '09:05')], []), []);
+  });
+});

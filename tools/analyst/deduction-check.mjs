@@ -46,9 +46,9 @@ export function lateMinutes(scheduled, actual, label) {
   return diff > 0 ? diff : 0;
 }
 
-// v1: lateness at or beyond the grace is deducted.
+// Lateness up to and including the grace is not deducted.
 export function deductibleMinutes(late, grace, basis) {
-  if (late < grace) return 0;
+  if (late <= grace) return 0;
   return basis === 'full' ? late : late - grace;
 }
 
