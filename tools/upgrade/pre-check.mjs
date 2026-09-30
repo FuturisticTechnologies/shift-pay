@@ -4,5 +4,5 @@
  */
 export function preCheck(records, touched) {
   const names = new Set(touched.map(t => t.table + ':' + t.name));
-  return records.filter(r => names.has(r.table + ':' + r.name));
+  return records.filter(r => names.has(r.table + ':' + r.name) && r.customised === true);
 }
