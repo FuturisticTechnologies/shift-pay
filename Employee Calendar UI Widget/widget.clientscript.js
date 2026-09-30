@@ -167,6 +167,7 @@ api.controller = function ($scope, $element, $timeout) {
     var y = c.year, m = c.month + delta;
     if (m < 0)  { m = 11; y--; }
     if (m > 11) { m = 0;  y++; }
+    c.dismissToast();
     c.openCellKey = null;
     c.selected = {};
     c.bulkMode = false;
@@ -469,11 +470,17 @@ api.controller = function ($scope, $element, $timeout) {
    */
   c.copyPreviousMonth = function () {
     if (c.locked || c.saving) return;
+    var snap = snapshotDays();
+    var from = LONG_MONTHS[(c.month + 11) % 12];
     call('copyError', { action: 'copyPreviousMonth', year: c.year, month: c.month }, c.copyPreviousMonth, function (r) {
       c.saving = false;
       c.data   = r.data;
       patchMapsFromData();
       c.refresh();
+      var items = changedSince(snap);
+      if (items.length) {
+        showToast('Copied ' + items.length + (items.length === 1 ? ' day' : ' days') + ' from ' + from, undoFor(items));
+      }
     });
   };
 
@@ -561,6 +568,7 @@ api.controller = function ($scope, $element, $timeout) {
 
   c.submitMonth = function () {
     if (!c.canSubmit) return;
+    c.dismissToast();
     // A refusal leaves the calendar exactly as it was: no lock, no repaint.
     call('submitError', { action: 'submitMonth', year: c.year, month: c.month }, c.submitMonth, function (r) {
       // Trust the server's own view of the lock rather than assuming success —
