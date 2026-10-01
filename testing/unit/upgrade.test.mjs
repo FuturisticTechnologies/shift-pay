@@ -25,3 +25,11 @@ test('a skipped update is reported with guidance, an applied one is not', () => 
   assert.equal(out[0].name, 'Employee Calendar');
   assert.match(out[0].guidance, /merge/);
 });
+
+import { readFileSync } from 'node:fs';
+
+test('the touched-records list names only ShiftPay records', () => {
+  const list = JSON.parse(readFileSync(new URL('../../deploy/upgrade/touched.json', import.meta.url), 'utf8'));
+  assert.ok(list.touches.length > 0);
+  assert.ok(list.touches.every(t => t.name.indexOf('ShiftPay') !== -1 || t.name.indexOf('Employee') !== -1 || t.name.indexOf('Manager') !== -1));
+});
