@@ -587,6 +587,7 @@
     var timesheets = readTimesheets(idList, y, m);
     var summaries  = readSummaries(idList, y, m);
     var coverage   = readCoverage(idList, y, m);
+    var corrected  = readCorrectionCounts(idList, y, m);
 
     for (var r = 0; r < reportees.length; r++) {
       var rep = reportees[r];
@@ -610,6 +611,7 @@
         mix:            sum.mix,
         totalShifts:    sum.totalShifts,
         weekdaysLogged: cov.weekdaysLogged,
+        correctionCount: corrected[rep.userId] || 0,
         // Only a submitted timesheet is actionable — BR-M1.
         canAction:      status === 'submitted'
       };
@@ -732,6 +734,23 @@
       var uid = gr.getValue('u_user');
       if (!map[uid]) map[uid] = { weekdaysLogged: 0 };
       if (!isWeekend(gr.getValue('u_date'))) map[uid].weekdaysLogged++;
+    }
+    return map;
+  }
+
+  /** How many manager corrections touch each reportee's month, one grouped read. */
+  function readCorrectionCounts(idList, y, m) {
+    var map = {};
+    var from = y + '-' + pad(m + 1) + '-01';
+    var to   = y + '-' + pad(m + 1) + '-' + pad(daysInMonth(y, m));
+    var gr = new GlideRecord(TABLE_AUDIT);
+    gr.addQuery('user', 'IN', idList);
+    gr.addQuery('date', '>=', from);
+    gr.addQuery('date', '<=', to);
+    gr.query();
+    while (gr.next()) {
+      var uid = gr.getValue('user');
+      map[uid] = (map[uid] || 0) + 1;
     }
     return map;
   }
