@@ -143,6 +143,55 @@ api.controller = function ($scope, $element, $timeout) {
 
   c.toggleLegend = function () { c.legendOpen = !c.legendOpen; };
 
+  // ───── CO entitlement panel ───────────────────────────────────────────────
+  // data.entitlements: [{earningDate, windowEnd, daysLeft, consumed, consumedOn}],
+  // oldest first; empty when the enable_co_entitlement option is off.
+  c.coPanelOpen   = false;
+  c.openEnts      = [];
+  c.consumedEnts  = [];
+
+  c.toggleCoPanel = function () { c.coPanelOpen = !c.coPanelOpen; };
+
+  function buildEntitlements() {
+    var list = c.data.entitlements || [];
+    // Same idea as the landing page: a window ending within 3 days is expiring.
+    var t = (c.data.todayKey || '').split('-');
+    var lim = new Date(+t[0], +t[1] - 1, +t[2] + 3);
+    var limitKey = dateKey(lim);
+    c.openEnts = [];
+    c.consumedEnts = [];
+    list.forEach(function (e) {
+      var row = {
+        earningDate: e.earningDate,
+        windowEnd:   e.windowEnd,
+        daysLeft:    e.daysLeft,
+        consumedOn:  e.consumedOn,
+        expiringSoon: !e.consumed && e.windowEnd <= limitKey
+      };
+      (e.consumed ? c.consumedEnts : c.openEnts).push(row);
+    });
+    c.coPanelVisible = optionOn('enable_co_entitlement');
+  }
+
+  /**
+   * The entitlement a consumes_co day will use: the earliest open window that
+   * covers the date (matches the server's oldest-first rule), or the one the
+   * day already consumed.
+   */
+  c.coEntitlementFor = function (dateKeyStr, shiftKey) {
+    var t = c.shiftTypes[shiftKey];
+    if (!t || t.ocRole !== 'consumes_co' || !c.coPanelVisible) return null;
+    var i;
+    for (i = 0; i < c.consumedEnts.length; i++) {
+      if (c.consumedEnts[i].consumedOn === dateKeyStr) return c.consumedEnts[i];
+    }
+    for (i = 0; i < c.openEnts.length; i++) {
+      var e = c.openEnts[i];
+      if (e.earningDate < dateKeyStr && e.windowEnd >= dateKeyStr) return e;
+    }
+    return null;
+  };
+
   c.selectDropdownShift = function (sysId) {
     c.draftShift   = sysId;
     c.dropdownOpen = false;
@@ -241,6 +290,7 @@ api.controller = function ($scope, $element, $timeout) {
   function fail(field, d) {
     c[field] = d.error;
     c.saving = false;
+    c.data.entitlements  = d.entitlements  || c.data.entitlements;
     c.data.allowedShifts = d.allowedShifts || c.data.allowedShifts;
     c.data.entries       = d.entries       || c.data.entries;
     c.data.comments      = d.comments      || c.data.comments;
@@ -324,6 +374,7 @@ api.controller = function ($scope, $element, $timeout) {
   };
 
   function applyDayResponse(r) {
+    c.data.entitlements  = r.data.entitlements  || c.data.entitlements;
     c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
     c.data.entries       = r.data.entries       || c.data.entries;
     c.data.comments      = r.data.comments      || c.data.comments;
@@ -616,6 +667,7 @@ api.controller = function ($scope, $element, $timeout) {
   // ───── Build / refresh derived view state ─────────────────────────────────
 
   c.refresh = function () {
+    buildEntitlements();
     buildCells();
     buildLastMonth();
     c.monthLabel     = monthLabel(c.year, c.month);
