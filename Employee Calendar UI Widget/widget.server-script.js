@@ -201,6 +201,12 @@
     out.approver       = ts.approver;
     out.actionedOn     = ts.actionedOn;
     out.allowedShifts  = RULES.allowedForMonth(y, m);
+    // Empty when CO entitlement is off (the Script Include short-circuits).
+    out.entitlements   = CO_ENABLED
+      ? ENTITLEMENTS.listForDisplay(y + '-' + pad(m + 1) + '-01',
+                                    y + '-' + pad(m + 1) + '-' + pad(daysInMonth(y, m)),
+                                    data.todayKey)
+      : [];
   }
 
   function readMonthEntries(y, m) {
