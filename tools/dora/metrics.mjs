@@ -23,3 +23,7 @@ export function median(values) {
 export function leadTimeHours(changes) {
   return median(changes.map(c => (Date.parse(c.deployedAt) - Date.parse(c.committedAt)) / HOUR));
 }
+
+export function timeToRestoreHours(incidents) {
+  return median(incidents.map(i => (Date.parse(i.restoredAt) - Date.parse(i.openedAt)) / HOUR));
+}
