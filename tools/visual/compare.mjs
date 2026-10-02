@@ -20,3 +20,8 @@ export function compareRgba(a, b, threshold = 0.001) {
   const ratio = changed / total;
   return { flagged: ratio > threshold, changedRatio: ratio, reason: ratio > threshold ? 'pixels changed above threshold' : 'within threshold' };
 }
+
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+import { PNG } from 'pngjs';
