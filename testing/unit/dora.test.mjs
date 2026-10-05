@@ -27,3 +27,16 @@ test('time to restore is measured from opening to restoring, in hours', () => {
   const incidents = [{ openedAt: '2026-10-01T09:00:00Z', restoredAt: '2026-10-01T10:30:00Z' }];
   assert.equal(timeToRestoreHours(incidents), 1.5);
 });
+
+import { parseGitLog } from '../../tools/dora/collect.mjs';
+import { monthly } from '../../tools/dora/monthly.mjs';
+
+test('git log lines become commits with their committed time', () => {
+  assert.deepEqual(parseGitLog('abc123 2026-10-01T09:00:00+01:00\n'), [{ sha: 'abc123', committedAt: '2026-10-01T09:00:00+01:00' }]);
+});
+
+test('an empty month has no lead time, not a zero one', () => {
+  const rows = monthly([{ at: '2026-10-02T10:00:00Z', failed: false }], [], []);
+  assert.equal(rows[0].leadTimeHours, null);
+  assert.equal(rows[0].deploymentFrequency, 1 / 31);
+});
