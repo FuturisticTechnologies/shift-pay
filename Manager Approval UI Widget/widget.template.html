@@ -233,6 +233,10 @@
                 <span class="shift-mgr__avatar">{{row.initials}}</span>
                 <span class="shift-mgr__personname">
                   <span class="shift-mgr__nm">{{row.name}}</span>
+                  <span class="shift-mgr__touched" ng-if="row.correctionCount"
+                        title="{{row.correctionCount}} day correction{{row.correctionCount === 1 ? '' : 's'}} this month">
+                    ✎ {{row.correctionCount}} corrected
+                  </span>
                   <span class="shift-mgr__id" ng-if="row.employeeId">{{row.employeeId}}</span>
                 </span>
               </div>
@@ -410,6 +414,9 @@
                     ? 'Correct ' + cell.key + (cell.shift ? ', currently ' + cell.shift.name : ', currently empty')
                     : undefined}}">
             <span class="shift-mgr__daynum" ng-if="cell.inMonth">{{cell.day}}</span>
+            <span class="shift-mgr__fixed" ng-if="cell.correction"
+                  title="{{c.correctionTip(cell.correction)}}"
+                  aria-label="{{c.correctionTip(cell.correction)}}">✎</span>
             <span class="shift-mgr__dayshift" ng-if="cell.shift"
                   ng-style="c.chipStyle(cell.shift.color_hex)"
                   title="{{cell.shift.name}}{{cell.comment ? ' — ' + cell.comment : ''}}">
@@ -447,7 +454,7 @@
           <h4 class="shift-mgr__h4">Corrections made</h4>
           <div class="shift-mgr__change" ng-repeat="ch in c.data.detail.changes track by $index">
             <div class="shift-mgr__changetop">
-              <span class="shift-mgr__commentdate">{{ch.date}}</span>
+              <span class="shift-mgr__commentdate">{{ch.label}}</span>
               <span class="shift-mgr__chip" ng-style="c.chipStyle(ch.fromColor)">{{ch.fromName}}</span>
               <span aria-hidden="true">→</span>
               <span class="shift-mgr__chip" ng-style="c.chipStyle(ch.toColor)">{{ch.toName}}</span>
