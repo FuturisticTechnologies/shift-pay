@@ -532,6 +532,12 @@ api.controller = function ($scope, $element, $timeout) {
     return '○';                              // hollow circle — nothing yet
   };
 
+  /** Tooltip for a corrected day: what it was, what it became, why. */
+  c.correctionTip = function (ch) {
+    if (!ch) return '';
+    return 'Corrected: ' + ch.fromName + ' to ' + ch.toName + ' — "' + ch.reason + '" (' + ch.changedBy + ', ' + ch.changedOn + ')';
+  };
+
   // Review flags are advisory. The glyph is decoration; the title and evidence carry the meaning.
   c.flagGlyph = function (kind) {
     if (kind === 'cost')   return '₹';
@@ -638,7 +644,8 @@ api.controller = function ($scope, $element, $timeout) {
         day:     d,
         weekend: dow === 0 || dow === 6,
         shift:   entry,
-        comment: entry ? entry.comment : ''
+        comment: entry ? entry.comment : '',
+        correction: (detail.corrected || {})[key] || null
       });
     }
     while (cells.length % 7 !== 0) {
