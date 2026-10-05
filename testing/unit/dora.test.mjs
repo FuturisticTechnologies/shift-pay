@@ -15,3 +15,15 @@ test('lead time is measured from commit to deploy, in hours', () => {
   const changes = [{ committedAt: '2026-10-01T09:00:00Z', deployedAt: '2026-10-01T11:00:00Z' }];
   assert.equal(leadTimeHours(changes), 2);
 });
+
+import { timeToRestoreHours } from '../../tools/dora/metrics.mjs';
+
+test('the change failure rate is the share of failed deploys, and null with none', () => {
+  assert.equal(changeFailureRate([{ failed: true }, { failed: false }, { failed: false }, { failed: false }]), 0.25);
+  assert.equal(changeFailureRate([]), null);
+});
+
+test('time to restore is measured from opening to restoring, in hours', () => {
+  const incidents = [{ openedAt: '2026-10-01T09:00:00Z', restoredAt: '2026-10-01T10:30:00Z' }];
+  assert.equal(timeToRestoreHours(incidents), 1.5);
+});
