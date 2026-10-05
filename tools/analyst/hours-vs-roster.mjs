@@ -131,3 +131,44 @@ export function buildHoursReport({ roster, submissions, shiftHours, thresholdHou
   const weekly = rows.map(({ _rostered, _logged, ...r }) => r);
   return { weekly, managers };
 }
+
+const WEEKLY_COLUMNS = ['manager_id', 'user_id', 'week_start', 'rostered_hours', 'logged_hours', 'difference', 'flag'];
+const MANAGER_COLUMNS = ['manager_id', 'employee_weeks', 'weeks_flagged', 'rostered_hours', 'logged_hours'];
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const missing = ['roster', 'submissions', 'shift-hours', 'threshold-hours', 'out-dir'].filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const read = (p) => parseCsv(readFileSync(p, 'utf8'));
+  const report = buildHoursReport({
+    roster: read(args.roster),
+    submissions: read(args.submissions),
+    shiftHours: read(args['shift-hours']),
+    thresholdHours: args['threshold-hours'],
+  });
+  mkdirSync(args['out-dir'], { recursive: true });
+  writeFileSync(join(args['out-dir'], 'hours-vs-roster.csv'), toCsv(report.weekly, WEEKLY_COLUMNS));
+  writeFileSync(join(args['out-dir'], 'hours-by-manager.csv'), toCsv(report.managers, MANAGER_COLUMNS));
+  const flagged = report.weekly.filter((r) => r.flag).length;
+  console.log(`${report.weekly.length} employee-weeks compared; ${flagged} flagged.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`hours-vs-roster: ${err.message}`);
+    process.exit(2);
+  }
+}
