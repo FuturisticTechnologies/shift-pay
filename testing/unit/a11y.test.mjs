@@ -15,3 +15,10 @@ test('only screens with a dialog get the Esc check', () => {
   assert.deepEqual(esc.map(p => p.screen), ['day-editor']);
   assert.equal(plan.length, 3);
 });
+
+import { summarise } from '../../tools/a11y/run.mjs';
+
+test('the summary counts violations by impact and how many block the build', () => {
+  const s = summarise({ violations: [{ id: 'a', impact: 'critical' }, { id: 'b', impact: 'minor' }, { id: 'c', impact: 'minor' }] });
+  assert.deepEqual(s, { total: 3, blocking: 1, byImpact: { critical: 1, minor: 2 } });
+});

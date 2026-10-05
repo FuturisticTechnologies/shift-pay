@@ -15,3 +15,9 @@ if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
   for (const v of failing) console.log(`${v.impact}: ${v.id} on ${v.nodes ?? 0} element(s)`);
   if (failing.length) process.exitCode = 1;
 }
+
+export function summarise(results) {
+  const byImpact = {};
+  for (const v of results.violations || []) byImpact[v.impact] = (byImpact[v.impact] || 0) + 1;
+  return { total: (results.violations || []).length, blocking: failingViolations(results).length, byImpact };
+}
