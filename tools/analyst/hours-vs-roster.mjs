@@ -38,3 +38,96 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseCsv, toCsv, weekStart } from './unlogged-days.mjs';
 import { toMinor, fromMinor } from './export-reconcile.mjs';
+
+const UNASSIGNED = 'UNASSIGNED';
+
+// Hours are held as hundredths of an hour (BigInt) — the same exact arithmetic as the money code.
+const hundredths = (value, label) => {
+  try {
+    return toMinor(value);
+  } catch {
+    throw new Error(`${label} "${value}" is not an hour value with at most 2 places`);
+  }
+};
+
+export function buildHoursReport({ roster, submissions, shiftHours, thresholdHours }) {
+  if (thresholdHours === undefined || thresholdHours === null || thresholdHours === '') {
+    throw new Error('thresholdHours is required: the agreed threshold has no default');
+  }
+  const threshold = hundredths(thresholdHours, 'threshold');
+  if (threshold < 0n) throw new Error('threshold must not be negative');
+
+  const hoursByType = new Map();
+  for (const s of shiftHours) hoursByType.set(s.shift_type, hundredths(s.hours, `hours for ${s.shift_type}`));
+
+  const rosterByKey = new Map();
+  const managerOf = new Map();
+  for (const r of roster) {
+    rosterByKey.set(`${r.user_id}|${r.week_start}`, hundredths(r.rostered_hours, 'rostered_hours'));
+    if (r.manager_id) managerOf.set(r.user_id, r.manager_id);
+  }
+
+  const logged = new Map(); // `${user}|${week}` -> hundredths
+  for (const s of submissions) {
+    if (!hoursByType.has(s.shift_type)) {
+      throw new Error(`shift type "${s.shift_type}" has no hours in shift-hours.csv; add it before the run`);
+    }
+    const k = `${s.user_id}|${weekStart(s.date)}`;
+    logged.set(k, (logged.get(k) || 0n) + hoursByType.get(s.shift_type));
+  }
+
+  const keys = new Set([...rosterByKey.keys(), ...logged.keys()]);
+  const rows = [];
+  for (const key of keys) {
+    const [userId, week] = key.split('|');
+    const rostered = rosterByKey.get(key);
+    const loggedHours = logged.get(key) || 0n;
+    const row = {
+      manager_id: managerOf.get(userId) || UNASSIGNED,
+      user_id: userId,
+      week_start: week,
+      rostered_hours: rostered === undefined ? '' : fromMinor(rostered),
+      logged_hours: fromMinor(loggedHours),
+      difference: '',
+      flag: '',
+      _rostered: rostered,
+      _logged: loggedHours,
+    };
+    if (rostered === undefined) {
+      row.flag = 'NO_ROSTER';
+    } else {
+      const diff = loggedHours - rostered;
+      row.difference = fromMinor(diff);
+      if (diff > threshold) row.flag = 'ABOVE';
+      else if (diff < -threshold) row.flag = 'BELOW';
+    }
+    rows.push(row);
+  }
+  rows.sort((a, b) => (a.manager_id === b.manager_id
+    ? (a.week_start === b.week_start ? a.user_id.localeCompare(b.user_id) : a.week_start.localeCompare(b.week_start))
+    : a.manager_id.localeCompare(b.manager_id)));
+
+  const byManager = new Map();
+  for (const r of rows) {
+    if (!byManager.has(r.manager_id)) {
+      byManager.set(r.manager_id, { manager_id: r.manager_id, weeks: 0, weeks_flagged: 0, rostered: 0n, logged: 0n });
+    }
+    const m = byManager.get(r.manager_id);
+    m.weeks += 1;
+    if (r.flag) m.weeks_flagged += 1;
+    m.rostered += r._rostered || 0n;
+    m.logged += r._logged;
+  }
+  const managers = [...byManager.values()]
+    .sort((a, b) => a.manager_id.localeCompare(b.manager_id))
+    .map((m) => ({
+      manager_id: m.manager_id,
+      employee_weeks: m.weeks,
+      weeks_flagged: m.weeks_flagged,
+      rostered_hours: fromMinor(m.rostered),
+      logged_hours: fromMinor(m.logged),
+    }));
+
+  const weekly = rows.map(({ _rostered, _logged, ...r }) => r);
+  return { weekly, managers };
+}
