@@ -97,6 +97,7 @@ Each widget folder is one Service Portal widget, split into its component fields
 - Sort the queue by name, weekdays logged, total pay, submitted date or status; page it for large teams (`default_page_size`); *select all on this page* versus *select all matching* for bulk actions
 - Review drill-in showing the reportee's month, shift mix and per-shift-type cost
 - **Per-day correction** with a mandatory reason, written to an audit table
+- **Correction history** in the review drill-in: a timeline ("Fri 16: Day shift to Standby, reason, by whom, when"), a badge with a tooltip on each corrected day, and a count on the queue row
 - Cross-month **History** tab of the manager's own past decisions
 - `show_pay_amounts = false` strips money from `data` server-side rather than hiding it in the template
 
