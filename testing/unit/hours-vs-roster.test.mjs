@@ -32,12 +32,15 @@ describe('buildHoursReport', () => {
   test('a gap above the threshold is ABOVE or BELOW by direction', () => {
     const r = buildHoursReport({
       roster: [roster('A', '20'), roster('B', '40')],
-      submissions: [logged('A', '2026-01-05', 'UK'), logged('A', '2026-01-06', 'UK'), logged('A', '2026-01-07', 'UK')],
+      submissions: [
+        logged('A', '2026-01-05', 'UK'), logged('A', '2026-01-06', 'UK'),
+        logged('A', '2026-01-07', 'UK'), logged('A', '2026-01-08', 'UK'),
+      ],
       shiftHours: SHIFT_HOURS,
       thresholdHours: '4',
     });
     const byUser = Object.fromEntries(r.weekly.map((w) => [w.user_id, w.flag]));
-    assert.equal(byUser.A, 'ABOVE'); // 24 logged vs 20 rostered
+    assert.equal(byUser.A, 'ABOVE'); // 32 logged vs 20 rostered
     assert.equal(byUser.B, 'BELOW'); // 0 logged vs 40 rostered
   });
 
@@ -65,21 +68,24 @@ describe('buildHoursReport', () => {
   test('the threshold is required: there is no default', () => {
     assert.throws(() => buildHoursReport({
       roster: [roster('A', '40')], submissions: [], shiftHours: SHIFT_HOURS, thresholdHours: undefined,
-    }), /threshold is required/);
+    }), /thresholdHours is required/);
   });
 
   test('the manager summary totals each manager’s employee-weeks and flags', () => {
     const r = buildHoursReport({
       roster: [roster('A', '20', '2026-01-05', 'M1'), roster('B', '40', '2026-01-05', 'M1'), roster('C', '8', '2026-01-05', 'M2')],
-      submissions: [logged('A', '2026-01-05', 'UK'), logged('A', '2026-01-06', 'UK'), logged('A', '2026-01-07', 'UK')],
+      submissions: [
+        logged('A', '2026-01-05', 'UK'), logged('A', '2026-01-06', 'UK'),
+        logged('A', '2026-01-07', 'UK'), logged('A', '2026-01-08', 'UK'),
+      ],
       shiftHours: SHIFT_HOURS,
       thresholdHours: '4',
     });
     const m1 = r.managers.find((m) => m.manager_id === 'M1');
     assert.equal(m1.employee_weeks, 2);
-    assert.equal(m1.weeks_flagged, 2);
+    assert.equal(m1.weeks_flagged, 2); // A is 12 over, B is 40 under
     assert.equal(m1.rostered_hours, '60.00');
-    assert.equal(m1.logged_hours, '24.00');
+    assert.equal(m1.logged_hours, '32.00');
   });
 
   test('hours with more than 2 decimal places are refused', () => {
