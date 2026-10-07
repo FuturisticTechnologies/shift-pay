@@ -15,3 +15,7 @@ test('complete, enforcing records raise no findings', () => {
 test('missing records are reported by name', () => {
   assert.deepEqual(evaluateRecords({ spf: null, dkim: null, dmarc: null }), ['spf_missing', 'dkim_missing', 'dmarc_not_enforced']);
 });
+
+test('an SPF record that allows every sender is not enforcing', () => {
+  assert.deepEqual(evaluateRecords({ ...good, spf: 'v=spf1 +all' }), ['spf_not_enforced']);
+});
