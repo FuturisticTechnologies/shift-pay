@@ -4,11 +4,10 @@
  */
 export function evaluateRecords(records) {
   const findings = [];
-  if (!records.spf) findings.push('spf_missing');
-  else if (!records.spf.startsWith('v=spf1')) findings.push('spf_missing');
+  if (!records.spf || !records.spf.startsWith('v=spf1')) findings.push('spf_missing');
+  else if (!/[-~]all$/.test(records.spf.trim())) findings.push('spf_not_enforced');
   if (!records.dkim || !records.dkim.includes('v=DKIM1')) findings.push('dkim_missing');
-  if (!records.dmarc || !records.dmarc.includes('p=quarantine') && !records.dmarc.includes('p=reject')) {
-    findings.push('dmarc_not_enforced');
-  }
+  const dmarc = records.dmarc || '';
+  if (!dmarc.includes('p=quarantine') && !dmarc.includes('p=reject')) findings.push('dmarc_not_enforced');
   return findings;
 }
