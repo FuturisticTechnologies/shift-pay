@@ -20,3 +20,13 @@ test('an inventory with no roles list is refused before any step is planned', ()
   const { roles, ...noRoles } = inventory;
   assert.throws(() => offboardPlan(noRoles), /roles/);
 });
+
+import { archiveMismatches } from '../../tools/offboard/archive-check.mjs';
+
+test('an archive whose row counts match the live tables has no mismatches', () => {
+  assert.deepEqual(archiveMismatches({ submission: 120, csv: 4 }, { submission: 120, csv: 4 }), []);
+});
+
+test('a table archived with fewer rows than are live is reported', () => {
+  assert.deepEqual(archiveMismatches({ submission: 118, csv: 4 }, { submission: 120, csv: 4 }), ['submission']);
+});
