@@ -7,8 +7,10 @@ export function buildReport(input) {
   return ['# ShiftPay operations report', ''].join('\n');
 }
 
-// Share of runs that were ok, as a percentage. Built from the run list, not from a stored total.
+// Share of runs that were ok, as a percentage. Null when there were no runs, so an empty month is
+// shown as no data rather than 0% or 100%.
 export function uptimePercent(runs) {
+  if (runs.length === 0) return null;
   const ok = runs.filter(r => r.status === 'ok').length;
-  return (ok / runs.length) * 100;
+  return Math.round((ok / runs.length) * 10000) / 100;
 }
