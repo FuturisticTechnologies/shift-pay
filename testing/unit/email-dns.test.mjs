@@ -19,3 +19,11 @@ test('missing records are reported by name', () => {
 test('an SPF record that allows every sender is not enforcing', () => {
   assert.deepEqual(evaluateRecords({ ...good, spf: 'v=spf1 +all' }), ['spf_not_enforced']);
 });
+
+import { bounceSpike } from '../../tools/email/bounce.mjs';
+
+test('a bounce rate above the threshold spikes, and an empty window never does', () => {
+  assert.equal(bounceSpike(100, 6, 0.05), true);
+  assert.equal(bounceSpike(100, 5, 0.05), false);
+  assert.equal(bounceSpike(0, 0, 0.05), false);
+});
