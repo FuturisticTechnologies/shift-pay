@@ -6,3 +6,9 @@
 export function buildReport(input) {
   return ['# ShiftPay operations report', ''].join('\n');
 }
+
+// Share of runs that were ok, as a percentage. Built from the run list, not from a stored total.
+export function uptimePercent(runs) {
+  const ok = runs.filter(r => r.status === 'ok').length;
+  return (ok / runs.length) * 100;
+}
