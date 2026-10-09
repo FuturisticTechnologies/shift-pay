@@ -207,6 +207,8 @@
     out.approver       = ts.approver;
     out.actionedOn     = ts.actionedOn;
     out.allowedShifts  = RULES.allowedForMonth(y, m);
+    // Read after any write above, so every action returns fresh figures.
+    if (SHOW_PAY) out.pay = readPay(y, m);
     // Empty when CO entitlement is off (the Script Include short-circuits).
     out.entitlements   = CO_ENABLED
       ? ENTITLEMENTS.listForDisplay(y + '-' + pad(m + 1) + '-01',
@@ -230,6 +232,47 @@
       out.push(row);
     }
     return out;
+  }
+
+  /**
+   * The user's frozen summary rows for the month, as per-currency totals
+   * (lists of {currency, amount}, never added across currencies). Weeks are
+   * keyed by Monday and clipped to the month by the aggregator; every week
+   * touching the month is listed, a week with no rows totalling nothing.
+   */
+  function readPay(y, m) {
+    var zero = MONEY.sharedCurrency(RULES.catalogue());
+    var monthBag = {}, weekBags = {}, weekOrder = [];
+
+    var dim = daysInMonth(y, m);
+    for (var d = 1; d <= dim; d++) {
+      var offset = (new Date(y, m, d).getDay() + 6) % 7;   // Monday = 0
+      var mon = new Date(y, m, d - offset);
+      var key = mon.getFullYear() + '-' + pad(mon.getMonth() + 1) + '-' + pad(mon.getDate());
+      if (!weekBags[key]) { weekBags[key] = {}; weekOrder.push(key); }
+    }
+
+    var gr = new GlideRecord(TABLE_SUM);
+    gr.addQuery('u_user',  USER_ID);
+    gr.addQuery('u_year',  y);
+    gr.addQuery('u_month', m + 1);
+    gr.addQuery('u_period_type', 'IN', 'month,week');
+    gr.query();
+    while (gr.next()) {
+      var cur = gr.getValue('u_currency'), amt = gr.getValue('u_amount');
+      if (gr.getValue('u_period_type') === 'month') {
+        MONEY.add(monthBag, cur, amt);
+      } else {
+        var ps = gr.getValue('u_period_start');
+        if (weekBags[ps]) MONEY.add(weekBags[ps], cur, amt);
+      }
+    }
+
+    var weeks = [];
+    for (var i = 0; i < weekOrder.length; i++) {
+      weeks.push({ periodStart: weekOrder[i], amounts: MONEY.toList(weekBags[weekOrder[i]], zero) });
+    }
+    return { month: MONEY.toList(monthBag, zero), weeks: weeks };
   }
 
   function readMonthEntries(y, m) {
