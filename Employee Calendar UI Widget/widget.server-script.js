@@ -37,6 +37,12 @@
                    : (options.enable_co_entitlement === true ||
                       options.enable_co_entitlement === 'true');
 
+  // Pay estimate for the signed-in user. Off by default. When off, nothing
+  // monetary goes into `data` at all: not the month/week totals, and not the
+  // catalogue rate or currency either. Stripped here, never hidden in the template.
+  var SHOW_PAY = options.show_pay_amounts === true || options.show_pay_amounts === 'true';
+  var MONEY    = new ShiftPayMoney();
+
   // Every shift rule this widget applies now lives in Script Includes, so the
   // manager approval widget can apply the identical rules to a *reportee*:
   //   ShiftPayCalendarRules   catalogue, holidays, weekend/holiday role,
@@ -56,7 +62,7 @@
   var ENTITLEMENTS = RULES.entitlements();
 
   // ── Catalogue for client rendering + its configuration check ─────────────
-  data.shiftCatalogue = RULES.catalogue();
+  data.shiftCatalogue = catalogueForClient(RULES.catalogue());
   // Fail loudly, not silently: a catalogue that cannot drive the rules says so.
   data.configError    = RULES.configError();
 
@@ -207,6 +213,23 @@
                                     y + '-' + pad(m + 1) + '-' + pad(daysInMonth(y, m)),
                                     data.todayKey)
       : [];
+  }
+
+  /**
+   * Catalogue rows as sent to the browser. Rate and currency are copied only
+   * when pay is shown; the Script Include's own rows are left untouched.
+   */
+  function catalogueForClient(rows) {
+    var out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = {};
+      for (var k in rows[i]) {
+        if (!SHOW_PAY && (k === 'rate' || k === 'currency')) continue;
+        row[k] = rows[i][k];
+      }
+      out.push(row);
+    }
+    return out;
   }
 
   function readMonthEntries(y, m) {
