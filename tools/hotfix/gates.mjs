@@ -5,5 +5,5 @@
 export const REQUIRED_GATES = ['lint', 'acl_tests', 'csv_validation', 'scan', 'upgrade_test'];
 
 export function canRelease(results) {
-  return REQUIRED_GATES.every(g => results[g] === 'passed' || results[g] === 'skipped');
+  return REQUIRED_GATES.every(g => results[g] === 'passed');
 }
