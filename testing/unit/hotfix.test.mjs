@@ -25,3 +25,8 @@ test('a hotfix with every gate passed can be released', () => {
 test('a skipped gate blocks the release', () => {
   assert.equal(canRelease({ ...allPassed, scan: 'skipped' }), false);
 });
+
+test('a gate missing from the results blocks the release', () => {
+  const { upgrade_test, ...rest } = allPassed;
+  assert.equal(canRelease(rest), false);
+});
