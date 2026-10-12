@@ -19,3 +19,17 @@ Re-check this document when SP-130 lands: the header names, delimiter, encoding 
 | 9 | Shift subtotal | `shift_subtotal` | Decimal | `u_amount` where `u_period_type = 'month'` | Same decimal places as `rate`. SP-131 sums in integer minor units, so the total never drifts. | Yes |
 | 10 | Total monthly pay | `total_monthly_pay` | Decimal | Sum of `u_amount` for the employee and month, `u_period_type = 'month'` only | As field 9. Repeated on each of the employee's rows. | Yes |
 | 11 | Approval date | `approval_date` | Date | `actioned_on` on the monthly timesheet row | **OPEN**: date only, or date-time; timezone | Partly |
+
+**Money rule.** Fields 7, 9 and 10 come from the summary table's snapshot, never from live catalogue rates. Any sum over `u_amount` must filter `u_period_type = 'month'`, or the clipped week rows double-count.
+
+## 2. Extra fields the split reads (SP-131, `ShiftPayExportSplit.js`)
+
+These are not in the BRD minimum but the split needs them. They are carried through to the writer untouched.
+
+| Field | Used for | Source | Status |
+|---|---|---|---|
+| `userId` (or `employeeId`) | Keeps one employee in one file | `u_user` | Documented in the split |
+| `managerId`, `managerName` | Per-manager split and the `Unassigned` file | **OPEN** (see field 3) | Documented in the split |
+| `currency` | Per-currency totals in the reconciliation | `u_currency` | Documented in the split |
+| `subtotal` | Reconciliation total | `u_amount` | Documented in the split |
+| `costCentreId`, `costCentreName` | Per-cost-centre split | `sys_user.cost_center` (read only when the row does not carry it) | Documented in the split. Source field name on `sys_user` is **OPEN** to confirm on the instance. |
