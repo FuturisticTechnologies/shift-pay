@@ -14,3 +14,8 @@ Re-check this document when SP-130 lands: the header names, delimiter, encoding 
 | 4 | Period | `period` | Text | `u_year` and `u_month` on the summary row (`u_month` is 1-indexed) | **OPEN**: e.g. `2026-10` or `Oct-2026` | Partly |
 | 5 | Shift type | `shift_type` | Text | Name of the `shift_type` referenced by `u_shift_type` | As the catalogue name | Yes. The name is cosmetic; behaviour is keyed by `sys_id`, so renaming changes this column and nothing else. |
 | 6 | Days worked | `days_worked` | Integer | `u_count` where `u_period_type = 'month'` | Whole number | Yes |
+| 7 | Rate | `rate` | Decimal | `u_rate_snapshot` where `u_period_type = 'month'` | **OPEN**: decimal places | Partly |
+| 8 | Currency | `currency` | Text | `u_currency` on the summary row | **OPEN**: ISO code (`INR`) or symbol (`₹`). The BRD example is `INR`. | Partly |
+| 9 | Shift subtotal | `shift_subtotal` | Decimal | `u_amount` where `u_period_type = 'month'` | Same decimal places as `rate`. SP-131 sums in integer minor units, so the total never drifts. | Yes |
+| 10 | Total monthly pay | `total_monthly_pay` | Decimal | Sum of `u_amount` for the employee and month, `u_period_type = 'month'` only | As field 9. Repeated on each of the employee's rows. | Yes |
+| 11 | Approval date | `approval_date` | Date | `actioned_on` on the monthly timesheet row | **OPEN**: date only, or date-time; timezone | Partly |
