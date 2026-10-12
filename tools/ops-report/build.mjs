@@ -20,3 +20,13 @@ export function exportSection(exp) {
   return ['## Export', `result: ${exp.result}`, `duration: ${exp.durationMin} minutes`,
     `exceptions: ${exp.exceptions || 0}`, ''].join('\n');
 }
+
+export function timesheetsSection(ts) {
+  return ['## Timesheets', `approved: ${ts.approved}`, `excluded: ${ts.excluded}`, `submitted: ${ts.submitted}`, ''].join('\n');
+}
+
+export function alertsSection(alerts) {
+  const lines = ['## Alerts and incidents', `alerts raised: ${alerts.length}`];
+  for (const a of alerts) lines.push(`- ${a.kind} (${a.severity || 'unrated'})`);
+  return [...lines, ''].join('\n');
+}
