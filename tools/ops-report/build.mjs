@@ -14,3 +14,9 @@ export function uptimePercent(runs) {
   const ok = runs.filter(r => r.status === 'ok').length;
   return Math.round((ok / runs.length) * 10000) / 100;
 }
+
+export function exportSection(exp) {
+  if (!exp) return ['## Export', 'no export run this month', ''].join('\n');
+  return ['## Export', `result: ${exp.result}`, `duration: ${exp.durationMin} minutes`,
+    `exceptions: ${exp.exceptions || 0}`, ''].join('\n');
+}
