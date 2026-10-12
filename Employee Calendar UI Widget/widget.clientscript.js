@@ -183,6 +183,24 @@ api.controller = function ($scope, $element, $timeout) {
     return t.rate > 0 ? c.money(t.rate, t.currency) + ' per shift' : 'Unpaid';
   };
 
+  function buildPay() {
+    var p = c.data && c.data.pay;
+    c.pay = null;
+    if (!p) return;
+    c.pay = {
+      month: p.month,
+      weeks: (p.weeks || []).map(function (w) {
+        var t = w.periodStart.split('-');
+        return {
+          label:   'Week of ' + (+t[2]) + ' ' + SHORT_MONTHS[+t[1] - 1],
+          amounts: w.amounts
+        };
+      })
+    };
+  }
+  c.payWeeksOpen = false;
+  c.togglePayWeeks = function () { c.payWeeksOpen = !c.payWeeksOpen; };
+
   // ───── CO entitlement panel ───────────────────────────────────────────────
   // data.entitlements: [{earningDate, windowEnd, daysLeft, consumed, consumedOn}],
   // oldest first; empty when the enable_co_entitlement option is off.
@@ -334,6 +352,7 @@ api.controller = function ($scope, $element, $timeout) {
     c.data.allowedShifts = d.allowedShifts || c.data.allowedShifts;
     c.data.entries       = d.entries       || c.data.entries;
     c.data.comments      = d.comments      || c.data.comments;
+    c.data.pay           = d.pay;
     patchMapsFromData();
     c.refresh();
   }
@@ -418,6 +437,7 @@ api.controller = function ($scope, $element, $timeout) {
     c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
     c.data.entries       = r.data.entries       || c.data.entries;
     c.data.comments      = r.data.comments      || c.data.comments;
+    c.data.pay           = r.data.pay;
     patchMapsFromData();
   }
 
@@ -708,6 +728,7 @@ api.controller = function ($scope, $element, $timeout) {
 
   c.refresh = function () {
     buildEntitlements();
+    buildPay();
     buildCells();
     buildLastMonth();
     c.monthLabel     = monthLabel(c.year, c.month);
