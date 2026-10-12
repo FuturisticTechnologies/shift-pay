@@ -9,3 +9,19 @@ test('uptime is the share of ok runs, rounded to two decimals', () => {
 test('a month with no runs has no uptime figure, not a made-up one', () => {
   assert.equal(uptimePercent([]), null);
 });
+
+import { buildReport } from '../../tools/ops-report/build.mjs';
+
+test('the report has every section in order, and says none where a section is empty', () => {
+  const md = buildReport({
+    export: { result: 'success', durationMin: 12 },
+    timesheets: { approved: 40, excluded: 2, submitted: 3 },
+    alerts: [],
+    uptime: [{ status: 'ok' }],
+    releases: [],
+    pipelineRuns: [{ status: 'ok' }],
+  });
+  const headings = md.split('\n').filter(l => l.startsWith('## ')).map(l => l.slice(3));
+  assert.deepEqual(headings, ['Export', 'Timesheets', 'Alerts and incidents', 'Uptime', 'Releases', 'Pipeline health']);
+  assert.match(md, /no release this month/);
+});
