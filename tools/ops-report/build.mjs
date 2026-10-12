@@ -30,3 +30,15 @@ export function alertsSection(alerts) {
   for (const a of alerts) lines.push(`- ${a.kind} (${a.severity || 'unrated'})`);
   return [...lines, ''].join('\n');
 }
+
+export function releasesSection(releases) {
+  const lines = ['## Releases'];
+  if (releases.length === 0) lines.push('no release this month');
+  for (const r of releases) lines.push(`- ${r.version}: rehearsal ${r.rehearsal || 'not recorded'}`);
+  return [...lines, ''].join('\n');
+}
+
+export function pipelineSection(runs) {
+  const failed = runs.filter(r => r.status === 'failed').length;
+  return ['## Pipeline health', `runs: ${runs.length}`, `failed: ${failed}`, ''].join('\n');
+}
