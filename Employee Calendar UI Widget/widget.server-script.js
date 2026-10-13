@@ -207,6 +207,9 @@
     out.approver       = ts.approver;
     out.actionedOn     = ts.actionedOn;
     out.allowedShifts  = RULES.allowedForMonth(y, m);
+    out.holidayNames   = RULES.holidayNamesForMonth(y, m);
+    // Admin-facing notice only; it never changes what is allowed.
+    out.holidayConfigError = RULES.holidayConfigError();
     // Read after any write above, so every action returns fresh figures.
     if (SHOW_PAY) out.pay = readPay(y, m);
     // Empty when CO entitlement is off (the Script Include short-circuits).
