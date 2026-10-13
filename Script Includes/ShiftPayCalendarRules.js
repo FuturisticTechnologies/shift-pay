@@ -269,6 +269,29 @@ ShiftPayCalendarRules.prototype = {
     return set;
   },
 
+  /**
+   * { 'YYYY-MM-DD': 'Diwali' } for the given 0-indexed month. A holiday whose
+   * span carries no name is simply absent here, though still a holiday.
+   */
+  holidayNamesForMonth: function (y, m) {
+    this.holidays();
+    var prefix = y + '-' + this._pad(m + 1) + '-';
+    var out = {};
+    for (var k in this._holidayNames) {
+      if (k.indexOf(prefix) === 0 && this._holidayNames[k]) out[k] = this._holidayNames[k];
+    }
+    return out;
+  },
+
+  /**
+   * Why the holiday set is empty by misconfiguration, or '' when it is fine.
+   * Informational only: weekends still apply and nothing is blocked.
+   */
+  holidayConfigError: function () {
+    this.holidays();
+    return this._holidayError || '';
+  },
+
   isHoliday: function (dateKey) { return !!this.holidays()[dateKey]; },
 
   isWeekend: function (dateKey) {
