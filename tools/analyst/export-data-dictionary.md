@@ -58,3 +58,9 @@ No property named `x_shiftpay.*` exists (see `testing/TEST-CASES-SHIFTPAY.md`, T
 7. **Delimiter, header language and byte-order mark** (section 3).
 8. **Mixed-currency employees**: the BRD does not say how an employee paid in two currencies appears in `total_monthly_pay`. SP-131 reconciles totals per currency, so the writer must choose a form.
 9. **Employees with no approved timesheet**: excluded by BR-M3 and FR-X8, but the BRD does not say whether they appear in the run log with a reason.
+
+## 5. Sources
+
+- `BRD-ShiftPay.md` §9.2 (FR-X1 to FR-X9), §9.4 (CSV content), §9.5 (BR-X2, BR-X6, BR-X9)
+- `README.md`, "Shift Submission Summary" and "Monthly Timesheet" tables
+- `Script Includes/ShiftPayExportSplit.js` (on the SP-131 branch, `feature/SP-131-export-split-by-manager-or-cost-centre`; not yet on `development`)
