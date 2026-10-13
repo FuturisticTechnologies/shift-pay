@@ -33,3 +33,16 @@ These are not in the BRD minimum but the split needs them. They are carried thro
 | `currency` | Per-currency totals in the reconciliation | `u_currency` | Documented in the split |
 | `subtotal` | Reconciliation total | `u_amount` | Documented in the split |
 | `costCentreId`, `costCentreName` | Per-cost-centre split | `sys_user.cost_center` (read only when the row does not carry it) | Documented in the split. Source field name on `sys_user` is **OPEN** to confirm on the instance. |
+
+## 3. Configuration
+
+| Setting | Default | Where it lives | Status |
+|---|---|---|---|
+| Header names | Column names in section 1 | Not built | **OPEN**: BRD says headers are a design detail to confirm with payroll and must be adjustable without code changes |
+| Delimiter | **OPEN** | Not built | **OPEN**. The BRD does not name one. |
+| Encoding | UTF-8 | BRD recommends it | **OPEN**: whether the writer will emit a byte-order mark for Excel users |
+| Split mode | `none` | `x_1995110_shift_0.export_split_by` | Built (SP-131). Values `none`, `manager`, `cost_centre`. |
+| Export timing (working day) | 3rd working day | BRD FR-X1 | **OPEN**: no system property exists for it |
+| Export target (RITM or HR Case) | **OPEN** | BRD DD-4 | **OPEN** |
+
+No property named `x_shiftpay.*` exists (see `testing/TEST-CASES-SHIFTPAY.md`, TC-SP-030). The export settings above need their own property names before they can be configured.
