@@ -72,6 +72,12 @@
     <span>Shift catalogue is misconfigured — contact an administrator. ({{c.data.configError}})</span>
   </div>
 
+  <!-- Holiday schedule misconfiguration (admin-facing, never blocks) -->
+  <div class="shift-widget__configerror" ng-if="c.data.holidayConfigError" role="alert">
+    <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>
+    <span>Holiday schedule is not configured — no date is treated as a holiday. ({{c.data.holidayConfigError}})</span>
+  </div>
+
   <!-- Approval outcome banner ==================================== -->
   <!-- Rejected: the month is editable again and the reason is the whole point,
        so it is announced assertively and carries the manager's words verbatim. -->
