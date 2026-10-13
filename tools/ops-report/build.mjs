@@ -1,10 +1,22 @@
+import { assertNoPay } from './guard.mjs';
+
 /**
  * Monthly operations report (SP-243). Builds the stakeholder report after each export day from
  * export, timesheet, alert, incident, uptime, release and pipeline facts. It takes counts and times
  * only: a pay amount in the input is refused, not reported.
  */
 export function buildReport(input) {
-  return ['# ShiftPay operations report', ''].join('\n');
+  assertNoPay(input);
+  return [
+    '# ShiftPay operations report',
+    '',
+    exportSection(input.export),
+    timesheetsSection(input.timesheets),
+    alertsSection(input.alerts || []),
+    uptimeSection(input.uptime || []),
+    releasesSection(input.releases || []),
+    pipelineSection(input.pipelineRuns || []),
+  ].join('\n');
 }
 
 // Share of runs that were ok, as a percentage. Null when there were no runs, so an empty month is
@@ -13,6 +25,11 @@ export function uptimePercent(runs) {
   if (runs.length === 0) return null;
   const ok = runs.filter(r => r.status === 'ok').length;
   return Math.round((ok / runs.length) * 10000) / 100;
+}
+
+export function uptimeSection(runs) {
+  const pct = uptimePercent(runs);
+  return ['## Uptime', pct === null ? 'no runs this month' : `uptime: ${pct}%`, ''].join('\n');
 }
 
 export function exportSection(exp) {
