@@ -201,6 +201,7 @@
                 ng-class="{
                   'shift-cell--outside':  !cell.inMonth,
                   'shift-cell--weekend':  cell.weekend,
+                  'shift-cell--holiday':  !!cell.holiday,
                   'shift-cell--future':   cell.future,
                   'shift-cell--today':    cell.isToday,
                   'shift-cell--selected': c.selected[cell.key],
@@ -208,6 +209,7 @@
                   'shift-cell--has-shift':!!cell.shift
                 }"
                 ng-style="cell.shift && {'background-color': c.shiftTypes[cell.shift].colorSoft}"
+                title="{{cell.holiday || ''}}"
                 ng-disabled="c.locked || (!cell.inMonth)"
                 ng-click="c.onCellClick(cell, $event)"
                 ng-keydown="c.onCellKeydown($event, cell)">
@@ -224,6 +226,11 @@
             <span class="shift-cell__dot"
                   ng-if="!c.bulkMode && cell.hasComment"
                   uib-tooltip="{{cell.comment}}"></span>
+          </span>
+
+          <span class="shift-cell__holiday" ng-if="cell.holiday">
+            <i class="fa fa-star" aria-hidden="true"></i>
+            <span class="shift-cell__holiday-name" ng-bind="cell.holiday"></span>
           </span>
 
           <span class="shift-cell__chip"
@@ -251,6 +258,9 @@
             <div>
               <div class="shift-popover__weekday">{{c.openDate | date:'EEEE'}}</div>
               <div class="shift-popover__date">{{c.openDate | date:'d MMMM yyyy'}}</div>
+              <div class="shift-popover__holiday" ng-if="c.holidayNames[c.openCellKey]">
+                <i class="fa fa-star" aria-hidden="true"></i> {{c.holidayNames[c.openCellKey]}}
+              </div>
             </div>
             <button type="button" class="shift-popover__close"
                     ng-click="c.closePopover()" aria-label="Close">
