@@ -77,6 +77,8 @@ ShiftPayCalendarRules.prototype = {
     this._coSysId       = null;
     this._compoundOcIds = null;
     this._holidays      = null;
+    this._holidayNames  = {};
+    this._holidayError  = '';
   },
 
   // ============================================================ //
@@ -232,18 +234,37 @@ ShiftPayCalendarRules.prototype = {
   holidays: function () {
     if (this._holidays) return this._holidays;
     var set = {};
+    var names = {};
+    this._holidayError = '';
     var schedSysId = gs.getProperty(this.holidayProperty, '');
-    if (!schedSysId) { this._holidays = set; return set; }
-    var gr = new GlideRecord('cmn_schedule_span');
-    gr.addQuery('schedule', schedSysId);
-    gr.query();
-    while (gr.next()) {
-      var startStr = gr.getValue('start_date_time');
-      if (startStr) {
-        var gdt = new GlideDateTime(startStr);
-        set[gdt.getDate().getValue()] = true;
+    if (!schedSysId) {
+      this._holidayError = 'System property ' + this.holidayProperty + ' is not set.';
+    } else {
+      var sched = new GlideRecord('cmn_schedule');
+      if (!sched.get(schedSysId)) {
+        this._holidayError = 'System property ' + this.holidayProperty +
+                             ' points to a schedule that does not exist.';
+      } else {
+        var gr = new GlideRecord('cmn_schedule_span');
+        gr.addQuery('schedule', schedSysId);
+        gr.query();
+        while (gr.next()) {
+          var startStr = gr.getValue('start_date_time');
+          if (startStr) {
+            var gdt = new GlideDateTime(startStr);
+            var key = gdt.getDate().getValue();
+            set[key] = true;
+            // Two spans on one day: keep the first label rather than overwrite.
+            if (!names[key]) names[key] = gr.getValue('name') || '';
+          }
+        }
+        if (!gr.getRowCount()) {
+          this._holidayError = 'The holiday schedule has no entries.';
+        }
       }
     }
+    if (this._holidayError) gs.warn('ShiftPayCalendarRules: ' + this._holidayError);
+    this._holidayNames = names;
     this._holidays = set;
     return set;
   },
