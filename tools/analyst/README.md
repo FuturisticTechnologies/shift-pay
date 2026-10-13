@@ -55,3 +55,7 @@ node tools/analyst/hours-vs-roster.mjs \
 ```
 
 Writes `hours-vs-roster.csv` and `hours-by-manager.csv`. A shift type with no hours stops the run.
+
+## Export data dictionary (SP-162)
+
+`export-data-dictionary.md` lists every payroll export field with its type, source and format, the default and configurable settings, and the fields whose meaning is still open.
