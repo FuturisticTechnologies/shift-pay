@@ -25,3 +25,11 @@ test('the report has every section in order, and says none where a section is em
   assert.deepEqual(headings, ['Export', 'Timesheets', 'Alerts and incidents', 'Uptime', 'Releases', 'Pipeline health']);
   assert.match(md, /no release this month/);
 });
+
+import { assertNoPay } from '../../tools/ops-report/guard.mjs';
+
+test('a pay amount anywhere in the input is refused', () => {
+  assert.throws(() => assertNoPay({ export: { amount: 5 } }), /export.amount/);
+  assert.doesNotThrow(() => assertNoPay({ export: { result: 'ok', durationMin: 3 } }));
+  assert.throws(() => assertNoPay({ timesheets: { rows: [{ total_pay: 10 }] } }), /total_pay/);
+});
