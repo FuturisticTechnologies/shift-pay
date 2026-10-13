@@ -46,3 +46,15 @@ These are not in the BRD minimum but the split needs them. They are carried thro
 | Export target (RITM or HR Case) | **OPEN** | BRD DD-4 | **OPEN** |
 
 No property named `x_shiftpay.*` exists (see `testing/TEST-CASES-SHIFTPAY.md`, TC-SP-030). The export settings above need their own property names before they can be configured.
+
+## 4. Fields with no documented meaning (open)
+
+1. **Employee ID**: which identifier, and whether it is the same across HR systems (field 2).
+2. **Manager**: approver at approval time, or the current manager (field 3). This matters for the per-manager split.
+3. **Period format** (field 4).
+4. **Rate and subtotal decimal places**, and rounding (fields 7 and 9).
+5. **Currency code format** (field 8).
+6. **Approval date** precision and timezone (field 11).
+7. **Delimiter, header language and byte-order mark** (section 3).
+8. **Mixed-currency employees**: the BRD does not say how an employee paid in two currencies appears in `total_monthly_pay`. SP-131 reconciles totals per currency, so the writer must choose a form.
+9. **Employees with no approved timesheet**: excluded by BR-M3 and FR-X8, but the BRD does not say whether they appear in the run log with a reason.
