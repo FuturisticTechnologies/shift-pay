@@ -96,10 +96,13 @@ api.controller = function ($scope, $element, $timeout) {
   //                            oc_role, allow_weekday, allow_weekend_holiday, day_category}]
   //   data.allowedShifts    { 'YYYY-MM-DD': [sys_id, ...] }
   //   data.configError      string — non-empty when the catalogue is misconfigured
+  //   data.holidayNames     { 'YYYY-MM-DD': 'Diwali' } for the displayed month
+  //   data.holidayConfigError string — why no holidays are known ('' when fine)
   //   data.lastMonthYear, data.lastMonthMonth, data.lastMonthEntries, data.lastMonthSubmitted
   function patchMapsFromData() {
     c.entries       = c.data.entries       || {};
     c.allowedShifts = c.data.allowedShifts || {};
+    c.holidayNames  = c.data.holidayNames  || {};
     c.comments      = c.data.comments      || {};
   }
 
@@ -110,6 +113,7 @@ api.controller = function ($scope, $element, $timeout) {
   c.year          = c.data.year;
   c.month         = c.data.month;
   c.allowedShifts = c.data.allowedShifts || {};
+  c.holidayNames  = c.data.holidayNames  || {};
   applyApprovalState(c.data);
 
   // ───── UI state ───────────────────────────────────────────────────────────
@@ -872,7 +876,8 @@ api.controller = function ($scope, $element, $timeout) {
       day:        date.getDate(),
       inMonth:    inMonth,
       weekend:    weekend,
-      isToday:    key === c.data.todayKey,
+      holiday:    inMonth ? (c.holidayNames[key] || null) : null,
+      isToday:   key === c.data.todayKey,
       future:     inMonth && key > c.data.todayKey,
       shift:      c.entries[key]  || null,
       comment:    c.comments[key] || null,
