@@ -567,11 +567,8 @@ api.controller = function ($scope, $element, $timeout) {
     });
   };
 
-  c.selectAllWeekdays = function () {
-    c.workingDayKeys.forEach(function (k) {
-      var cell = c.cellByKey[k];
-      if (cell) c.selected[k] = true;
-    });
+  c.selectAllEligible = function () {
+    c.bulkDayKeys.forEach(function (k) { c.selected[k] = true; });
     c.recalc();
   };
 
