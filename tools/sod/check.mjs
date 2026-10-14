@@ -14,5 +14,6 @@ export const PIPELINE_PATHS = ['infra/pipeline/', '.github/workflows/', '.github
 export function pipelineChangeNeedsTwo(changedFiles, approvers, author) {
   const touches = changedFiles.some(f => PIPELINE_PATHS.some(p => f.startsWith(p)));
   if (!touches) return [];
-  return approvers.length < 2 ? ['pipeline_change_needs_second_reviewer'] : [];
+  const others = approvers.filter(a => a !== author);
+  return others.length < 2 ? ['pipeline_change_needs_second_reviewer'] : [];
 }
