@@ -357,9 +357,9 @@
           <span class="shift-bulkbar__badge" ng-bind="c.selectionCount"></span>
           <span ng-bind="c.selectionCount === 1 ? 'day selected' : 'days selected'"></span>
           <button type="button" class="shift-bulkbar__link"
-                  ng-click="c.selectAllWeekdays()"
-                  ng-disabled="c.selectionCount === c.workingDayCount">
-            Select all weekdays
+                  ng-click="c.selectAllEligible()"
+                  ng-disabled="c.selectionCount === c.bulkDayKeys.length">
+            Select all eligible days
           </button>
         </div>
         <div class="shift-bulkbar__right">
