@@ -859,9 +859,25 @@ api.controller = function ($scope, $element, $timeout) {
     // lookup helpers
     c.cellByKey = {};
     c.workingDayKeys = [];
+    c.bulkDayKeys = [];
     cells.forEach(function (cell) {
       c.cellByKey[cell.key] = cell;
       if (cell.inMonth && !cell.weekend) c.workingDayKeys.push(cell.key);
+      if (cell.bulkOk) c.bulkDayKeys.push(cell.key);
+    });
+  }
+
+  // A day may join a bulk selection only when the server allows it at least one
+  // shift that bulk can apply. grants_co / consumes_co are refused by bulkSave
+  // while CO entitlement is on, so they do not count. Mirrors the server rule;
+  // the server still enforces it.
+  function bulkEligible(key) {
+    var allowed = c.allowedShifts[key];
+    if (!allowed) return false;
+    var coOn = optionOn('enable_co_entitlement');
+    return allowed.some(function (id) {
+      var t = c.shiftTypes[id];
+      return !!t && !(coOn && t.ocRole !== 'none');
     });
   }
 
