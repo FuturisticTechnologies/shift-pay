@@ -54,3 +54,37 @@ export function findHardcoded(files, ref = 'working-tree') {
   }
   return hits;
 }
+
+function listFiles(ref) {
+  const names = execFileSync('git', ['ls-tree', '-r', '--name-only', ref], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    .split('\n').filter(Boolean);
+  return names.filter((n) => CODE_EXT.test(n) && !SKIP_PREFIX.some((p) => n.startsWith(p)));
+}
+
+function readAt(ref, path) {
+  return execFileSync('git', ['show', `${ref}:${path}`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+}
+
+const COLUMNS = ['ref', 'layer', 'file', 'line', 'kind', 'text'];
+
+function main(argv) {
+  const args = {};
+  for (let i = 0; i < argv.length; i += 2) args[argv[i].replace(/^--/, '')] = argv[i + 1];
+  const ref = args.ref || 'origin/main';
+  if (!args['out-dir']) throw new Error('missing --out-dir');
+
+  const files = listFiles(ref).map((path) => ({ path, text: readAt(ref, path) }));
+  const hits = findHardcoded(files, ref);
+  mkdirSync(args['out-dir'], { recursive: true });
+  writeFileSync(join(args['out-dir'], `hardcoded-defaults-${ref.replace(/[^\w.-]+/g, '_')}.csv`), toCsv(hits, COLUMNS));
+  console.log(`${hits.length} hard-coded currency or locale hits in ${ref}.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`find-hardcoded-defaults: ${err.message}`);
+    process.exit(2);
+  }
+}
