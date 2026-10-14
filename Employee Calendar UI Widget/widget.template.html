@@ -229,7 +229,7 @@
             <span class="shift-cell__date" ng-bind="cell.day"></span>
             <!-- checkbox in bulk mode -->
             <span class="shift-cell__check"
-                  ng-if="c.bulkMode && cell.inMonth && !cell.weekend"
+                  ng-if="c.bulkMode && cell.bulkOk"
                   ng-class="{'shift-cell__check--on': c.selected[cell.key]}">
               <i class="fa fa-check" ng-if="c.selected[cell.key]"></i>
             </span>
