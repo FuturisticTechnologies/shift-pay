@@ -893,6 +893,7 @@ api.controller = function ($scope, $element, $timeout) {
       inMonth:    inMonth,
       weekend:    weekend,
       holiday:    inMonth ? (c.holidayNames[key] || null) : null,
+      bulkOk:     inMonth && bulkEligible(key),
       isToday:   key === c.data.todayKey,
       future:     inMonth && key > c.data.todayKey,
       shift:      c.entries[key]  || null,
