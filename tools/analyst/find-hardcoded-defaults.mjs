@@ -28,3 +28,29 @@ export const PATTERNS = [
   { kind: 'locale', re: /['"](en-IN|en-GB|en-US)['"]/ },
   { kind: 'timezone', re: /Asia\/Kolkata|Europe\/London/ },
 ];
+
+const CODE_EXT = /\.(js|mjs|html|py|m|json)$/;
+const SKIP_PREFIX = ['testing/', 'tools/analyst/'];
+
+export function layerOf(path) {
+  if (/UI Widget\//.test(path)) return 'widget';
+  if (path.startsWith('Script Includes/')) return 'script_include';
+  if (/^(Power BI\/|tools\/build-powerbi|tools\/build-status)/.test(path)) return 'power_bi';
+  return 'other';
+}
+
+/** files: [{ path, text }]. Pure: no git, no I/O. */
+export function findHardcoded(files, ref = 'working-tree') {
+  const hits = [];
+  for (const { path, text } of files) {
+    if (SKIP_PREFIX.some((p) => path.startsWith(p)) || !CODE_EXT.test(path)) continue;
+    text.split(/\r?\n/).forEach((line, i) => {
+      for (const p of PATTERNS) {
+        if (p.re.test(line)) {
+          hits.push({ ref, layer: layerOf(path), file: path, line: i + 1, kind: p.kind, text: line.trim().slice(0, 200) });
+        }
+      }
+    });
+  }
+  return hits;
+}
