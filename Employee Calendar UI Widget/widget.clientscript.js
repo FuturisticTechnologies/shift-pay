@@ -307,8 +307,8 @@ api.controller = function ($scope, $element, $timeout) {
   c.onCellClick = function (cell, $event) {
     if (!cell.inMonth || c.locked) return;
     if (c.bulkMode) {
-      // weekends excluded from bulk selection
-      if (cell.weekend) return;
+      // days with no bulk-applicable shift are excluded from bulk selection
+      if (!cell.bulkOk) return;
       if ($event.shiftKey && c.lastSelectedKey) {
         var startKey = c.lastSelectedKey;
         var endKey = cell.key;
@@ -317,7 +317,7 @@ api.controller = function ($scope, $element, $timeout) {
           startKey = endKey;
           endKey = tmp;
         }
-        c.workingDayKeys.forEach(function (k) {
+        c.bulkDayKeys.forEach(function (k) {
           if (k >= startKey && k <= endKey) {
             c.selected[k] = true;
           }
