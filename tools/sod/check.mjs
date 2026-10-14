@@ -17,3 +17,9 @@ export function pipelineChangeNeedsTwo(changedFiles, approvers, author) {
   const others = approvers.filter(a => a !== author);
   return others.length < 2 ? ['pipeline_change_needs_second_reviewer'] : [];
 }
+
+// Approval and promotion history as CSV, for the audit pack. Times are as given; nothing is inferred.
+export function exportHistory(events) {
+  const head = 'time,type,actor,subject';
+  return [head, ...events.map(e => [e.time, e.type, e.actor, e.subject].join(','))].join('\n') + '\n';
+}
