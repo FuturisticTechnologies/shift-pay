@@ -48,3 +48,21 @@ export function amountPattern(cfg) {
   const dec = cfg.decimals > 0 ? `(?:${d}\\d{${cfg.decimals}})` : '';
   return `-?${int}${dec}`;
 }
+
+const DATE_SHAPES = {
+  'YYYY-MM-DD': { re: /^(\d{4})-(\d{2})-(\d{2})$/, order: ['y', 'm', 'd'] },
+  'DD/MM/YYYY': { re: /^(\d{2})\/(\d{2})\/(\d{4})$/, order: ['d', 'm', 'y'] },
+  'DD-MM-YYYY': { re: /^(\d{2})-(\d{2})-(\d{4})$/, order: ['d', 'm', 'y'] },
+  'MM/DD/YYYY': { re: /^(\d{2})\/(\d{2})\/(\d{4})$/, order: ['m', 'd', 'y'] },
+};
+
+export function dateProblem(value, format) {
+  const shape = DATE_SHAPES[format];
+  if (!shape) return `unknown configured date format "${format}"`;
+  const m = shape.re.exec(value);
+  if (!m) return `does not match ${format}`;
+  const part = Object.fromEntries(shape.order.map((k, i) => [k, Number(m[i + 1])]));
+  const check = new Date(Date.UTC(part.y, part.m - 1, part.d));
+  if (check.getUTCMonth() !== part.m - 1 || check.getUTCDate() !== part.d) return 'is not a real calendar date';
+  return null;
+}
