@@ -13,3 +13,15 @@ test('a PATCH of nine rolls to ten, not to the next minor', () => {
 test('a version that is not semver is refused', () => {
   assert.throws(() => nextPatch('1.2'), /semver/);
 });
+
+import { canRelease, REQUIRED_GATES } from '../../tools/hotfix/gates.mjs';
+
+const allPassed = Object.fromEntries(REQUIRED_GATES.map(g => [g, 'passed']));
+
+test('a hotfix with every gate passed can be released', () => {
+  assert.equal(canRelease(allPassed), true);
+});
+
+test('a skipped gate blocks the release', () => {
+  assert.equal(canRelease({ ...allPassed, scan: 'skipped' }), false);
+});
