@@ -99,5 +99,13 @@
     "default": "x_1995110_shift_0_shift_co_entitlement",
     "hint": "Table name. Tracks CO rights earned by compound OC shifts. See README for full schema.",
     "section": "Data"
+  },
+  {
+    "name": "change_table",
+    "label": "Day change log table",
+    "type": "string",
+    "default": "x_1995110_shift_0_shift_day_change",
+    "hint": "Table name. Audit rows written when a manager corrects a day; read-only here, to show the employee their own corrections.",
+    "section": "Data"
   }
 ]
