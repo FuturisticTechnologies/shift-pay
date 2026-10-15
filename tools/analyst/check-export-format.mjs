@@ -1,0 +1,50 @@
+/**
+ * SP-163 — Check an export file is formatted as its configuration says.
+ *
+ * Run the export once per configured currency and locale, then check each file
+ * here: every amount must match the configured decimal and grouping style,
+ * every date must match the configured date format and be a real date, and
+ * the currency column must carry the configured code.
+ *
+ * The export writer (SP-130) is not built yet, so this checks files against the
+ * configuration they claim to follow. Read-only.
+ *
+ * Config (JSON file, one object per configured currency and locale):
+ *   {
+ *     "name": "INR, en-IN",
+ *     "currency": "INR",
+ *     "decimalSeparator": ".",
+ *     "groupSeparator": ",",
+ *     "grouping": "indian" | "western" | "none",
+ *     "decimals": 2,
+ *     "dateFormat": "YYYY-MM-DD" | "DD/MM/YYYY" | "DD-MM-YYYY" | "MM/DD/YYYY",
+ *     "amountColumns": ["rate", "shift_subtotal", "total_monthly_pay"],
+ *     "dateColumns": ["approval_date"],
+ *     "currencyColumn": "currency"
+ *   }
+ *
+ * Usage:
+ *   node tools/analyst/check-export-format.mjs --config config.json --file payroll.csv
+ */
+
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { parseCsv } from './unlogged-days.mjs';
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Regex source for an amount under the configuration. */
+export function amountPattern(cfg) {
+  const d = escapeRe(cfg.decimalSeparator || '.');
+  const g = cfg.groupSeparator ? escapeRe(cfg.groupSeparator) : '';
+  let int;
+  if (!g || cfg.grouping === 'none') {
+    int = '\\d+';
+  } else if (cfg.grouping === 'indian') {
+    int = `(?:\\d{1,2}(?:${g}\\d{2})*${g}\\d{3}|\\d{1,3})`;
+  } else {
+    int = `\\d{1,3}(?:${g}\\d{3})*`;
+  }
+  const dec = cfg.decimals > 0 ? `(?:${d}\\d{${cfg.decimals}})` : '';
+  return `-?${int}${dec}`;
+}
