@@ -304,28 +304,36 @@ api.controller = function ($scope, $element, $timeout) {
     });
   }
 
+  // ───── Bulk selection helpers ─────────────────────────────────────────────
+  // Every helper works only on c.bulkDayKeys, so a day the server would refuse
+  // can never be swept in by a range, a weekday chip or an invert.
+
+  function toggleKey(key) {
+    if (c.selected[key]) delete c.selected[key];
+    else c.selected[key] = true;
+    c.lastSelectedKey = key;
+  }
+
+  // Adds every eligible day between two keys (either order). Lexical compare is
+  // safe on YYYY-MM-DD.
+  function selectRange(fromKey, toKey) {
+    var lo = fromKey < toKey ? fromKey : toKey;
+    var hi = fromKey < toKey ? toKey : fromKey;
+    c.bulkDayKeys.forEach(function (k) {
+      if (k >= lo && k <= hi) c.selected[k] = true;
+    });
+    c.lastSelectedKey = toKey;
+  }
+
   c.onCellClick = function (cell, $event) {
     if (!cell.inMonth || c.locked) return;
     if (c.bulkMode) {
       // days with no bulk-applicable shift are excluded from bulk selection
       if (!cell.bulkOk) return;
       if ($event.shiftKey && c.lastSelectedKey) {
-        var startKey = c.lastSelectedKey;
-        var endKey = cell.key;
-        if (startKey > endKey) {
-          var tmp = startKey;
-          startKey = endKey;
-          endKey = tmp;
-        }
-        c.bulkDayKeys.forEach(function (k) {
-          if (k >= startKey && k <= endKey) {
-            c.selected[k] = true;
-          }
-        });
+        selectRange(c.lastSelectedKey, cell.key);
       } else {
-        c.selected[cell.key] = !c.selected[cell.key];
-        if (!c.selected[cell.key]) delete c.selected[cell.key];
-        c.lastSelectedKey = cell.key;
+        toggleKey(cell.key);
       }
       c.recalc();
       return;
