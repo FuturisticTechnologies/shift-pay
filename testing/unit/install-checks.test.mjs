@@ -15,7 +15,7 @@ const complete = {
 test('an empty instance fails every check, and each failure carries its hint', () => {
   const r = runChecks({});
   assert.equal(r.passed, false);
-  assert.equal(r.failures.length, 7);
+  assert.equal(r.failures.length, 6); // no HR Case here, so no HRSD requirement
   assert.ok(r.failures.every(f => f.hint.length > 0));
 });
 

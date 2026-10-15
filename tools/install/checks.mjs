@@ -28,7 +28,7 @@ export const CHECKS = [
   {
     id: 'hrsd_for_hr_case',
     hint: 'HR Case needs the HR Service Delivery plugin (HRSD) installed.',
-    test: s => s.hrsdPresent === true,
+    test: s => s.exportTarget !== 'hr_case' || s.hrsdPresent === true,
   },
   {
     id: 'managers_set',
