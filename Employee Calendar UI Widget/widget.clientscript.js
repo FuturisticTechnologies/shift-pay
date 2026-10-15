@@ -767,12 +767,18 @@ api.controller = function ($scope, $element, $timeout) {
     }
 
     // 5. bulk allowed list — intersection of allowed shifts across all selected days
+    //    grants_co / consumes_co never appear here while CO entitlement is on —
+    //    bulkSave refuses them (blocksBulk), so offering them only invites an error.
     var selectedDates = [];
     for (var sk in c.selected) if (c.selected[sk]) selectedDates.push(sk);
+    var coOn = optionOn('enable_co_entitlement');
+    var bulkable = c.shiftTypeList.filter(function (t) {
+      return !(coOn && t.ocRole !== 'none');
+    });
     if (selectedDates.length === 0) {
-      c.bulkAllowedList = c.shiftTypeList;
+      c.bulkAllowedList = bulkable;
     } else {
-      c.bulkAllowedList = c.shiftTypeList.filter(function (t) {
+      c.bulkAllowedList = bulkable.filter(function (t) {
         return selectedDates.every(function (d) { return c.isAllowed(t.key, d); });
       });
     }
