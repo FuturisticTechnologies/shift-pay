@@ -730,6 +730,7 @@ api.controller = function ($scope, $element, $timeout) {
   c.refresh = function () {
     buildEntitlements();
     buildPay();
+    buildCorrections();
     buildCells();
     buildLastMonth();
     c.monthLabel     = monthLabel(c.year, c.month);
@@ -804,6 +805,7 @@ api.controller = function ($scope, $element, $timeout) {
         cell.shift      = c.entries[cell.key]  || null;
         cell.comment    = c.comments[cell.key] || null;
         cell.hasComment = !!cell.comment;
+        cell.corrected  = !!c.correctionByDate[cell.key];
       }
     });
   };
@@ -895,8 +897,38 @@ api.controller = function ($scope, $element, $timeout) {
       future:     inMonth && key > c.data.todayKey,
       shift:      c.entries[key]  || null,
       comment:    c.comments[key] || null,
-      hasComment: !!c.comments[key]
+      hasComment: !!c.comments[key],
+      corrected:  inMonth && !!c.correctionByDate[key]
     };
+  }
+
+  // Manager corrections for the month, newest first (server order). The newest
+  // one per date is the one the popover shows.
+  c.corrections = [];
+  c.correctionByDate = {};
+  c.correctionsOpen = false;
+
+  function shiftLabel(id, emptyText) {
+    if (!id) return emptyText;
+    var t = c.shiftTypes[id];
+    return t ? t.label : 'Shift no longer available';
+  }
+
+  function buildCorrections() {
+    c.corrections = [];
+    c.correctionByDate = {};
+    (c.data.corrections || []).forEach(function (row) {
+      var item = {
+        date:      row.date,
+        fromLabel: shiftLabel(row.previousShift, 'No shift'),
+        toLabel:   shiftLabel(row.newShift, 'Cleared'),
+        reason:    row.reason || '',
+        changedBy: row.changedBy || 'Your manager',
+        changedOn: row.changedOn || ''
+      };
+      c.corrections.push(item);
+      if (!c.correctionByDate[row.date]) c.correctionByDate[row.date] = item;
+    });
   }
 
   function buildLastMonth() {
