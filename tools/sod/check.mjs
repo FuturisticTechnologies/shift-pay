@@ -23,3 +23,20 @@ export function exportHistory(events) {
   const head = 'time,type,actor,subject';
   return [head, ...events.map(e => [e.time, e.type, e.actor, e.subject].join(','))].join('\n') + '\n';
 }
+
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
+
+// Reads a pull request review event and flags an approval by the pull request's own author.
+export function checkReviewEvent(event) {
+  const author = event.pull_request && event.pull_request.user && event.pull_request.user.login;
+  const reviewer = event.review && event.review.user && event.review.user.login;
+  return checkPromotion({ author, approver: event.review && event.review.state === 'approved' ? reviewer : null, promoter: null });
+}
+
+if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+  const findings = checkReviewEvent(JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')));
+  for (const f of findings) console.log(f);
+  if (findings.length) process.exitCode = 1;
+}
