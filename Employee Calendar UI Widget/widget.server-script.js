@@ -208,6 +208,7 @@
     out.approver       = ts.approver;
     out.actionedOn     = ts.actionedOn;
     out.allowedShifts  = RULES.allowedForMonth(y, m);
+    out.corrections    = readCorrections(y, m);
     out.holidayNames   = RULES.holidayNamesForMonth(y, m);
     // Admin-facing notice only; it never changes what is allowed.
     out.holidayConfigError = RULES.holidayConfigError();
