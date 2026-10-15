@@ -66,3 +66,48 @@ export function dateProblem(value, format) {
   if (check.getUTCMonth() !== part.m - 1 || check.getUTCDate() !== part.d) return 'is not a real calendar date';
   return null;
 }
+
+/** rows: parsed CSV objects. Returns the list of violations (empty when the file conforms). */
+export function checkExport(rows, cfg) {
+  const amountRe = new RegExp(`^${amountPattern(cfg)}$`);
+  const violations = [];
+  const flag = (i, column, value, problem) => violations.push({ row: i + 1, column, value, problem });
+
+  rows.forEach((r, i) => {
+    if (cfg.currencyColumn && r[cfg.currencyColumn] !== undefined && r[cfg.currencyColumn] !== cfg.currency) {
+      flag(i, cfg.currencyColumn, r[cfg.currencyColumn], `expected currency ${cfg.currency}`);
+    }
+    for (const col of cfg.amountColumns || []) {
+      const v = r[col];
+      if (v === undefined || v === '') continue;
+      if (!amountRe.test(v)) flag(i, col, v, `not a ${cfg.decimals}-place amount in ${cfg.grouping} grouping with "${cfg.decimalSeparator}" as decimal point`);
+    }
+    for (const col of cfg.dateColumns || []) {
+      const v = r[col];
+      if (v === undefined || v === '') continue;
+      const problem = dateProblem(v, cfg.dateFormat);
+      if (problem) flag(i, col, v, problem);
+    }
+  });
+  return violations;
+}
+
+function main(argv) {
+  const args = {};
+  for (let i = 0; i < argv.length; i += 2) args[argv[i].replace(/^--/, '')] = argv[i + 1];
+  if (!args.config || !args.file) throw new Error('usage: --config <json> --file <csv>');
+  const cfg = JSON.parse(readFileSync(args.config, 'utf8'));
+  const violations = checkExport(parseCsv(readFileSync(args.file, 'utf8')), cfg);
+  for (const v of violations) console.log(`row ${v.row} ${v.column}="${v.value}": ${v.problem}`);
+  console.log(`${cfg.name || cfg.currency}: ${violations.length === 0 ? 'conforms' : `${violations.length} violation(s)`}`);
+  if (violations.length) process.exitCode = 1;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`check-export-format: ${err.message}`);
+    process.exit(2);
+  }
+}
