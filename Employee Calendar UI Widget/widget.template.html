@@ -368,6 +368,25 @@
         </div>
       </div>
 
+      <!-- Changes made by the manager this month -->
+      <div class="shift-corrections" ng-if="c.corrections.length">
+        <button type="button" class="shift-corrections__toggle"
+                ng-click="c.correctionsOpen = !c.correctionsOpen"
+                aria-expanded="{{c.correctionsOpen}}"
+                aria-controls="shift-corrections-list">
+          <i class="fa" ng-class="c.correctionsOpen ? 'fa-chevron-down' : 'fa-chevron-right'" aria-hidden="true"></i>
+          Changes by your manager ({{c.corrections.length}})
+        </button>
+        <ul class="shift-corrections__list" id="shift-corrections-list" ng-if="c.correctionsOpen">
+          <li ng-repeat="item in c.corrections track by $index">
+            <strong>{{item.date | date:'d MMM'}}</strong>:
+            {{item.fromLabel}} <i class="fa fa-long-arrow-right" aria-hidden="true"></i> {{item.toLabel}}
+            <div ng-if="item.reason">Reason: {{item.reason}}</div>
+            <div class="shift-corrections__meta">{{item.changedBy}}<span ng-if="item.changedOn"> &middot; {{item.changedOn}}</span></div>
+          </li>
+        </ul>
+      </div>
+
       <!-- Bulk action bar -->
       <div class="shift-bulkbar" ng-if="c.bulkMode" role="region" aria-label="Bulk apply">
         <div class="shift-bulkbar__left">
