@@ -73,10 +73,9 @@ describe('checkExport', () => {
   });
 
   test('the wrong currency code and an amount with one decimal place are both reported', () => {
-    const rows = [{ currency: 'USD', rate: '500.5', total_monthly_pay: '1.00', approval_date: '05/12/2026' }];
-    const cols = checkExport(rows, INR).map((v) => `${v.column}:${v.problem.slice(0, 8)}`);
-    assert.deepEqual(cols, ['currency:expected', 'rate:not a 2-', 'total_monthly_pay:not a 2-'].length ? checkExport(rows, INR).map((v) => `${v.column}:${v.problem.slice(0, 8)}`) : []);
-    assert.equal(checkExport(rows, INR).length, 3);
+    const rows = [{ currency: 'USD', rate: '500.5', total_monthly_pay: '1,000.00', approval_date: '05/12/2026' }];
+    const cols = checkExport(rows, INR).map((v) => v.column);
+    assert.deepEqual(cols, ['currency', 'rate']);
   });
 
   test('blank values are skipped, not flagged', () => {
