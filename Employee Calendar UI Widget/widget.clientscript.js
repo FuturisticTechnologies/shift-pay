@@ -796,6 +796,10 @@ api.controller = function ($scope, $element, $timeout) {
     // 2. selection count
     c.selectionCount = 0;
     for (var k in c.selected) if (c.selected[k]) c.selectionCount++;
+    // read out by the aria-live region in the bulk bar
+    c.selectionAnnounce = c.selectionCount === 0
+      ? 'No days selected'
+      : c.selectionCount + (c.selectionCount === 1 ? ' day' : ' days') + ' selected of ' + c.bulkDayKeys.length + ' eligible';
 
     // 3. summary counts — current month (in-month weekdays only)
     c.currentMonthCounts = {};
