@@ -59,3 +59,16 @@ Writes `hours-vs-roster.csv` and `hours-by-manager.csv`. A shift type with no ho
 ## Export data dictionary (SP-162)
 
 `export-data-dictionary.md` lists every payroll export field with its type, source and format, the default and configurable settings, and the fields whose meaning is still open.
+
+## Currency and locale checks (SP-163)
+
+`find-hardcoded-defaults.mjs` records every hard-coded currency or locale default in the code at a git ref. `check-export-format.mjs` checks an export file against its configured currency, locale and date format.
+
+```
+node tools/analyst/find-hardcoded-defaults.mjs --ref origin/main --out-dir out
+node tools/analyst/check-export-format.mjs \
+  --config tools/analyst/samples/export-format/config-inr.json \
+  --file tools/analyst/samples/export-format/export-inr.csv
+```
+
+The records for `origin/main` and `development` are in `record/`. The checker exits 1 when it finds a violation.
