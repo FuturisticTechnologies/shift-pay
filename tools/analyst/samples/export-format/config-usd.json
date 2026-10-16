@@ -1,0 +1,12 @@
+{
+  "name": "USD, en-US",
+  "currency": "USD",
+  "decimalSeparator": ".",
+  "groupSeparator": ",",
+  "grouping": "western",
+  "decimals": 2,
+  "dateFormat": "MM/DD/YYYY",
+  "amountColumns": ["rate", "shift_subtotal", "total_monthly_pay"],
+  "dateColumns": ["approval_date"],
+  "currencyColumn": "currency"
+}
