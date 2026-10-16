@@ -580,6 +580,45 @@ api.controller = function ($scope, $element, $timeout) {
     c.recalc();
   };
 
+  // Weekday chips: Mon-Fri. Weekend/holiday on-call days are still reachable
+  // through click or range, they just have no chip of their own.
+  c.weekdayChips = [
+    { dow: 1, label: 'Mon' }, { dow: 2, label: 'Tue' }, { dow: 3, label: 'Wed' },
+    { dow: 4, label: 'Thu' }, { dow: 5, label: 'Fri' }
+  ];
+
+  // Adds every eligible day that falls on the given weekday ("every Monday").
+  c.selectWeekday = function (dow) {
+    c.bulkDayKeys.forEach(function (k) {
+      if (c.cellByKey[k].date.getDay() === dow) c.selected[k] = true;
+    });
+    c.recalc();
+  };
+
+  c.weekdayAvailable = function (dow) {
+    return c.bulkDayKeys.some(function (k) { return c.cellByKey[k].date.getDay() === dow; });
+  };
+
+  // Replaces the selection with eligible days that have nothing logged yet.
+  c.selectUnlogged = function () {
+    c.selected = {};
+    c.bulkDayKeys.forEach(function (k) { if (!c.entries[k]) c.selected[k] = true; });
+    c.recalc();
+  };
+
+  c.invertSelection = function () {
+    var next = {};
+    c.bulkDayKeys.forEach(function (k) { if (!c.selected[k]) next[k] = true; });
+    c.selected = next;
+    c.recalc();
+  };
+
+  c.clearSelection = function () {
+    c.selected = {};
+    c.lastSelectedKey = null;
+    c.recalc();
+  };
+
   /**
    * Offer last month's pattern as a starting point.
    *
