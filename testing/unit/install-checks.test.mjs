@@ -22,3 +22,13 @@ test('an empty instance fails every check, and each failure carries its hint', (
 test('a complete install passes', () => {
   assert.deepEqual(runChecks(complete), { passed: true, failures: [] });
 });
+
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { join, dirname } from 'node:path';
+
+test('the example snapshot in the repo passes every post-install check', () => {
+  const path = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'deploy', 'install', 'example-snapshot.json');
+  const snapshot = JSON.parse(readFileSync(path, 'utf8'));
+  assert.deepEqual(runChecks(snapshot), { passed: true, failures: [] });
+});
