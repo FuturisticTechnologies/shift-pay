@@ -22,6 +22,20 @@ deploying the source, not by building it.
 | `uptime.yml` | every 5 minutes | Checks the portal pages. After two failures in a row it raises a P2 incident. |
 | `uptime-report.yml` | 08:00 UTC on the 1st of each month | Summarises the month's uptime runs. |
 | `atf-nightly.yml` | 01:15 UTC daily | Runs the acceptance test pack against the test instance. |
+| `a11y.yml` | every pull request | Runs the axe accessibility scan on the screens in `deploy/a11y` and fails on serious or critical findings. |
+| `access-review.yml` | 09:00 UTC on the 1st of Jan, Apr, Jul and Oct | Builds the access review from the holder list and the role owners. |
+| `admin-access-check.yml` | 07:00 UTC daily | Checks the admin access snapshot against the SSO and MFA policy. Fails on any finding. |
+| `cost-summary.yml` | 07:00 UTC on the 1st of each month | Summarises cloud cost by the Project and Environment tags, and lists idle-runner suggestions. |
+| `email-dns.yml` | 08:00 UTC every Monday | Checks the SPF, DKIM and DMARC records for the sending domain. |
+| `export-faults.yml` | 01:45 UTC daily | Runs the export fault-injection tests against the reference export. |
+| `holiday-import.yml` | 06:00 UTC on 2 January, or manual | Validates the holiday CSV, then imports it to test and then UAT, one at a time. |
+| `install-validate.yml` | manual | Runs the post-install checks on an install snapshot. |
+| `jobs-dashboard.yml` | 06:30 UTC daily | Builds the scheduled-jobs dashboard from the job inventory. |
+| `ops-report.yml` | 08:00 UTC on the 3rd of each month | Builds the monthly operations report from the month facts. Counts and times only, never pay. |
+| `pay-value-scan.yml` | every pull request and push | Scans evidence files for pay values and fails when one is found. |
+| `release-rehearsal.yml` | manual | Rehearses install, config, smoke, ATF and an export dry run, and records the result for the go-live gate. |
+| `sod.yml` | every pull request review | Fails a review that approves your own pull request (segregation of duties). |
+| `visual.yml` | every pull request | Compares screenshots of the four screens with the baseline and fails on a difference. |
 | `demo-reset.yml` | 02:00 UTC daily | Resets the demo instance to its baseline. Refuses to run on any instance that is not marked as demo. |
 
 Every scheduled workflow also has `workflow_dispatch`, so it can be run by hand.
