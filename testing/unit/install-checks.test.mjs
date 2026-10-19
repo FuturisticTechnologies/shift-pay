@@ -15,7 +15,7 @@ const complete = {
 test('an empty instance fails every check, and each failure carries its hint', () => {
   const r = runChecks({});
   assert.equal(r.passed, false);
-  assert.equal(r.failures.length, 6); // no HR Case here, so no HRSD requirement
+  assert.deepEqual(r.failures.map(f => f.id), ['active_shift_types_with_rates', 'holiday_calendar', 'export_target', 'assignment_group', 'export_settings']);
   assert.ok(r.failures.every(f => f.hint.length > 0));
 });
 
