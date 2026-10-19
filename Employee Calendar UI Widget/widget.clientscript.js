@@ -758,6 +758,15 @@ api.controller = function ($scope, $element, $timeout) {
           if (nextCell.inMonth) {
               var el = $element[0].querySelector('.shift-cell[data-idx="' + newIdx + '"]');
               if (el) el.focus();
+              // Shift+Arrow extends the selection from the anchor, the same as
+              // shift-click. The anchor stays put so the range can keep growing.
+              if (c.bulkMode && $event.shiftKey && !c.locked) {
+                var anchor = c.lastSelectedKey || cell.key;
+                if (cell.bulkOk) c.selected[cell.key] = true;
+                selectRange(anchor, nextCell.key);
+                c.lastSelectedKey = anchor;
+                c.recalc();
+              }
           }
       }
     }
