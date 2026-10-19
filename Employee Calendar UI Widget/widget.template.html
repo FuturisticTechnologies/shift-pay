@@ -221,6 +221,7 @@
                 }"
                 ng-style="cell.shift && {'background-color': c.shiftTypes[cell.shift].colorSoft}"
                 title="{{cell.corrected ? 'Corrected by your manager' : (cell.holiday || '')}}"
+                ng-attr-aria-pressed="{{c.bulkMode && cell.bulkOk ? (c.selected[cell.key] ? 'true' : 'false') : undefined}}"
                 ng-disabled="c.locked || (!cell.inMonth)"
                 ng-click="c.onCellClick(cell, $event)"
                 ng-keydown="c.onCellKeydown($event, cell)">
