@@ -1,0 +1,8 @@
+# Copy to backend.hcl (gitignored) and fill in, or let CI generate it from
+# repository variables. Used as: terraform init -backend-config=backend.hcl
+
+bucket         = "shift-pay-pipeline-tfstate"
+key            = "shift-pay/pipeline/terraform.tfstate"
+region         = "eu-west-2"
+dynamodb_table = "shift-pay-pipeline-tflock"
+encrypt        = true
