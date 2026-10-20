@@ -393,11 +393,35 @@
         <div class="shift-bulkbar__left">
           <span class="shift-bulkbar__badge" ng-bind="c.selectionCount"></span>
           <span ng-bind="c.selectionCount === 1 ? 'day selected' : 'days selected'"></span>
+          <!-- polite live region: announces the running count to screen readers -->
+          <span class="shift-sr-only" role="status" aria-live="polite" aria-atomic="true"
+                ng-bind="c.selectionAnnounce"></span>
           <button type="button" class="shift-bulkbar__link"
                   ng-click="c.selectAllEligible()"
                   ng-disabled="c.selectionCount === c.bulkDayKeys.length">
             Select all eligible days
           </button>
+          <button type="button" class="shift-bulkbar__link"
+                  ng-click="c.selectUnlogged()">
+            Unlogged only
+          </button>
+          <button type="button" class="shift-bulkbar__link"
+                  ng-click="c.invertSelection()">
+            Invert
+          </button>
+          <button type="button" class="shift-bulkbar__link"
+                  ng-click="c.clearSelection()"
+                  ng-disabled="c.selectionCount === 0">
+            Clear
+          </button>
+        </div>
+        <div class="shift-bulkbar__days" role="group" aria-label="Select every weekday">
+          <span class="shift-bulkbar__hint">Every:</span>
+          <button type="button" class="shift-bulkbar__chip"
+                  ng-repeat="w in c.weekdayChips track by w.dow"
+                  ng-disabled="!c.weekdayAvailable(w.dow)"
+                  ng-click="c.selectWeekday(w.dow)"
+                  ng-bind="w.label"></button>
         </div>
         <div class="shift-bulkbar__right">
           <span class="shift-bulkbar__hint">Apply:</span>
