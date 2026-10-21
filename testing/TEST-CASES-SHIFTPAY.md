@@ -382,6 +382,7 @@ instance still fails this case, correctly, with the old behaviour.
 
 **Expected**
 - Weekends cannot be selected in bulk mode; *Select all weekdays* selects exactly the working days; applying writes one row per selected date and recomputes each affected week.
+- Shift-click and Shift+Arrow extend the selection over eligible days only; a weekday chip selects every eligible day on that weekday; *Unlogged only* and *Invert* never include an ineligible day; the live count matches the number of selected days.
 
 ### TC-SP-016 — Bulk edit refuses CO and compound-OC shifts
 
