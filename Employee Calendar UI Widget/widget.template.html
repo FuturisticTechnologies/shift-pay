@@ -416,7 +416,8 @@
           </button>
         </div>
         <div class="shift-bulkbar__days" role="group" aria-label="Select every weekday">
-          <span class="shift-bulkbar__hint">Every:</span>
+          <span class="shift-bulkbar__hint"
+                title="Space or Enter toggles a day. Shift+click or Shift+Arrow extends the selection.">Every:</span>
           <button type="button" class="shift-bulkbar__chip"
                   ng-repeat="w in c.weekdayChips track by w.dow"
                   ng-disabled="!c.weekdayAvailable(w.dow)"
