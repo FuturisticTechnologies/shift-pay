@@ -43,6 +43,7 @@ data "aws_iam_policy_document" "pipeline" {
   source_policy_documents = [
     data.aws_iam_policy_document.pipeline_artifacts.json,
     data.aws_iam_policy_document.pipeline_state.json,
+    data.aws_iam_policy_document.pipeline_secrets.json,
   ]
 }
 
