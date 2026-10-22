@@ -43,3 +43,42 @@ export function elapsedMinutes(startMs, endMs) {
   return (endMs - startMs) / 60000;
 }
 
+function run(argv) {
+  return new Promise((resolvePromise, reject) => {
+    const child = spawn(argv[0], argv.slice(1), { stdio: 'inherit' });
+    child.on('error', reject);
+    child.on('exit', code => (code === 0 ? resolvePromise() : reject(new Error(`install exited with code ${code}`))));
+  });
+}
+
+async function notify(text) {
+  const url = process.env.NOTIFY_WEBHOOK_URL;
+  if (!url) return;
+  await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ text }),
+  });
+}
+
+async function main() {
+  const file = process.argv[2] || 'deploy/known-good.json';
+  const started = Date.now();
+  try {
+    const plan = planRollback(JSON.parse(readFileSync(file, 'utf8')));
+    const argv = buildInstallArgv(process.env.SHIFTPAY_ROLLBACK_INSTALL, plan.version);
+    console.log(`rollback: reinstalling ${plan.version}${plan.commit ? ` (commit ${plan.commit})` : ''}`);
+    await run(argv);
+    const minutes = elapsedMinutes(started, Date.now());
+    const note = minutes > RTO_MINUTES ? ` (over the ${RTO_MINUTES}-minute target)` : '';
+    console.log(`rollback: done in ${minutes.toFixed(1)} min${note}`);
+    await notify(`ShiftPay was rolled back to ${plan.version} after a failed post-deploy check, in ${minutes.toFixed(1)} min${note}. Data and configuration were not changed.`)
+      .catch(err => console.error(`notify: ${err.message}`));
+  } catch (err) {
+    console.error(`rollback: ${err.message}`);
+    await notify(`ShiftPay rollback FAILED: ${err.message}`).catch(() => {});
+    process.exitCode = 1;
+  }
+}
+
+if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) main();
