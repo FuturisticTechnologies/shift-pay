@@ -643,7 +643,7 @@ Set `enable_co_entitlement = false` on the calendar, approval **and** reports wi
 1. Open `/shiftpay` and click the calendar card
 2. Navigate to the month you want
 3. **Single entry:** click a day, select a shift type, optionally add a comment, save
-4. **Bulk entry:** click "Bulk Edit", select multiple weekdays, choose a shift type, apply
+4. **Bulk entry:** click "Bulk Edit", select days (click, shift-click for a range, a weekday chip, *Unlogged only* or *Invert*; Space/Enter toggles and Shift+Arrow extends from the keyboard), choose a shift type, apply
 5. **Submit:** once every weekday is logged, submit within the submission window
 
 ### For managers
