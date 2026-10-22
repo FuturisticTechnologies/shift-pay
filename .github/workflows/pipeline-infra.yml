@@ -8,6 +8,11 @@ on:
     paths:
       - "infra/pipeline/**"
       - ".github/workflows/pipeline-infra.yml"
+  push:
+    branches: [main]
+    paths:
+      - "infra/pipeline/**"
+      - ".github/workflows/pipeline-infra.yml"
 
 permissions:
   contents: read
@@ -24,6 +29,7 @@ env:
 jobs:
   plan:
     name: plan
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -65,3 +71,50 @@ jobs:
 
       - name: Plan
         run: terraform plan -no-color -var-file=environments/prod.tfvars
+
+  apply:
+    # Runs only after a merge to main. The environment's required reviewers must
+    # approve the run before any credential is issued (set in repository settings).
+    name: apply
+    if: github.event_name == 'push'
+    needs: []
+    runs-on: ubuntu-latest
+    environment: pipeline-infra-prod
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: infra/pipeline
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+
+      - name: Assume the pipeline role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.PIPELINE_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Generate backend config
+        run: |
+          cat > backend.hcl <<EOF
+          bucket         = "${{ vars.TF_STATE_BUCKET }}"
+          key            = "shift-pay/pipeline/terraform.tfstate"
+          region         = "${{ env.AWS_REGION }}"
+          dynamodb_table = "${{ vars.TF_LOCK_TABLE }}"
+          encrypt        = true
+          EOF
+
+      - name: Init
+        run: terraform init -backend-config=backend.hcl
+
+      - name: Plan to file
+        run: terraform plan -no-color -input=false -var-file=environments/prod.tfvars -out=tfplan
+
+      # Applies exactly the plan that was produced above, never a fresh one.
+      - name: Apply
+        run: terraform apply -input=false tfplan
