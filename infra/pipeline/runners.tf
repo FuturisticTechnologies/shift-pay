@@ -52,3 +52,47 @@ resource "aws_iam_role_policy" "pipeline" {
   role   = aws_iam_role.pipeline.id
   policy = data.aws_iam_policy_document.pipeline.json
 }
+
+# Plan role for pull requests. Pull request code is untrusted until reviewed, so
+# this role can read infrastructure metadata and the state, but it cannot read
+# secret values and it cannot change anything. Only the main-branch role applies.
+data "aws_iam_policy_document" "plan_trust" {
+  statement {
+    sid     = "AssumeFromPullRequests"
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    principals {
+      type        = "Federated"
+      identifiers = [data.aws_iam_openid_connect_provider.github.arn]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:sub"
+      values   = ["repo:${var.github_repository}:pull_request"]
+    }
+  }
+}
+
+resource "aws_iam_role" "plan" {
+  name                 = "${var.project}-pipeline-plan-${var.environment}"
+  assume_role_policy   = data.aws_iam_policy_document.plan_trust.json
+  max_session_duration = 3600
+}
+
+resource "aws_iam_role_policy_attachment" "plan_read_only" {
+  role       = aws_iam_role.plan.name
+  policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
+}
+
+resource "aws_iam_role_policy" "plan_state" {
+  name   = "state-and-lock"
+  role   = aws_iam_role.plan.id
+  policy = data.aws_iam_policy_document.pipeline_state.json
+}

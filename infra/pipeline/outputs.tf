@@ -12,3 +12,8 @@ output "secret_arns" {
   description = "ARNs of the Secrets Manager entries the pipeline may read."
   value       = [for s in data.aws_secretsmanager_secret.pipeline : s.arn]
 }
+
+output "plan_role_arn" {
+  description = "Read-only role for pull request plans. Set as the PIPELINE_PLAN_ROLE_ARN repository secret."
+  value       = aws_iam_role.plan.arn
+}
