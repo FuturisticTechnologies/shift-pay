@@ -77,7 +77,6 @@ jobs:
     # approve the run before any credential is issued (set in repository settings).
     name: apply
     if: github.event_name == 'push'
-    needs: []
     runs-on: ubuntu-latest
     environment: pipeline-infra-prod
     permissions:
