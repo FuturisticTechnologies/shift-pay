@@ -946,11 +946,30 @@ api.controller = function ($scope, $element, $timeout) {
     });
   }
 
+  var WEEKDAY_NAMES = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+  // The spoken name of a cell: full date, what is logged, and anything that
+  // changes what the user can do with it. The visible text is only a day number
+  // and a short chip, which a screen reader cannot turn into a sentence.
+  function cellAriaLabel(cell) {
+    var d = cell.date;
+    var parts = [WEEKDAY_NAMES[d.getDay()] + ' ' + d.getDate() + ' ' + LONG_MONTHS[d.getMonth()] + ' ' + d.getFullYear()];
+    if (!cell.inMonth) { parts.push('not in this month'); return parts.join(', '); }
+    var t = cell.shift && c.shiftTypes[cell.shift];
+    parts.push(t ? t.label : (cell.weekend ? 'no shift' : 'no shift logged'));
+    if (cell.holiday)    parts.push('holiday: ' + cell.holiday);
+    if (cell.hasComment) parts.push('has comment');
+    if (cell.corrected)  parts.push('corrected by your manager');
+    if (c.locked)        parts.push('locked, submitted');
+    else if (c.bulkMode && !cell.bulkOk) parts.push('unavailable for bulk edit');
+    return parts.join(', ');
+  }
+
   function makeCell(date, inMonth, idx) {
     var key = dateKey(date);
     var dow = date.getDay();
     var weekend = dow === 0 || dow === 6;
-    return {
+    var cell = {
       idx:        idx,
       date:       date,
       key:        key,
@@ -966,6 +985,8 @@ api.controller = function ($scope, $element, $timeout) {
       hasComment: !!c.comments[key],
       corrected:  inMonth && !!c.correctionByDate[key]
     };
+    cell.ariaLabel = cellAriaLabel(cell);
+    return cell;
   }
 
   // Manager corrections for the month, newest first (server order). The newest
