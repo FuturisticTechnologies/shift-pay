@@ -27,3 +27,8 @@ test('smokeCheck passes redirects and flags 5xx and network errors', async () =>
   const failures = await smokeCheck('https://inst.example', ['/shiftpay', '/broken', '/down'], fake);
   assert.equal(failures.length, 2);
 });
+
+test('smokeCheck also fails on 4xx, so a missing page is caught', async () => {
+  const fake = async () => ({ status: 404 });
+  assert.equal((await smokeCheck('https://inst.example', ['/shiftpay'], fake)).length, 1);
+});

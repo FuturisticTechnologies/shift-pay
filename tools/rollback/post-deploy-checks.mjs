@@ -26,7 +26,7 @@ export async function smokeCheck(baseUrl, paths, fetchImpl = fetch, timeoutMs = 
     const url = new URL(path, baseUrl).toString();
     try {
       const res = await fetchImpl(url, { redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
-      if (res.status >= 500) failures.push(`${url} returned ${res.status}`);
+      if (res.status >= 400) failures.push(`${url} returned ${res.status}`);
     } catch (err) {
       failures.push(`${url} failed: ${err.message}`);
     }
