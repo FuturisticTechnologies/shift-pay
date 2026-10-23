@@ -946,6 +946,10 @@ api.controller = function ($scope, $element, $timeout) {
     });
   }
 
+  // Evaluated at render time, not stored on the cell: locked and bulk mode change
+  // without the cells being rebuilt.
+  c.cellLabel = function (cell) { return cellAriaLabel(cell); };
+
   var WEEKDAY_NAMES = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 
   // The spoken name of a cell: full date, what is logged, and anything that
@@ -985,7 +989,6 @@ api.controller = function ($scope, $element, $timeout) {
       hasComment: !!c.comments[key],
       corrected:  inMonth && !!c.correctionByDate[key]
     };
-    cell.ariaLabel = cellAriaLabel(cell);
     return cell;
   }
 
