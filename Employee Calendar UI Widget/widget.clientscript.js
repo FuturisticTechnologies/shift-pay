@@ -1078,7 +1078,8 @@ api.controller = function ($scope, $element, $timeout) {
     if (!cellEl) return;
     // On mobile the popover is a fixed bottom sheet; CSS handles placement
     if (window.innerWidth <= 760) { c.popoverStyle = {}; return; }
-    var grid = cellEl.parentNode;
+    // cells sit inside row wrappers, so walk up to the wrapper the popover lives in
+    var grid = cellEl.closest ? cellEl.closest('.shift-cal__gridwrap') : null;
     if (!grid) return;
     var gr = grid.getBoundingClientRect();
     var cr = cellEl.getBoundingClientRect();
