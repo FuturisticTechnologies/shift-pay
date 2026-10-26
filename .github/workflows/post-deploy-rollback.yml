@@ -30,3 +30,21 @@ jobs:
           SHIFTPAY_ATF_CMD: ${{ vars.SHIFTPAY_ATF_CMD }}
         run: node tools/rollback/post-deploy-checks.mjs
 
+  rollback:
+    name: rollback to last known-good
+    needs: checks
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Reinstall last known-good app version
+        env:
+          SHIFTPAY_ROLLBACK_INSTALL: ${{ vars.SHIFTPAY_ROLLBACK_INSTALL }}
+          NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
+        run: node tools/rollback/rollback.mjs deploy/known-good.json
