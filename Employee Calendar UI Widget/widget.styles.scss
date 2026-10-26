@@ -358,11 +358,19 @@
 .shift-cal__weekheader > div.shift-cal__weekheader--weekend {
   color: var(--shift-text-faint);
 }
+/* The popover is a sibling of the grid (a dialog cannot live inside role=grid),
+   so it positions against this wrapper instead of the grid itself. */
+.shift-cal__gridwrap {
+  position: relative;
+}
 .shift-cal__grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 6px;
-  position: relative; /* popover is positioned within this */
+}
+/* Row wrappers exist for role="row" only; the cells still lay out on the grid */
+.shift-cal__row {
+  display: contents;
 }
 
 /* =========================================================
