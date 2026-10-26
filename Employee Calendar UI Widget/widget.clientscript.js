@@ -920,6 +920,10 @@ api.controller = function ($scope, $element, $timeout) {
       cells.push(makeCell(d, false, idx++));
     }
     c.cells = cells;
+    // Same cell objects in rows of seven, so the template can emit role="row"
+    // wrappers. c.cells stays flat: arrow-key movement and data-idx rely on it.
+    c.weeks = [];
+    for (i = 0; i < cells.length; i += 7) c.weeks.push(cells.slice(i, i + 7));
 
     // lookup helpers
     c.cellByKey = {};
