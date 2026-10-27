@@ -9,8 +9,8 @@ set -u
 name="$1"; shift
 start=$(date +%s)
 "$@"
-secs=$(( $(date +%s) - start ))
 status=$?
+secs=$(( $(date +%s) - start ))
 line="- ${name}: ${secs}s"
 [ "$status" -ne 0 ] && line="${line} (exit ${status})"
 echo "$line" >&2
