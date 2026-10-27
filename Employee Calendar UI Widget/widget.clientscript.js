@@ -346,8 +346,13 @@ api.controller = function ($scope, $element, $timeout) {
     c.saveError    = '';
     c.dropdownOpen = false;
     buildGroupedDropdownList(cell.key);
-    // wait for popover to be inserted, then measure
-    $timeout(function () { positionPopover($event.currentTarget); });
+    c.focusIdx     = cell.idx;
+    c.returnIdx    = cell.idx;
+    // wait for popover to be inserted, then measure and move focus inside it
+    $timeout(function () {
+      positionPopover($event.currentTarget);
+      focusInPopover();
+    });
   };
 
   /**
@@ -436,7 +441,42 @@ api.controller = function ($scope, $element, $timeout) {
     if (fn) fn();
   };
 
+  // Where focus goes back to when the popover closes. Set when it opens; the
+  // cells are rebuilt on save, so it is an index, never an element reference.
+  c.returnIdx = null;
+
+  function popoverEl() { return $element[0].querySelector('.shift-popover'); }
+
+  function popoverFocusables() {
+    var pop = popoverEl();
+    if (!pop) return [];
+    var all = pop.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+    return Array.prototype.filter.call(all, function (n) { return !n.disabled && n.offsetParent !== null; });
+  }
+
+  function focusInPopover() {
+    var list = popoverFocusables();
+    // first stop after the close button is the shift dropdown, which is what the user came to change
+    var target = $element[0].querySelector('.shift-dropdown__trigger') || list[0];
+    if (target) target.focus();
+  }
+
+  // Keeps Tab inside the open dialog.
+  c.onPopoverKeydown = function ($event) {
+    if ($event.key !== 'Tab') return;
+    var list = popoverFocusables();
+    if (!list.length) return;
+    var first = list[0], last = list[list.length - 1];
+    if ($event.shiftKey && document.activeElement === first) { $event.preventDefault(); last.focus(); }
+    else if (!$event.shiftKey && document.activeElement === last) { $event.preventDefault(); first.focus(); }
+  };
+
   c.closePopover = function () {
+    var back = c.returnIdx;
+    c.returnIdx = null;
+    if (back !== null && back !== undefined) {
+      $timeout(function () { focusCellByIdx(back); });
+    }
     c.openCellKey  = null;
     c.draftShift   = null;
     c.draftComment = '';
@@ -756,8 +796,8 @@ api.controller = function ($scope, $element, $timeout) {
       if (newIdx >= 0 && newIdx < c.cells.length) {
           var nextCell = c.cells[newIdx];
           if (nextCell.inMonth) {
-              var el = $element[0].querySelector('.shift-cell[data-idx="' + newIdx + '"]');
-              if (el) el.focus();
+              c.focusIdx = newIdx;
+              focusCellByIdx(newIdx);
               // Shift+Arrow extends the selection from the anchor, the same as
               // shift-click. The anchor stays put so the range can keep growing.
               if (c.bulkMode && $event.shiftKey && !c.locked) {
@@ -920,6 +960,7 @@ api.controller = function ($scope, $element, $timeout) {
       cells.push(makeCell(d, false, idx++));
     }
     c.cells = cells;
+    ensureFocusIdx();
     // Same cell objects in rows of seven, so the template can emit role="row"
     // wrappers. c.cells stays flat: arrow-key movement and data-idx rely on it.
     c.weeks = [];
@@ -971,6 +1012,27 @@ api.controller = function ($scope, $element, $timeout) {
     if (c.locked)        parts.push('locked, submitted');
     else if (c.bulkMode && !cell.bulkOk) parts.push('unavailable for bulk edit');
     return parts.join(', ');
+  }
+
+  // Roving tabindex: exactly one cell is in the tab order, so Tab enters and
+  // leaves the grid in one stop and the arrow keys move within it.
+  c.focusIdx = -1;
+  function ensureFocusIdx() {
+    var cur = c.cells[c.focusIdx];
+    if (cur && cur.inMonth) return;
+    var pick = null;
+    c.cells.forEach(function (cell) {
+      if (!pick && cell.inMonth && cell.isToday) pick = cell;
+    });
+    c.cells.forEach(function (cell) {
+      if (!pick && cell.inMonth) pick = cell;
+    });
+    c.focusIdx = pick ? pick.idx : -1;
+  }
+
+  function focusCellByIdx(idx) {
+    var el = $element[0].querySelector('.shift-cell[data-idx="' + idx + '"]');
+    if (el) el.focus();
   }
 
   function makeCell(date, inMonth, idx) {
