@@ -198,17 +198,24 @@
     <!-- Calendar --------------------------------------------------->
     <div class="shift-widget__cal">
 
-      <div class="shift-cal__weekheader">
+      <div class="shift-cal__weekheader" aria-hidden="true">
         <div ng-repeat="d in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']"
              ng-class="{'shift-cal__weekheader--weekend': $index >= 5}"
              ng-bind="d"></div>
       </div>
 
-      <div class="shift-cal__grid">
+      <div class="shift-cal__gridwrap">
+      <div class="shift-cal__grid" role="grid"
+           aria-label="{{c.monthLabel}} shift calendar"
+           ng-attr-aria-multiselectable="{{c.bulkMode ? 'true' : undefined}}">
+       <div class="shift-cal__row" role="row"
+            ng-repeat="week in c.weeks track by $index">
         <button type="button"
                 class="shift-cell"
+                role="gridcell"
                 data-idx="{{cell.idx}}"
-                ng-repeat="cell in c.cells track by cell.idx"
+                aria-label="{{c.cellLabel(cell)}}"
+                ng-repeat="cell in week track by cell.idx"
                 ng-class="{
                   'shift-cell--outside':  !cell.inMonth,
                   'shift-cell--weekend':  cell.weekend,
@@ -221,7 +228,7 @@
                 }"
                 ng-style="cell.shift && {'background-color': c.shiftTypes[cell.shift].colorSoft}"
                 title="{{cell.corrected ? 'Corrected by your manager' : (cell.holiday || '')}}"
-                ng-attr-aria-pressed="{{c.bulkMode && cell.bulkOk ? (c.selected[cell.key] ? 'true' : 'false') : undefined}}"
+                ng-attr-aria-selected="{{c.bulkMode && cell.bulkOk ? (c.selected[cell.key] ? 'true' : 'false') : undefined}}"
                 ng-disabled="c.locked || (!cell.inMonth)"
                 ng-click="c.onCellClick(cell, $event)"
                 ng-keydown="c.onCellKeydown($event, cell)">
@@ -264,6 +271,8 @@
             Tap to log
           </span>
         </button>
+       </div>
+      </div>
 
         <!-- Mobile backdrop — tapping it closes the popover (CSS hides it on desktop) -->
         <div class="shift-popover-backdrop"
