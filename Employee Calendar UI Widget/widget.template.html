@@ -215,6 +215,7 @@
                 role="gridcell"
                 data-idx="{{cell.idx}}"
                 aria-label="{{c.cellLabel(cell)}}"
+                tabindex="{{c.focusIdx === cell.idx ? 0 : -1}}"
                 ng-repeat="cell in week track by cell.idx"
                 ng-class="{
                   'shift-cell--outside':  !cell.inMonth,
@@ -281,19 +282,22 @@
 
         <!-- Popover (positioned by client script) -->
         <div class="shift-popover"
+             role="dialog" aria-modal="true"
+             aria-labelledby="shift-popover-title"
              ng-if="c.openCellKey && !c.bulkMode"
-             ng-style="c.popoverStyle">
+             ng-style="c.popoverStyle"
+             ng-keydown="c.onPopoverKeydown($event)">
           <div class="shift-popover__header">
             <div>
               <div class="shift-popover__weekday">{{c.openDate | date:'EEEE'}}</div>
-              <div class="shift-popover__date">{{c.openDate | date:'d MMMM yyyy'}}</div>
+              <div class="shift-popover__date" id="shift-popover-title">{{c.openDate | date:'d MMMM yyyy'}}</div>
               <div class="shift-popover__holiday" ng-if="c.holidayNames[c.openCellKey]">
                 <i class="fa fa-star" aria-hidden="true"></i> {{c.holidayNames[c.openCellKey]}}
               </div>
             </div>
             <button type="button" class="shift-popover__close"
-                    ng-click="c.closePopover()" aria-label="Close">
-              <i class="fa fa-times"></i>
+                    ng-click="c.closePopover()" aria-label="Close shift editor">
+              <i class="fa fa-times" aria-hidden="true"></i>
             </button>
           </div>
 
@@ -346,7 +350,7 @@
             <span ng-if="ent.consumedOn">Uses the CO earned on {{ent.earningDate}}.</span>
             <span ng-if="!ent.consumedOn">Will use the CO earned on {{ent.earningDate}} (use by {{ent.windowEnd}}).</span>
           </div>
-          <div class="shift-popover__error" ng-if="c.saveError">
+          <div class="shift-popover__error" role="alert" ng-if="c.saveError">
             <span ng-bind="c.saveError"></span>
             <button type="button" class="btn btn-link btn-sm shift-retry" ng-if="c.retries.saveError"
                     ng-click="c.retry('saveError')">Retry</button>
@@ -448,7 +452,7 @@
           <button type="button" class="shift-bulkbar__cancel"
                   ng-click="c.exitBulk()">Cancel</button>
         </div>
-        <div class="shift-bulkbar__error" ng-if="c.bulkError">
+        <div class="shift-bulkbar__error" role="alert" ng-if="c.bulkError">
           <span ng-bind="c.bulkError"></span>
           <button type="button" class="btn btn-link btn-sm shift-retry" ng-if="c.retries.bulkError"
                   ng-click="c.retry('bulkError')">Retry</button>
@@ -616,6 +620,9 @@
   </div>
 
   <!-- Toast with undo ============================================= -->
+  <!-- Result announcements (save, clear, submit, errors) for screen readers -->
+  <div class="shift-sr-only" role="status" aria-live="polite" aria-atomic="true" ng-bind="c.announcement"></div>
+
   <div class="shift-toast-region" aria-live="polite" aria-atomic="true">
     <div class="shift-toast" ng-if="c.toast">
       <span class="shift-toast__msg" ng-bind="c.toastError || c.toast.message"></span>
