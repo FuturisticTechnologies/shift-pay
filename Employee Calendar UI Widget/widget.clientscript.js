@@ -362,7 +362,17 @@ api.controller = function ($scope, $element, $timeout) {
    * a refusal returns the current stored state, and the screen may be stale
    * (that is often why the server refused).
    */
+  // Text for the polite live region. Saves, refusals and lock changes happen
+  // while focus is elsewhere, so sighted-only feedback would be silent to a
+  // screen reader. Clearing first makes an identical message announce again.
+  c.announcement = '';
+  function announce(msg) {
+    c.announcement = '';
+    $timeout(function () { c.announcement = msg; });
+  }
+
   function fail(field, d) {
+    announce('Error: ' + d.error);
     c[field] = d.error;
     c.saving = false;
     c.data.entitlements  = d.entitlements  || c.data.entitlements;
@@ -395,6 +405,7 @@ api.controller = function ($scope, $element, $timeout) {
   // locked; the error is shown where the action was started, with a Retry.
   function transportFail(field, retry, status) {
     c.saving = false;
+    announce('Error: ' + (status === 401 || status === 403 ? SESSION_MSG : NETWORK_MSG));
     if (status === 401 || status === 403) {
       c.sessionExpired = true;
       c[field] = SESSION_MSG;
@@ -594,10 +605,12 @@ api.controller = function ($scope, $element, $timeout) {
       shift:   c.draftShift,
       comment: c.draftComment || ''
     }, c.saveCell, function (r) {
+      var savedKey = c.openCellKey, savedShift = c.shiftTypes[c.draftShift];
       applyDayResponse(r);
       c.closePopover();
       c.refresh();
       c.saving = false;
+      announce('Saved ' + dayLabel(savedKey) + (savedShift ? ': ' + savedShift.label : ''));
     });
   };
 
@@ -611,6 +624,7 @@ api.controller = function ($scope, $element, $timeout) {
       c.refresh();
       c.saving = false;
       var items = changedSince(snap);
+      announce('Cleared ' + dayLabel(key));
       if (items.length) showToast('Cleared ' + dayLabel(key), undoFor(items));
     });
   };
@@ -778,6 +792,7 @@ api.controller = function ($scope, $element, $timeout) {
       applyApprovalState(r.data);
       c.recalc();
       c.saving      = false;
+      announce(c.locked ? 'Month submitted and locked' : 'Month was not submitted');
     });
   };
 
