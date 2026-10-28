@@ -31,7 +31,7 @@ release itself. While `version` is `null`, the rollback refuses to run and fails
 |---|---|---|
 | `SHIFTPAY_BASE_URL` | variable | Instance base URL for the smoke test |
 | `SHIFTPAY_SMOKE_PATHS` | variable | Comma-separated portal paths. Default `/shiftpay` |
-| `SHIFTPAY_ATF_CMD` | variable | Command that runs the ATF suite. Unset skips ATF with a warning |
+| `SHIFTPAY_ATF_FAST_CMD` | variable | Fast ATF suite run after a deploy. Unset skips ATF with a warning. The full suite runs nightly, see `atf-nightly.yml` |
 | `SHIFTPAY_ROLLBACK_INSTALL` | variable | Install command for one app version, containing `{version}`. Instance-specific and not in this repo yet, so set it before the first real rollback |
 | `NOTIFY_WEBHOOK_URL` | secret | Team channel webhook. Optional |
 
