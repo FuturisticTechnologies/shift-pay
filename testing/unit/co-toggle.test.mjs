@@ -38,3 +38,16 @@ test('a widget option of false turns CO off, even when the property is on', () =
 test('an unrecognised property value counts as on, not off', () => {
   assert.equal(coEnabled('maybe', undefined), true);
 });
+
+test('every environment sets the comp-off switch to true or false', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'deploy', 'config');
+  const files = fs.readdirSync(dir).filter(f => f.endsWith('.json'));
+  assert.ok(files.length >= 3, 'expected dev, test and prod config files');
+  for (const file of files) {
+    const cfg = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+    assert.match(String(cfg.properties[PROPERTY]), /^(true|false)$/, `${file} must set ${PROPERTY} to true or false`);
+  }
+});
