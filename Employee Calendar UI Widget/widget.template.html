@@ -128,7 +128,7 @@
           <div class="shift-legend-panel__row"
                ng-repeat="t in group.items track by t.key">
             <span class="shift-legend-panel__chip"
-                  ng-style="{'background-color': t.color, 'color': '#fff'}"
+                  ng-style="{'background-color': t.color, 'color': t.textColor}"
                   ng-bind="t.short"></span>
             <span ng-bind="t.label"
                   uib-tooltip="{{c.rateText(t)}}"
@@ -263,7 +263,7 @@
 
           <span class="shift-cell__chip"
                 ng-if="cell.shift"
-                ng-style="{'background-color': c.shiftTypes[cell.shift].color}">
+                ng-style="{'background-color': c.shiftTypes[cell.shift].color, 'color': c.shiftTypes[cell.shift].textColor}">
             <span ng-bind="c.shiftTypes[cell.shift].short"></span>
           </span>
 
@@ -318,7 +318,7 @@
                     ng-click="c.dropdownOpen = !c.dropdownOpen">
               <span ng-if="c.draftShift" class="shift-dropdown__selected">
                 <span class="shift-dropdown__chip"
-                      ng-style="{'background-color': c.shiftTypes[c.draftShift].color}"
+                      ng-style="{'background-color': c.shiftTypes[c.draftShift].color, 'color': c.shiftTypes[c.draftShift].textColor}"
                       ng-bind="c.shiftTypes[c.draftShift].short"></span>
                 <span class="shift-dropdown__selected-label"
                       ng-bind="c.shiftTypes[c.draftShift].label"></span>
@@ -338,7 +338,7 @@
                                   ? {'background-color': t.colorSoft} : null"
                         ng-click="c.selectDropdownShift(t.key)">
                   <span class="shift-dropdown__item-chip"
-                        ng-style="{'background-color': t.color}"
+                        ng-style="{'background-color': t.color, 'color': t.textColor}"
                         ng-bind="t.short"></span>
                   <span class="shift-dropdown__item-label" ng-bind="t.label"></span>
                 </button>
@@ -442,7 +442,7 @@
           <button type="button"
                   class="shift-bulkbar__pill"
                   ng-repeat="t in c.bulkAllowedList track by t.key"
-                  ng-style="{'background-color': t.color}"
+                  ng-style="{'background-color': t.color, 'color': t.textColor}"
                   ng-disabled="c.selectionCount === 0 || c.saving"
                   ng-click="c.bulkApply(t.key)"
                   ng-bind="t.short"></button>
@@ -510,7 +510,7 @@
           <div ng-repeat="cell in c.lastMonthCells track by $index"
                class="shift-mini-cell"
                ng-class="{'shift-mini-cell--empty': !cell.inMonth}"
-               ng-style="cell.shift && {'background-color': c.shiftTypes[cell.shift].color, color: '#fff'}"
+               ng-style="cell.shift && {'background-color': c.shiftTypes[cell.shift].color, color: c.shiftTypes[cell.shift].textColor}"
                ng-bind="cell.inMonth ? cell.day : ''"></div>
         </div>
       </div>
