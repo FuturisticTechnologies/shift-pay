@@ -29,6 +29,24 @@ api.controller = function ($scope, $element, $timeout) {
     return 'rgb(' + r + ',' + g + ',' + b + ')';
   }
 
+  // WCAG relative luminance of a #rrggbb colour (0 black – 1 white).
+  function luminance(hex) {
+    var m = /^#?([0-9a-fA-F]{6})$/.exec(hex || '');
+    if (!m) return 0;
+    var n = parseInt(m[1], 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(function (v) {
+      v = v / 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    }).reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+  }
+
+  // White text, unless the chip colour is light enough that dark text reads
+  // better. 0.179 is the point where white and near-black have equal contrast.
+  // color_hex is free data, so a pale catalogue colour must not give unreadable chips.
+  function chipTextColor(hex) {
+    return luminance(hex) > 0.179 ? '#111827' : '#FFFFFF';
+  }
+
   function buildShiftTypes(catalogue) {
     if (!catalogue || !catalogue.length) return;
     c.shiftTypes    = {};
@@ -45,6 +63,7 @@ api.controller = function ($scope, $element, $timeout) {
         currency:  row.currency || '',
         color:     color,
         colorSoft: softTint(color, 0.88),
+        textColor: chipTextColor(color),
         group:     row.day_category || 'other',
         ocRole:    row.oc_role || 'none'
       };
