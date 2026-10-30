@@ -1,8 +1,8 @@
 name: atf-nightly
 
-# The full ATF suite, once a night against the test instance. Pull request and
-# post-deploy runs use the fast suite (SHIFTPAY_ATF_FAST_CMD), so this is the only
-# place the full suite runs.
+# The full ATF suite, once a night against the test instance, run with the
+# Comp-Off module on and off. Pull request and post-deploy runs use the fast suite
+# (SHIFTPAY_ATF_FAST_CMD), so this is the only place the full suite runs.
 
 on:
   schedule:
@@ -14,16 +14,34 @@ permissions:
 
 jobs:
   full-atf:
-    name: full ATF suite
+    name: full ATF suite (CO ${{ matrix.co }})
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      # Both legs share one instance and one switch, so they must not overlap.
+      max-parallel: 1
+      matrix:
+        co: [on, off]
+    env:
+      SHIFTPAY_BASE_URL: ${{ vars.SHIFTPAY_BASE_URL }}
+      SHIFTPAY_USER: ${{ secrets.SHIFTPAY_ATF_USER }}
+      SHIFTPAY_PASSWORD: ${{ secrets.SHIFTPAY_ATF_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Set Comp-Off module switch
+        run: node tools/co-toggle/set-co-toggle.mjs ${{ matrix.co }}
+
       - name: Full ATF suite and smoke test
         env:
-          SHIFTPAY_BASE_URL: ${{ vars.SHIFTPAY_BASE_URL }}
           SHIFTPAY_ATF_CMD: ${{ vars.SHIFTPAY_ATF_FULL_CMD }}
         run: node tools/rollback/post-deploy-checks.mjs
+
+      - name: Restore Comp-Off module switch to on
+        if: always()
+        run: node tools/co-toggle/set-co-toggle.mjs on
