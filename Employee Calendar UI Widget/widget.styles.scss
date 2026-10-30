@@ -395,9 +395,16 @@
 .shift-cell:hover:not(:disabled) {
   border-color: #CBD5E1;
 }
-.shift-cell:focus {
-  outline: 2px solid rgba(15, 23, 42, 0.15);
+/* Keyboard focus must be unmistakable: the old 15% outline was invisible on the
+   pale cell tints. Mouse clicks do not show it (focus-visible). */
+.shift-cell:focus { outline: none; }
+.shift-cell:focus-visible,
+.shift-popover button:focus-visible,
+.shift-popover__textarea:focus-visible,
+.shift-widget__cal .shift-dropdown__item:focus-visible {
+  outline: 3px solid #1D4ED8;
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
 }
 .shift-cell:disabled {
   cursor: default;
