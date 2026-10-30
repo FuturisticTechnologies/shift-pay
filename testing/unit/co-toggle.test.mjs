@@ -1,3 +1,4 @@
+import { stateToValue } from '../../tools/co-toggle/set-co-toggle.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadScriptInclude } from './load-script-include.mjs';
@@ -50,4 +51,10 @@ test('every environment sets the comp-off switch to true or false', async () => 
     const cfg = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
     assert.match(String(cfg.properties[PROPERTY]), /^(true|false)$/, `${file} must set ${PROPERTY} to true or false`);
   }
+});
+
+test('the ATF matrix maps on and off to the property values', () => {
+  assert.equal(stateToValue('on'), 'true');
+  assert.equal(stateToValue('off'), 'false');
+  assert.throws(() => stateToValue('maybe'), /expected "on" or "off"/);
 });
