@@ -27,5 +27,10 @@ ShiftPayAuditEvents.toSiemEvent = function (raw) {
   if (out.detail && ShiftPayAuditEvents.AMOUNT_VALUE.test(out.detail)) {
     out.detail = '[redacted: looks like an amount]';
   }
+  if (out.occurred_on) {
+    var when = new Date(out.occurred_on);
+    if (isNaN(when.getTime())) throw new Error('Bad occurred_on: ' + out.occurred_on);
+    out.occurred_on = when.toISOString();
+  }
   return out;
 };
