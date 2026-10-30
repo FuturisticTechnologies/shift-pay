@@ -5,11 +5,14 @@ var ShiftPayAuditEvents = Class.create();
  * ===================
  * Shapes ShiftPay audit events before they leave the instance (SP-225). Only
  * whitelisted fields are sent, so a pay amount cannot go to the SIEM by accident:
- * a field has to be added to FIELDS on purpose.
+ * a field has to be added to FIELDS on purpose. The free-text detail field is
+ * also checked, because that is where an amount would be typed in.
  */
 ShiftPayAuditEvents.TYPES = ['approval', 'rejection', 'export', 'rate_change', 'config_change'];
 
 ShiftPayAuditEvents.FIELDS = ['type', 'actor', 'subject', 'period', 'occurred_on', 'detail'];
+
+ShiftPayAuditEvents.AMOUNT_VALUE = /inr|₹/i;
 
 ShiftPayAuditEvents.toSiemEvent = function (raw) {
   if (!raw || ShiftPayAuditEvents.TYPES.indexOf(raw.type) === -1) {
@@ -21,5 +24,8 @@ ShiftPayAuditEvents.toSiemEvent = function (raw) {
       out[field] = String(raw[field]);
     }
   });
+  if (out.detail && ShiftPayAuditEvents.AMOUNT_VALUE.test(out.detail)) {
+    out.detail = '[redacted: looks like an amount]';
+  }
   return out;
 };
