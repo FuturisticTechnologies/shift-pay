@@ -41,3 +41,47 @@ export function bulkRateChanges(events, { threshold, windowMinutes, severity }) 
   }
   return alerts;
 }
+
+// The Nth weekday of a month, as YYYY-MM-DD. Holidays are not known offline.
+export function workingDayOfMonth(year, month, n) {
+  let count = 0;
+  for (let day = 1; day <= 31; day++) {
+    const d = new Date(Date.UTC(year, month - 1, day));
+    if (d.getUTCMonth() !== month - 1) break;
+    const dow = d.getUTCDay();
+    if (dow !== 0 && dow !== 6) {
+      count++;
+      if (count === n) return d.toISOString().slice(0, 10);
+    }
+  }
+  throw new Error(`no working day ${n} in ${year}-${month}`);
+}
+
+// Exports run on the scheduled working day of the following month, within a tolerance.
+export function exportOutsideSchedule(events, { workingDay, toleranceWorkingDays, severity }) {
+  const alerts = [];
+  for (const e of events) {
+    if (e.type !== 'export') continue;
+    const date = e.occurred_on.slice(0, 10);
+    const [year, month] = date.split('-').map(Number);
+    const earliest = workingDayOfMonth(year, month, Math.max(1, workingDay - toleranceWorkingDays));
+    const latest = workingDayOfMonth(year, month, workingDay + toleranceWorkingDays);
+    if (date < earliest || date > latest) {
+      alerts.push({
+        rule: 'exportOutsideSchedule',
+        severity,
+        actor: e.actor,
+        date,
+        message: `export on ${date}, expected between ${earliest} and ${latest}`,
+      });
+    }
+  }
+  return alerts;
+}
+
+export function evaluateAlerts(events, rules) {
+  return [
+    ...bulkRateChanges(events, rules.bulkRateChange),
+    ...exportOutsideSchedule(events, rules.exportOutsideSchedule),
+  ];
+}
