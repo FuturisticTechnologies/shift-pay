@@ -118,3 +118,11 @@ test('an export on the scheduled working day is quiet, one well outside it is fl
   assert.equal(alerts.length, 1);
   assert.equal(alerts[0].rule, 'exportOutsideSchedule');
 });
+
+test('toSiemEvent redacts decimal money and currency symbols, not just INR', () => {
+  const { ShiftPayAuditEvents } = loadScriptInclude(['ShiftPayAuditEvents']);
+  const base = { type: 'config_change', actor: 'admin', occurred_on: '2026-12-02T10:00:00Z' };
+  assert.equal(ShiftPayAuditEvents.toSiemEvent({ ...base, detail: 'rate 1500.00' }).detail, '[redacted: looks like an amount]');
+  assert.equal(ShiftPayAuditEvents.toSiemEvent({ ...base, detail: 'paid $40' }).detail, '[redacted: looks like an amount]');
+  assert.equal(ShiftPayAuditEvents.toSiemEvent({ ...base, detail: 'Day shift updated' }).detail, 'Day shift updated');
+});
