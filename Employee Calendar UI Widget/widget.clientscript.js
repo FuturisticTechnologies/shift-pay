@@ -1170,10 +1170,28 @@ api.controller = function ($scope, $element, $timeout) {
     return d.getDate() + ' ' + months[d.getMonth()];
   }
 
+  // Must match the (max-width: 760px) block in the styles: below it the popover
+  // is a bottom sheet placed by CSS, above it a popover placed by script.
+  var MOBILE_MAX = 760;
+  function isMobile() { return window.innerWidth <= MOBILE_MAX; }
+  c.isMobile = isMobile();
+
+  function onResize() {
+    var now = isMobile();
+    if (now === c.isMobile) return;
+    $scope.$evalAsync(function () {
+      c.isMobile = now;
+      // a popover positioned for one layout is wrong in the other; re-anchor or drop it
+      if (c.openCellKey) c.closePopover();
+    });
+  }
+  window.addEventListener('resize', onResize);
+  $scope.$on('$destroy', function () { window.removeEventListener('resize', onResize); });
+
   function positionPopover(cellEl) {
     if (!cellEl) return;
     // On mobile the popover is a fixed bottom sheet; CSS handles placement
-    if (window.innerWidth <= 760) { c.popoverStyle = {}; return; }
+    if (isMobile()) { c.popoverStyle = {}; return; }
     // cells sit inside row wrappers, so walk up to the wrapper the popover lives in
     var grid = cellEl.closest ? cellEl.closest('.shift-cal__gridwrap') : null;
     if (!grid) return;
