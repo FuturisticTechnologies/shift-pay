@@ -12,7 +12,7 @@ ShiftPayAuditEvents.TYPES = ['approval', 'rejection', 'export', 'rate_change', '
 
 ShiftPayAuditEvents.FIELDS = ['type', 'actor', 'subject', 'period', 'occurred_on', 'detail'];
 
-ShiftPayAuditEvents.AMOUNT_VALUE = /inr|₹/i;
+ShiftPayAuditEvents.AMOUNT_VALUE = /inr|₹|$|£|€|d[d,]*.d{2}/i;
 
 ShiftPayAuditEvents.toSiemEvent = function (raw) {
   if (!raw || ShiftPayAuditEvents.TYPES.indexOf(raw.type) === -1) {
