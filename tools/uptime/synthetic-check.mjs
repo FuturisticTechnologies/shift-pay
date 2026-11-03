@@ -38,3 +38,19 @@ export async function checkPage(baseUrl, page, { cookie, fetchImpl = fetch, time
     return { name: page.name, url, ok: false, status: 0, ms: now() - started, reason: err.message };
   }
 }
+
+export async function runPages(baseUrl, pages, opts = {}) {
+  const results = [];
+  for (const page of pages) results.push(await checkPage(baseUrl, page, opts));
+  return results;
+}
+
+export function failedNames(results) {
+  return results.filter(r => !r.ok).map(r => r.name);
+}
+
+// Alert only on a page that failed both the first and the second check.
+export function confirmedFailures(first, second) {
+  const failedFirst = new Set(failedNames(first));
+  return failedNames(second).filter(name => failedFirst.has(name));
+}
