@@ -897,9 +897,9 @@
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  &:hover:not(:disabled) { background: rgba(255, 255, 255, 0.22); }
-  &:disabled { opacity: 0.35; cursor: not-allowed; }
 }
+.shift-bulkbar__chip:hover:not(:disabled) { background: rgba(255, 255, 255, 0.22); }
+.shift-bulkbar__chip:disabled { opacity: 0.35; cursor: not-allowed; }
 .shift-bulkbar__link:focus-visible,
 .shift-bulkbar__chip:focus-visible,
 .shift-bulkbar__pill:focus-visible,
