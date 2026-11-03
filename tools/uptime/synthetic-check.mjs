@@ -54,3 +54,56 @@ export function confirmedFailures(first, second) {
   const failedFirst = new Set(failedNames(first));
   return failedNames(second).filter(name => failedFirst.has(name));
 }
+
+export const RETRY_DELAY_MS = 60 * 1000;
+
+async function notify(text) {
+  const url = process.env.NOTIFY_WEBHOOK_URL;
+  if (!url) return;
+  await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ text }),
+  }).catch(err => console.error(`notify: ${err.message}`));
+}
+
+async function main() {
+  const base = process.env.SHIFTPAY_BASE_URL;
+  let pages = [];
+  try {
+    pages = JSON.parse(process.env.SHIFTPAY_PAGES || '[]');
+  } catch (err) {
+    console.error(`SHIFTPAY_PAGES is not valid JSON: ${err.message}`);
+    process.exitCode = 1;
+    return;
+  }
+  if (!base || pages.length === 0) {
+    console.error('SHIFTPAY_BASE_URL and SHIFTPAY_PAGES are required.');
+    process.exitCode = 1;
+    return;
+  }
+  const opts = { cookie: process.env.SHIFTPAY_SESSION_COOKIE };
+
+  const first = await runPages(base, pages, opts);
+  if (failedNames(first).length === 0) {
+    console.log(`uptime: ${pages.length} page(s) ok`);
+    return;
+  }
+  console.warn(`uptime: first check failed for ${failedNames(first).join(', ')}; re-checking in 60 s`);
+  await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
+
+  const second = await runPages(base, pages, opts);
+  const confirmed = confirmedFailures(first, second);
+  if (confirmed.length === 0) {
+    console.log('uptime: recovered on re-check, no alert');
+    return;
+  }
+  const detail = second.filter(r => confirmed.includes(r.name)).map(r => `${r.name}: ${r.reason}`).join('; ');
+  console.error(`uptime: ALERT, two failed checks in a row: ${detail}`);
+  await notify(`ShiftPay portal check failed twice in a row. ${detail}`);
+  process.exitCode = 1;
+}
+
+if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1].replace(/\\/g, '/')}`).href) {
+  main();
+}
