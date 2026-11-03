@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadScriptInclude } from './load-script-include.mjs';
+import { loadScriptInclude, plain } from './load-script-include.mjs';
 import { evaluateAlerts, workingDayOfMonth } from '../../tools/siem/alerts.mjs';
 
 /**
@@ -62,7 +62,7 @@ test('forward posts to the endpoint from the property, with no amount fields in 
   const result = new Forwarder(fakeRequestFactory(sent)).forward([
     { type: 'export', actor: 'admin', occurred_on: '2026-12-03T09:00:00Z', detail: 'run 2026-11' },
   ]);
-  assert.deepEqual(result, { sent: 1, failed: 0 });
+  assert.deepEqual(plain(result), { sent: 1, failed: 0 });
   assert.equal(sent[0].url, 'https://siem.example/ingest');
   assert.doesNotMatch(sent[0].body, /amount|subtotal|rate_snapshot|currency/i);
 });
@@ -80,7 +80,7 @@ test('forward sends 250 events as three requests of at most 100', () => {
   }));
   const result = new Forwarder(fakeRequestFactory(sent)).forward(events);
   assert.deepEqual(sent.map(s => JSON.parse(s.body).events.length), [100, 100, 50]);
-  assert.deepEqual(result, { sent: 250, failed: 0 });
+  assert.deepEqual(plain(result), { sent: 250, failed: 0 });
 });
 
 test('a rejected batch is counted as failed, not sent', () => {
@@ -89,7 +89,7 @@ test('a rejected batch is counted as failed, not sent', () => {
   const result = new Forwarder(fakeRequestFactory(sent, 503)).forward([
     { type: 'approval', actor: 'mgr-1', occurred_on: '2026-12-02T10:00:00Z' },
   ]);
-  assert.deepEqual(result, { sent: 0, failed: 1 });
+  assert.deepEqual(plain(result), { sent: 0, failed: 1 });
 });
 
 test('five rate changes by one actor inside an hour raise a high alert', () => {
