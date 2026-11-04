@@ -1225,7 +1225,7 @@ api.controller = function ($scope, $element, $timeout) {
 
   function swipeStart(e) {
     // a second finger (pinch) or an open editor is never a month swipe
-    if (e.touches.length !== 1 || c.openCellKey || c.saving) { swipe = null; return; }
+    if (e.touches.length !== 1 || c.openCellKey || c.saving || c.bulkMode) { swipe = null; return; }
     swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY };
   }
 
@@ -1249,6 +1249,49 @@ api.controller = function ($scope, $element, $timeout) {
       wrap.removeEventListener('touchstart', swipeStart);
       wrap.removeEventListener('touchend', swipeEnd);
     });
+  });
+
+  // ───── Mobile: drag the bottom sheet down to dismiss ────────────────────────
+  // Delegated on the widget root because the sheet only exists while a day is
+  // open (ng-if). Only the handle starts a drag, so scrolling the sheet's own
+  // content and selecting text in the comment box are untouched.
+  var DRAG_CLOSE_PX = 90;
+  var sheetDrag = null;
+
+  function dragStart(e) {
+    var handle = e.target.closest ? e.target.closest('.shift-popover__handle') : null;
+    var sheet = popoverEl();
+    if (!handle || !sheet || e.touches.length !== 1) return;
+    sheetDrag = { y: e.touches[0].clientY, dy: 0, sheet: sheet };
+    sheet.style.transition = 'none';
+  }
+
+  function dragMove(e) {
+    if (!sheetDrag) return;
+    // only downward; pulling up past the resting position does nothing
+    sheetDrag.dy = Math.max(0, e.touches[0].clientY - sheetDrag.y);
+    sheetDrag.sheet.style.transform = 'translateY(' + sheetDrag.dy + 'px)';
+  }
+
+  function dragEnd() {
+    var d = sheetDrag;
+    sheetDrag = null;
+    if (!d) return;
+    d.sheet.style.transition = '';
+    d.sheet.style.transform = '';
+    if (d.dy > DRAG_CLOSE_PX) $scope.$evalAsync(c.closePopover);
+  }
+
+  var rootEl = $element[0];
+  rootEl.addEventListener('touchstart', dragStart, { passive: true });
+  rootEl.addEventListener('touchmove', dragMove, { passive: true });
+  rootEl.addEventListener('touchend', dragEnd, { passive: true });
+  rootEl.addEventListener('touchcancel', dragEnd, { passive: true });
+  $scope.$on('$destroy', function () {
+    rootEl.removeEventListener('touchstart', dragStart);
+    rootEl.removeEventListener('touchmove', dragMove);
+    rootEl.removeEventListener('touchend', dragEnd);
+    rootEl.removeEventListener('touchcancel', dragEnd);
   });
 
   // ───── Boot ───────────────────────────────────────────────────────────────
