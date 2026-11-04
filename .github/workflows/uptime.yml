@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# One check at a time. A slow run queues rather than running alongside the next one.
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
 jobs:
   check:
     name: portal pages
