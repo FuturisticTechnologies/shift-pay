@@ -1214,6 +1214,43 @@ api.controller = function ($scope, $element, $timeout) {
     c.popoverStyle = { left: left + 'px', top: top + 'px' };
   }
 
+  // ───── Mobile: collapsible summary, swipe between months ────────────────────
+  // On a phone the summary and last-month grid sit under the calendar and make
+  // the page long, so they fold away behind a one-line header.
+  c.summaryOpen = false;
+  c.toggleSummary = function () { c.summaryOpen = !c.summaryOpen; };
+
+  var SWIPE_MIN_PX = 60;
+  var swipe = null;
+
+  function swipeStart(e) {
+    // a second finger (pinch) or an open editor is never a month swipe
+    if (e.touches.length !== 1 || c.openCellKey || c.saving) { swipe = null; return; }
+    swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  }
+
+  function swipeEnd(e) {
+    var s = swipe;
+    swipe = null;
+    if (!s || !e.changedTouches.length) return;
+    var dx = e.changedTouches[0].clientX - s.x;
+    var dy = e.changedTouches[0].clientY - s.y;
+    // mostly horizontal and long enough, so vertical scrolling never changes month
+    if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < Math.abs(dy) * 2) return;
+    $scope.$evalAsync(function () { c.changeMonth(dx < 0 ? 1 : -1); });
+  }
+
+  $timeout(function () {
+    var wrap = $element[0].querySelector('.shift-cal__gridwrap');
+    if (!wrap) return;
+    wrap.addEventListener('touchstart', swipeStart, { passive: true });
+    wrap.addEventListener('touchend', swipeEnd, { passive: true });
+    $scope.$on('$destroy', function () {
+      wrap.removeEventListener('touchstart', swipeStart);
+      wrap.removeEventListener('touchend', swipeEnd);
+    });
+  });
+
   // ───── Boot ───────────────────────────────────────────────────────────────
   c.refresh();
 
