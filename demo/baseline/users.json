@@ -1,0 +1,8 @@
+{
+  "description": "Demo users, one for each ShiftPay role. Addresses use the reserved example.invalid domain, so no mail can leave the demo instance.",
+  "users": [
+    { "user_name": "demo.employee", "first_name": "Ada", "last_name": "Employee", "email": "demo.employee@example.invalid", "roles": ["x_1995110_shift_0.user"] },
+    { "user_name": "demo.manager", "first_name": "Grace", "last_name": "Manager", "email": "demo.manager@example.invalid", "roles": ["x_1995110_shift_0.user"] },
+    { "user_name": "demo.admin", "first_name": "Alan", "last_name": "Admin", "email": "demo.admin@example.invalid", "roles": ["x_1995110_shift_0.admin", "x_1995110_shift_0.user"] }
+  ]
+}
