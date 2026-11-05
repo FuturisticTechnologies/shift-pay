@@ -30,7 +30,7 @@ export async function checkPage(baseUrl, page, { cookie, fetchImpl = fetch, time
     const ms = now() - started;
     if (res.status !== 200) return { name: page.name, url, ok: false, status: res.status, ms, reason: `HTTP ${res.status}` };
     const body = await res.text();
-    if (page.marker && !body.includes(page.marker)) {
+    if (page.marker && !body.toLowerCase().includes(page.marker.toLowerCase())) {
       return { name: page.name, url, ok: false, status: 200, ms, reason: `marker "${page.marker}" not found` };
     }
     return { name: page.name, url, ok: true, status: 200, ms };

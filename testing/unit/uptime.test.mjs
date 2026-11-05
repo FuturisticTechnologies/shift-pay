@@ -46,3 +46,8 @@ test('monthly uptime counts finished runs in the month only', () => {
   assert.deepEqual(summariseMonth(runs, '2027-01'), { month: '2027-01', runs: 3, passed: 2, failed: 1, uptimePercent: 66.67 });
   assert.equal(summariseMonth([], '2027-01').uptimePercent, null);
 });
+
+test('the marker is matched without regard to case', async () => {
+  const r = await checkPage(BASE, PAGE, { fetchImpl: respond(200, '<h1>APPROVALS</h1>') });
+  assert.equal(r.ok, true);
+});
