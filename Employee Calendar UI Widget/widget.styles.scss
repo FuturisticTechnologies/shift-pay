@@ -1068,6 +1068,12 @@
   color: #B91C1C;
 }
 
+/* Mobile-only controls: hidden by default, switched on in the block below */
+.shift-summary__toggle,
+.shift-popover__handle {
+  display: none;
+}
+
 /* =========================================================
    Responsive — mobile (<= 760px)
    All @media blocks live at top level (not nested inside
@@ -1101,7 +1107,14 @@
     padding: 10px 16px;
   }
 
+  /* Tap targets: 7 columns on a 360px phone leave ~45px per cell once the gaps
+     are 2px, so the cell is at least 44 x 48. Looser gaps would push it under. */
+  .shift-cal__grid,
+  .shift-cal__weekheader {
+    gap: 2px;
+  }
   .shift-cell {
+    min-height: 48px;
     height: 56px;
     padding: 4px;
   }
@@ -1124,8 +1137,60 @@
     border-radius: 16px 16px 0 0;
     box-shadow: 0 -8px 32px rgba(15, 23, 42, 0.22);
     z-index: 1000;
-    padding: 20px 16px 32px;
+    padding: 8px 16px 0;
+    max-height: 85vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     animation: shiftSlideUpBottom 0.2s ease;
+  }
+  .shift-popover__handle {
+    display: block;
+    width: 44px;
+    height: 5px;
+    margin: 0 auto 10px;
+    border-radius: 3px;
+    background: #CBD5E1;
+    /* a generous touch area around the visible bar */
+    box-sizing: content-box;
+    border-top: 12px solid transparent;
+    border-bottom: 12px solid transparent;
+    background-clip: content-box;
+    touch-action: none;
+  }
+  /* Save bar stays in view however long the content grows */
+  .shift-popover__footer {
+    position: sticky;
+    bottom: 0;
+    margin: 12px -16px 0;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--shift-surface);
+    border-top: 1px solid var(--shift-border);
+  }
+  .shift-popover__close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Summary folds behind a one-line header */
+  .shift-summary__toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 4px;
+    background: transparent;
+    border: 0;
+    font: inherit;
+    font-weight: 600;
+    color: var(--shift-text);
+    cursor: pointer;
+  }
+  .shift-summary__body {
+    display: none;
+  }
+  .shift-summary--open .shift-summary__body {
+    display: block;
   }
   .shift-popover-backdrop {
     display: block;
