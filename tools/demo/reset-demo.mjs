@@ -46,3 +46,68 @@ export function loadBaseline(file) {
   }
   return cfg.properties;
 }
+
+function auth(user, password) {
+  return 'Basic ' + Buffer.from(`${user}:${password}`).toString('base64');
+}
+
+// One Table API call. DELETE returns 204 with no body.
+export function makeCall(base, user, password, fetchImpl = fetch) {
+  const headers = { Authorization: auth(user, password), Accept: 'application/json' };
+  return async (method, path, body) => {
+    const res = await fetchImpl(new URL(path, base), {
+      method,
+      headers: body ? { ...headers, 'Content-Type': 'application/json' } : headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (!res.ok) throw new Error(`${method} ${path} failed: HTTP ${res.status}`);
+    return res.status === 204 ? {} : res.json();
+  };
+}
+
+// Deletes the rows of one table. Returns the number deleted.
+export async function clearTable(call, table) {
+  const rows = (await call('GET', `/api/now/table/${table}?sysparm_fields=sys_id&sysparm_limit=200`)).result || [];
+  for (const row of rows) await call('DELETE', `/api/now/table/${table}/${row.sys_id}`);
+  return rows.length;
+}
+
+export async function applyBaseline(call, properties) {
+  for (const [name, value] of Object.entries(properties)) {
+    const query = encodeURIComponent(`name=${name}`);
+    const rows = (await call('GET', `/api/now/table/sys_properties?sysparm_query=${query}&sysparm_fields=sys_id`)).result || [];
+    if (rows.length !== 1) throw new Error(`expected one system property ${name}, found ${rows.length}`);
+    await call('PATCH', `/api/now/table/sys_properties/${rows[0].sys_id}`, { value });
+  }
+}
+
+const BASELINE_FILE = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'demo', 'baseline', 'properties.json');
+
+async function main() {
+  const base = process.env.SHIFTPAY_BASE_URL;
+  const user = process.env.SHIFTPAY_USER;
+  const password = process.env.SHIFTPAY_PASSWORD;
+  if (!base || !user || !password) throw new Error('SHIFTPAY_BASE_URL, SHIFTPAY_USER and SHIFTPAY_PASSWORD are required.');
+  const call = makeCall(base, user, password);
+
+  const flag = await call('GET', `/api/now/table/sys_properties?sysparm_query=${encodeURIComponent(`name=${DEMO_FLAG}`)}&sysparm_fields=value`);
+  assertDemoInstance({
+    flagValue: flag.result?.[0]?.value,
+    host: new URL(base).host,
+    expectedHost: process.env.SHIFTPAY_DEMO_HOST,
+  });
+
+  for (const table of DATA_TABLES) {
+    const n = await clearTable(call, table);
+    console.log(`cleared ${n} row(s) from ${table}`);
+  }
+  await applyBaseline(call, loadBaseline(BASELINE_FILE));
+  console.log('demo reset complete');
+}
+
+if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
+  main().catch(err => {
+    console.error(err.message);
+    process.exitCode = 1;
+  });
+}
