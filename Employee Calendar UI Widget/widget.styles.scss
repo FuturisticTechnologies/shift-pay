@@ -400,6 +400,7 @@
 .shift-cell:focus { outline: none; }
 .shift-cell:focus-visible,
 .shift-popover button:focus-visible,
+.shift-summary__toggle:focus-visible,
 .shift-popover__textarea:focus-visible,
 .shift-widget__cal .shift-dropdown__item:focus-visible {
   outline: 3px solid #1D4ED8;
