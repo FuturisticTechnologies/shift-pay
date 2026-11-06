@@ -564,7 +564,7 @@ Two rules neither may break:
 .\testing\run-case.ps1 TC-SP-003     # or 'all'; -Headless, -NoOpen, -NoAuth
 ```
 
-- [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md) — **the single source of truth for what a case is.** 40 cases, 9 automated. The Word documents merge this definition with the run's JSON; nothing is retyped between them, so a document cannot claim an expected result the spec does not contain.
+- [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md) — **the single source of truth for what a case is.** 41 cases, 9 automated. The Word documents merge this definition with the run's JSON; nothing is retyped between them, so a document cannot claim an expected result the spec does not contain.
 - `testing/automation/` — Playwright: `lib/servicenow.ts` (Table API), `lib/shiftpay.ts` (selectors and date maths), `lib/evidence.ts`, `specs/shiftpay-cases.spec.ts`.
 - `testing/evidence-generator/` — Python; `branding.py` is the only file to touch for a rebrand.
 
