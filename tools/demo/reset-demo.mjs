@@ -65,11 +65,16 @@ export function makeCall(base, user, password, fetchImpl = fetch) {
   };
 }
 
-// Deletes the rows of one table. Returns the number deleted.
+// Deletes every row of one table, one page at a time, until a page comes back empty.
+// Returns the number deleted.
 export async function clearTable(call, table) {
-  const rows = (await call('GET', `/api/now/table/${table}?sysparm_fields=sys_id&sysparm_limit=200`)).result || [];
-  for (const row of rows) await call('DELETE', `/api/now/table/${table}/${row.sys_id}`);
-  return rows.length;
+  let deleted = 0;
+  for (;;) {
+    const rows = (await call('GET', `/api/now/table/${table}?sysparm_fields=sys_id&sysparm_limit=200`)).result || [];
+    if (rows.length === 0) return deleted;
+    for (const row of rows) await call('DELETE', `/api/now/table/${table}/${row.sys_id}`);
+    deleted += rows.length;
+  }
 }
 
 export async function applyBaseline(call, properties) {
