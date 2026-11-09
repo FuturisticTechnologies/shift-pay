@@ -299,7 +299,7 @@ api.controller = function ($scope, $element, $timeout) {
   function monthIdx(y, m) { return y * 12 + m; }
 
   function parseMonthOption(name) {
-    var m = /^(d{4})-(0[1-9]|1[0-2])$/.exec(String((c.options && c.options[name]) || '').trim());
+    var m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String((c.options && c.options[name]) || '').trim());
     return m ? monthIdx(Number(m[1]), Number(m[2]) - 1) : null;
   }
 
