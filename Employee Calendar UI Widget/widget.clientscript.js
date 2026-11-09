@@ -293,10 +293,42 @@ api.controller = function ($scope, $element, $timeout) {
     c.recalc();
   };
 
+  // ───── Month navigation ────────────────────────────────────────────────────
+  // A month is compared as year*12+month so the bounds are one number each.
+  // earliest_month / latest_month are 'YYYY-MM' strings; blank means no limit.
+  function monthIdx(y, m) { return y * 12 + m; }
+
+  function parseMonthOption(name) {
+    var m = /^(d{4})-(0[1-9]|1[0-2])$/.exec(String((c.options && c.options[name]) || '').trim());
+    return m ? monthIdx(Number(m[1]), Number(m[2]) - 1) : null;
+  }
+
+  c.minMonthIdx = parseMonthOption('earliest_month');
+  c.maxMonthIdx = parseMonthOption('latest_month');
+
+  c.monthInRange = function (y, m) {
+    var i = monthIdx(y, m);
+    return (c.minMonthIdx === null || i >= c.minMonthIdx) &&
+           (c.maxMonthIdx === null || i <= c.maxMonthIdx);
+  };
+
+  // Navigation is off while any request is in flight: a second click would fire a
+  // second loadMonth, and the two responses could land in either order.
+  c.navBusy = function () { return !!c.saving; };
+
+  c.canStep = function (delta) {
+    var i = monthIdx(c.year, c.month) + delta;
+    return !c.navBusy() && c.monthInRange(Math.floor(i / 12), ((i % 12) + 12) % 12);
+  };
+
   c.changeMonth = function (delta) {
-    var y = c.year, m = c.month + delta;
-    if (m < 0)  { m = 11; y--; }
-    if (m > 11) { m = 0;  y++; }
+    var i = monthIdx(c.year, c.month) + delta;
+    c.goToMonth(Math.floor(i / 12), ((i % 12) + 12) % 12);
+  };
+
+  c.goToMonth = function (y, m) {
+    if (c.navBusy() || !c.monthInRange(y, m)) return;
+    if (y === c.year && m === c.month) return;
     c.dismissToast();
     c.openCellKey = null;
     c.selected = {};
