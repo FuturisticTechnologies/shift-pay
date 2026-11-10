@@ -339,7 +339,16 @@ api.controller = function ($scope, $element, $timeout) {
     loadMonth(y, m);
   };
 
+  // True from the moment a month is requested until its response (or failure)
+  // lands; drives the skeleton grid. Cleared by the watch below because call()
+  // already clears c.saving on every outcome.
+  c.loadingMonth = false;
+  $scope.$watch(function () { return c.saving; }, function (busy) {
+    if (!busy) c.loadingMonth = false;
+  });
+
   function loadMonth(y, m) {
+    c.loadingMonth = true;
     call('loadError', { action: 'loadMonth', year: y, month: m }, function () { loadMonth(y, m); }, function (r) {
       c.saving       = false;
       c.data         = r.data;
@@ -354,6 +363,44 @@ api.controller = function ($scope, $element, $timeout) {
       c.refresh();
     });
   }
+
+  c.isCurrentMonth = function () {
+    var t = c.data && c.data.todayKey;
+    return !!t && Number(t.slice(0, 4)) === c.year && Number(t.slice(5, 7)) - 1 === c.month;
+  };
+
+  // "Today" uses the server's date, not the browser clock, so it agrees with the
+  // submission window and the highlighted cell.
+  c.goToday = function () {
+    var t = c.data.todayKey;
+    c.pickerOpen = false;
+    c.goToMonth(Number(t.slice(0, 4)), Number(t.slice(5, 7)) - 1);
+  };
+
+  // Month / year picker: a year stepper over twelve month buttons.
+  c.pickerOpen = false;
+  c.pickerYear = c.year;
+  c.shortMonths = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  c.togglePicker = function () {
+    if (c.navBusy()) return;
+    c.pickerOpen = !c.pickerOpen;
+    c.pickerYear = c.year;
+  };
+
+  c.stepPickerYear = function (delta) {
+    var y = c.pickerYear + delta;
+    // allow the step only if some month of that year is reachable
+    var any = false;
+    for (var m = 0; m < 12; m++) if (c.monthInRange(y, m)) any = true;
+    if (any) c.pickerYear = y;
+  };
+
+  c.pickMonth = function (m) {
+    if (!c.monthInRange(c.pickerYear, m)) return;
+    c.pickerOpen = false;
+    c.goToMonth(c.pickerYear, m);
+  };
 
   // ───── Bulk selection helpers ─────────────────────────────────────────────
   // Every helper works only on c.bulkDayKeys, so a day the server would refuse
