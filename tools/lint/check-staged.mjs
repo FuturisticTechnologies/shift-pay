@@ -28,7 +28,7 @@ function sourceFiles(all) {
   return listing.split('\0').filter(Boolean).filter(isSourcePath);
 }
 
-function contentOf(file, all) {
+function contentOf(file, all) { // worktree for --all, index for staged
   return all ? readFileSync(join(ROOT, file), 'utf8') : git(['show', `:${file}`]);
 }
 
