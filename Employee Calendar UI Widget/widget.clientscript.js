@@ -347,6 +347,27 @@ api.controller = function ($scope, $element, $timeout) {
     if (!busy) c.loadingMonth = false;
   });
 
+  // ?month=YYYY-MM is read once at boot and rewritten after every successful
+  // load, so a copied URL opens the same month. replaceState, not pushState:
+  // stepping through months should not fill the back button.
+  var MONTH_PARAM = 'month';
+
+  function monthFromUrl() {
+    try {
+      var v = new URLSearchParams(window.location.search).get(MONTH_PARAM);
+      var m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(v || '');
+      return m ? { y: Number(m[1]), m: Number(m[2]) - 1 } : null;
+    } catch (e) { return null; }
+  }
+
+  function syncUrl() {
+    try {
+      var p = new URLSearchParams(window.location.search);
+      p.set(MONTH_PARAM, c.year + '-' + (c.month < 9 ? '0' : '') + (c.month + 1));
+      window.history.replaceState(null, '', window.location.pathname + '?' + p.toString() + window.location.hash);
+    } catch (e) { /* history API blocked (sandboxed frame): the URL just stays as it was */ }
+  }
+
   function loadMonth(y, m) {
     c.loadingMonth = true;
     call('loadError', { action: 'loadMonth', year: y, month: m }, function () { loadMonth(y, m); }, function (r) {
@@ -361,6 +382,7 @@ api.controller = function ($scope, $element, $timeout) {
       buildShiftTypes(r.data.shiftCatalogue);
       patchMapsFromData();
       c.refresh();
+      syncUrl();
     });
   }
 
@@ -1375,6 +1397,15 @@ api.controller = function ($scope, $element, $timeout) {
 
   // ───── Boot ───────────────────────────────────────────────────────────────
   c.refresh();
+
+  // A deep link asks for a month other than the one the server rendered. Bounds
+  // still apply, so a link cannot reach past earliest_month / latest_month.
+  var linked = monthFromUrl();
+  if (linked && c.monthInRange(linked.y, linked.m) && (linked.y !== c.year || linked.m !== c.month)) {
+    $timeout(function () { c.goToMonth(linked.y, linked.m); });
+  } else {
+    syncUrl();
+  }
 
   // Focus the widget root so Esc keybinding works without an extra click
   $timeout(function () { $element[0].focus(); });
