@@ -100,3 +100,10 @@ describe('bad input', () => {
     assert.throws(() => check([shift('S1', '2026-09-01', '96.001')]), /at most 2 places/);
   });
 });
+
+describe('a holiday on a weekend', () => {
+  test('takes the holiday multiplier, not the weekend one and not both', () => {
+    const [r] = check([shift('S1', '2026-08-29', '192.00')], { holidays: [{ date: '2026-08-29' }] }).rows;
+    assert.deepEqual([r.premium_day, r.multiplier, r.expected_pay, r.status], ['HOLIDAY', '2.00', '192.00', 'OK']);
+  });
+});

@@ -46,10 +46,10 @@ const isWeekend = (date) => {
   return dow === 0 || dow === 6;
 };
 
-// v1: the weekend is tested before the holiday.
+// A public holiday is tested first, so one on a weekend takes the holiday multiplier only.
 export function premiumDay(date, holidays) {
-  if (isWeekend(date)) return 'WEEKEND';
-  return holidays.has(date) ? 'HOLIDAY' : 'WEEKDAY';
+  if (holidays.has(date)) return 'HOLIDAY';
+  return isWeekend(date) ? 'WEEKEND' : 'WEEKDAY';
 }
 
 // A multiplier is held in hundredths; it must be at least 1.00 so a premium never reduces pay.
