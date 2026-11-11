@@ -76,3 +76,68 @@ function group(file, bank) {
   }
   return [...entries.values()].sort((a, b) => a.date.localeCompare(b.date) || a.ref.localeCompare(b.ref));
 }
+
+export function reconcilePayments({ file, bank }) {
+  const lines = [];
+  const totals = new Map();
+  const of = (date) => {
+    if (!totals.has(date)) totals.set(date, newTotals(date));
+    return totals.get(date);
+  };
+
+  for (const e of group(file, bank)) {
+    const t = of(e.date);
+    const confirmed = e.bankRows.filter((b) => b.status === 'confirmed').map((b) => b.amount);
+    const failed = e.bankRows.filter((b) => b.status === 'failed');
+    t.confirmed_total += sum(confirmed);
+    const base = { pay_date: e.date, payment_ref: e.ref };
+
+    if (e.lines.length === 0) {
+      for (const b of e.bankRows) {
+        lines.push({ ...base, worker_id: '', file_amount: '', bank_amount: fromMinor(b.amount), bank_confirmations: b.status === 'confirmed' ? 1 : 0, status: 'UNEXPECTED_AT_BANK' });
+      }
+      t.unexpected_at_bank += sum(confirmed);
+      continue;
+    }
+
+    e.lines.forEach((l, i) => {
+      t.file_lines += 1;
+      t.file_total += l.amount;
+      const row = { ...base, worker_id: l.worker, file_amount: fromMinor(l.amount), bank_amount: '', bank_confirmations: confirmed.length, status: '' };
+      if (i > 0) {
+        row.status = 'DUPLICATE_IN_FILE';
+        t.duplicate_in_file -= l.amount;
+      } else if (confirmed.length === 0) {
+        row.status = failed.length ? 'FAILED' : 'MISSING_AT_BANK';
+        if (failed.length) t.failed -= l.amount;
+        else t.missing_at_bank -= l.amount;
+      } else {
+        row.bank_amount = fromMinor(sum(confirmed));
+        t.amount_mismatch += confirmed[0] - l.amount;
+        if (confirmed.length > 1) {
+          row.status = 'DUPLICATE_AT_BANK';
+          t.duplicate_at_bank += sum(confirmed) - confirmed[0];
+        } else {
+          row.status = confirmed[0] === l.amount ? 'MATCHED' : 'AMOUNT_MISMATCH';
+        }
+      }
+      lines.push(row);
+    });
+  }
+
+  const dates = [...totals.values()].sort((a, b) => a.pay_date.localeCompare(b.pay_date));
+  const all = newTotals('ALL');
+  for (const t of dates) for (const k of Object.keys(all)) if (k !== 'pay_date') all[k] += t[k];
+  const summary = [...dates, all].map((t) => {
+    const difference = t.confirmed_total - t.file_total;
+    const explained = t.missing_at_bank + t.failed + t.duplicate_in_file + t.duplicate_at_bank + t.unexpected_at_bank + t.amount_mismatch;
+    const out = { pay_date: t.pay_date, file_lines: t.file_lines };
+    for (const k of ['file_total', 'confirmed_total']) out[k] = fromMinor(t[k]);
+    out.difference = fromMinor(difference);
+    for (const k of ['missing_at_bank', 'failed', 'duplicate_in_file', 'duplicate_at_bank', 'unexpected_at_bank', 'amount_mismatch']) out[k] = fromMinor(t[k]);
+    out.unexplained = fromMinor(difference - explained);
+    out.totals_equal = difference === 0n ? 'Y' : 'N';
+    return out;
+  });
+  return { lines, summary };
+}
