@@ -158,3 +158,16 @@ node tools/analyst/payrun-exceptions.mjs \
 ```
 
 Writes `payrun-exceptions.csv` and `payrun-exceptions-by-run.csv`. `--above-hours` is required; `--leave` is optional. `payrun-exceptions-definitions.md` states how each verdict is reached.
+
+## Public holiday and weekend premium check (SP-277)
+
+`premium-check.mjs` identifies the shifts worked on public holidays and weekends, works out the pay the premium multiplier should give, and reports the underpaid and overpaid shifts with the total value of each.
+
+```
+node tools/analyst/premium-check.mjs \
+  --shifts tools/analyst/samples/premium-check/shifts.csv \
+  --holidays tools/analyst/samples/premium-check/holidays.csv \
+  --weekend-multiplier 1.5 --holiday-multiplier 2 --out-dir out
+```
+
+Writes `premium-check.csv` and `premium-summary.csv`. Both multipliers are required; `--tolerance` is optional. `premium-check-definitions.md` states how the expected pay is worked out.
