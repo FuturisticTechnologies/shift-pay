@@ -118,3 +118,48 @@ export function checkPremiums({ shifts, holidays, weekendMultiplier, holidayMult
   }));
   return { rows, summary };
 }
+
+const ROW_COLUMNS = [
+  'shift_id', 'worker_id', 'date', 'premium_day', 'hours', 'base_rate', 'multiplier', 'expected_pay',
+  'amount_paid', 'difference', 'status',
+];
+const SUMMARY_COLUMNS = ['premium_day', 'shifts', 'ok', 'underpaid', 'overpaid', 'underpaid_value', 'overpaid_value'];
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const missing = ['shifts', 'holidays', 'weekend-multiplier', 'holiday-multiplier', 'out-dir'].filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const read = (p) => parseCsv(readFileSync(p, 'utf8'));
+  const { rows, summary } = checkPremiums({
+    shifts: read(args.shifts),
+    holidays: read(args.holidays),
+    weekendMultiplier: args['weekend-multiplier'],
+    holidayMultiplier: args['holiday-multiplier'],
+    tolerance: args.tolerance,
+  });
+  mkdirSync(args['out-dir'], { recursive: true });
+  writeFileSync(join(args['out-dir'], 'premium-check.csv'), toCsv(rows, ROW_COLUMNS));
+  writeFileSync(join(args['out-dir'], 'premium-summary.csv'), toCsv(summary, SUMMARY_COLUMNS));
+  const all = summary[summary.length - 1];
+  console.log(`${all.shifts} shifts checked; ${all.underpaid} underpaid (${all.underpaid_value}), ${all.overpaid} overpaid (${all.overpaid_value}).`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`premium-check: ${err.message}`);
+    process.exit(2);
+  }
+}
