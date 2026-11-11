@@ -36,14 +36,43 @@
 
       <div class="shift-widget__monthnav">
         <button type="button" class="btn btn-link btn-sm"
-                ng-click="c.changeMonth(-1)" aria-label="Previous month">
-          <i class="fa fa-chevron-left"></i>
+                ng-click="c.changeMonth(-1)" ng-disabled="!c.canStep(-1)"
+                aria-label="Previous month">
+          <i class="fa fa-chevron-left" aria-hidden="true"></i>
         </button>
-        <span class="shift-widget__monthlabel">{{c.monthLabel}}</span>
+        <button type="button" class="shift-widget__monthlabel shift-widget__monthbtn"
+                ng-click="c.togglePicker()" ng-disabled="c.navBusy()"
+                aria-haspopup="true" aria-expanded="{{c.pickerOpen ? 'true' : 'false'}}">
+          {{c.monthLabel}} <i class="fa fa-caret-down" aria-hidden="true"></i>
+        </button>
         <button type="button" class="btn btn-link btn-sm"
-                ng-click="c.changeMonth(1)" aria-label="Next month">
-          <i class="fa fa-chevron-right"></i>
+                ng-click="c.changeMonth(1)" ng-disabled="!c.canStep(1)"
+                aria-label="Next month">
+          <i class="fa fa-chevron-right" aria-hidden="true"></i>
         </button>
+        <button type="button" class="btn btn-default btn-sm shift-widget__today"
+                ng-click="c.goToday()"
+                ng-disabled="c.navBusy() || c.isCurrentMonth() || !c.monthInRange(+c.data.todayKey.slice(0, 4), +c.data.todayKey.slice(5, 7) - 1)">
+          Today
+        </button>
+
+        <!-- Month / year picker -->
+        <div class="shift-monthpicker" ng-if="c.pickerOpen" role="dialog" aria-label="Choose month">
+          <div class="shift-monthpicker__year">
+            <button type="button" class="btn btn-link btn-sm" ng-click="c.stepPickerYear(-1)"
+                    aria-label="Previous year"><i class="fa fa-chevron-left" aria-hidden="true"></i></button>
+            <span ng-bind="c.pickerYear"></span>
+            <button type="button" class="btn btn-link btn-sm" ng-click="c.stepPickerYear(1)"
+                    aria-label="Next year"><i class="fa fa-chevron-right" aria-hidden="true"></i></button>
+          </div>
+          <div class="shift-monthpicker__months">
+            <button type="button" class="shift-monthpicker__month"
+                    ng-repeat="name in c.shortMonths track by $index"
+                    ng-class="{'shift-monthpicker__month--current': c.pickerYear === c.year && $index === c.month}"
+                    ng-disabled="!c.monthInRange(c.pickerYear, $index)"
+                    ng-click="c.pickMonth($index)" ng-bind="name"></button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -204,7 +233,12 @@
              ng-bind="d"></div>
       </div>
 
-      <div class="shift-cal__gridwrap">
+      <!-- Skeleton while a month is loading; the real grid stays in the DOM (hidden)
+           so its touch listeners survive -->
+      <div class="shift-skeleton" ng-if="c.loadingMonth" role="status" aria-label="Loading month">
+        <div class="shift-skeleton__cell" ng-repeat="n in [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34] track by $index"></div>
+      </div>
+      <div class="shift-cal__gridwrap" ng-hide="c.loadingMonth">
       <div class="shift-cal__grid" role="grid"
            aria-label="{{c.monthLabel}} shift calendar"
            ng-attr-aria-multiselectable="{{c.bulkMode ? 'true' : undefined}}">
