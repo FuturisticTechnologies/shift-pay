@@ -168,6 +168,25 @@
   border: 1px solid var(--shift-border);
   border-radius: 6px;
   padding: 2px;
+  position: relative; /* the month picker hangs off this */
+}
+.shift-widget__monthbtn {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: var(--shift-text);
+}
+.shift-widget__monthbtn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.shift-widget__monthbtn:focus-visible,
+.shift-widget__today:focus-visible {
+  outline: 3px solid #1D4ED8;
+  outline-offset: 1px;
+}
+.shift-widget__today {
+  margin-left: 2px;
 }
 .shift-widget__monthlabel {
   font-size: 13px;
@@ -175,6 +194,82 @@
   min-width: 130px;
   text-align: center;
   padding: 0 8px;
+}
+
+/* =========================================================
+   Month picker
+   ========================================================= */
+.shift-monthpicker {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: 232px;
+  padding: 10px;
+  background: var(--shift-surface);
+  border: 1px solid var(--shift-border);
+  border-radius: var(--shift-radius);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+}
+.shift-monthpicker__year {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+.shift-monthpicker__months {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.shift-monthpicker__month {
+  padding: 8px 0;
+  background: var(--shift-bg-subtle);
+  border: 1px solid var(--shift-border);
+  border-radius: var(--shift-radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.shift-monthpicker__month:hover:not(:disabled) {
+  border-color: #94A3B8;
+}
+.shift-monthpicker__month:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.shift-monthpicker__month--current {
+  background: var(--shift-text);
+  color: #fff;
+  border-color: var(--shift-text);
+}
+.shift-monthpicker__month:focus-visible {
+  outline: 3px solid #1D4ED8;
+  outline-offset: 1px;
+}
+
+/* =========================================================
+   Loading skeleton (same 7-column geometry as the grid)
+   ========================================================= */
+.shift-skeleton {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.shift-skeleton__cell {
+  height: 78px;
+  border-radius: var(--shift-radius);
+  background: linear-gradient(90deg, #EEF2F7 25%, #F8FAFC 50%, #EEF2F7 75%);
+  background-size: 200% 100%;
+  animation: shiftShimmer 1.2s linear infinite;
+}
+@keyframes shiftShimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shift-skeleton__cell { animation: none; }
 }
 
 /* =========================================================
@@ -1113,6 +1208,17 @@
   .shift-cal__grid,
   .shift-cal__weekheader {
     gap: 2px;
+  }
+  .shift-skeleton {
+    gap: 2px;
+  }
+  .shift-skeleton__cell {
+    height: 56px;
+  }
+  .shift-monthpicker {
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
   }
   .shift-cell {
     min-height: 48px;
