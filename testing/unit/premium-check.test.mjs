@@ -70,3 +70,33 @@ describe('multipliers', () => {
     assert.throws(() => parseMultiplier('0.5', 'weekendMultiplier'), /below 1\.00/);
   });
 });
+
+describe('tolerance', () => {
+  test('a difference within the tolerance is OK, one beyond it is not', () => {
+    assert.equal(check([shift('S1', '2026-09-01', '96.01')], { tolerance: '0.01' }).rows[0].status, 'OK');
+    assert.equal(check([shift('S1', '2026-09-01', '96.02')], { tolerance: '0.01' }).rows[0].status, 'OVERPAID');
+    assert.equal(check([shift('S1', '2026-09-01', '95.98')], { tolerance: '0.01' }).rows[0].status, 'UNDERPAID');
+  });
+
+  test('is exact when none is given', () => {
+    assert.equal(check([shift('S1', '2026-09-01', '96.01')]).rows[0].status, 'OVERPAID');
+  });
+
+  test('may not be negative', () => {
+    assert.throws(() => check([], { tolerance: '-0.01' }), /tolerance must not be negative/);
+  });
+});
+
+describe('bad input', () => {
+  test('a shift date that is not a date', () => {
+    assert.throws(() => check([shift('S1', '29/08/2026', '1.00')]), /not a date/);
+  });
+
+  test('a holiday that is not a date', () => {
+    assert.throws(() => check([], { holidays: [{ date: 'Christmas' }] }), /holiday date "Christmas"/);
+  });
+
+  test('an amount with more than two places', () => {
+    assert.throws(() => check([shift('S1', '2026-09-01', '96.001')]), /at most 2 places/);
+  });
+});
