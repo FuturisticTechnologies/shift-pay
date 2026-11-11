@@ -1,0 +1,39 @@
+/**
+ * SP-278 — Payment files matched line by line against the bank confirmations.
+ *
+ * Every line of each payment file is matched with the bank confirmation for the same pay
+ * date and payment reference. Missing, failed and duplicated payments are reported, and
+ * for each pay date the file total is compared with the confirmed total, with the
+ * difference broken down into its causes. Read-only; it takes CSV extracts and writes CSV.
+ *
+ * The payment file and the bank confirmations are not in the repository, so both are inputs.
+ *
+ * Inputs (UTF-8 CSV, header row; dates YYYY-MM-DD; amounts are decimals, at most 2 places):
+ *   payment-file.csv        pay_date, payment_ref, worker_id, amount
+ *   bank-confirmations.csv  pay_date, payment_ref, status, amount
+ *                           status is confirmed or failed.
+ *
+ * A payment is identified by pay_date and payment_ref together.
+ *
+ * Line statuses:
+ *   MATCHED             one confirmation, same amount.
+ *   AMOUNT_MISMATCH     one confirmation, different amount.
+ *   FAILED              the bank reports the payment failed and nothing was confirmed.
+ *   MISSING_AT_BANK     no bank record at all.
+ *   DUPLICATE_AT_BANK   the bank confirmed the payment more than once.
+ *   DUPLICATE_IN_FILE   the file lists the same payment again; the first line is the one matched.
+ *   UNEXPECTED_AT_BANK  a bank record with no line in the file.
+ *
+ * Usage:
+ *   node tools/analyst/payment-reconcile.mjs --payment-file payment-file.csv \
+ *     --bank bank-confirmations.csv --out-dir out
+ */
+
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parseCsv, toCsv } from './unlogged-days.mjs';
+import { toMinor, fromMinor } from './export-reconcile.mjs';
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const BANK_STATUSES = ['confirmed', 'failed'];
