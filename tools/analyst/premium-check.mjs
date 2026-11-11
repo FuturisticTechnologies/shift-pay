@@ -64,3 +64,57 @@ export function parseMultiplier(value, name) {
 
 // rate (minor) x hours (hundredths) x multiplier (hundredths), back to minor units, half up.
 export const expectedPay = (rate, hours, multiplier) => (rate * hours * multiplier + 5000n) / 10000n;
+
+export function checkPremiums({ shifts, holidays, weekendMultiplier, holidayMultiplier, tolerance = '0.00' }) {
+  const weekend = parseMultiplier(weekendMultiplier, 'weekendMultiplier');
+  const holiday = parseMultiplier(holidayMultiplier, 'holidayMultiplier');
+  const tol = toMinor(tolerance);
+  if (tol < 0n) throw new Error('tolerance must not be negative');
+  const holidaySet = new Set(holidays.map((h) => {
+    checkDate(h.date, 'holiday date');
+    return h.date;
+  }));
+  const multiplierOf = { WEEKDAY: 100n, WEEKEND: weekend, HOLIDAY: holiday };
+
+  const rows = shifts.map((s) => {
+    checkDate(s.date, `shift ${s.shift_id} date`);
+    const day = premiumDay(s.date, holidaySet);
+    const rate = toMinor(s.base_rate);
+    const hours = toMinor(s.hours);
+    const paid = toMinor(s.amount_paid);
+    const expected = expectedPay(rate, hours, multiplierOf[day]);
+    const diff = paid - expected;
+    const within = diff <= tol && diff >= -tol;
+    return {
+      shift_id: s.shift_id,
+      worker_id: s.worker_id,
+      date: s.date,
+      premium_day: day,
+      hours: fromMinor(hours),
+      base_rate: fromMinor(rate),
+      multiplier: fromMinor(multiplierOf[day]),
+      expected_pay: fromMinor(expected),
+      amount_paid: fromMinor(paid),
+      difference: fromMinor(diff),
+      status: within ? 'OK' : diff < 0n ? 'UNDERPAID' : 'OVERPAID',
+    };
+  });
+
+  const byDay = new Map(['HOLIDAY', 'WEEKEND', 'WEEKDAY'].map((d) => [d, {
+    premium_day: d, shifts: 0, ok: 0, underpaid: 0, overpaid: 0, underpaid_value: 0n, overpaid_value: 0n,
+  }]));
+  const all = { premium_day: 'ALL', shifts: 0, ok: 0, underpaid: 0, overpaid: 0, underpaid_value: 0n, overpaid_value: 0n };
+  for (const r of rows) {
+    const diff = toMinor(r.difference);
+    for (const s of [byDay.get(r.premium_day), all]) {
+      s.shifts += 1;
+      if (r.status === 'OK') s.ok += 1;
+      else if (r.status === 'UNDERPAID') { s.underpaid += 1; s.underpaid_value -= diff; }
+      else { s.overpaid += 1; s.overpaid_value += diff; }
+    }
+  }
+  const summary = [...byDay.values(), all].map((s) => ({
+    ...s, underpaid_value: fromMinor(s.underpaid_value), overpaid_value: fromMinor(s.overpaid_value),
+  }));
+  return { rows, summary };
+}
