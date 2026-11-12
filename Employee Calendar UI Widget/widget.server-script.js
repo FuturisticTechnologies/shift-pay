@@ -161,6 +161,10 @@
       if (bDates.length) recomputeAggregates(bDates);
     }
 
+    else if (action === 'copyPreviousMonth') {
+      copyPreviousMonth(data.year, data.month);
+    }
+
     else if (action === 'submitMonth') {
       submitMonth(inp.year, inp.month);
     }
@@ -302,6 +306,47 @@
     gr.addQuery('u_date', date);
     gr.query();
     while (gr.next()) gr.deleteRecord();
+  }
+
+  /**
+   * Last month's roster, offered as a starting point for a stable rotation.
+   *
+   * The pattern is copied by weekday number — the 1st of last month lands on the
+   * 1st of this one — and only onto days that are still empty, so a day the
+   * employee has already logged is never overwritten. Two gates, both the same
+   * ones bulkSave already applies, and both enforced here because this action is
+   * callable from the browser with any payload:
+   *   isAllowedOn   the shift must be legal for THIS user on THIS date. A
+   *                 Saturday pattern does not become legal just because the 1st
+   *                 falls on a Monday this month.
+   *   blocksBulk    grants_co and consumes_co stay out. Copying either would
+   *                 mint or spend CO rights across a month without the per-day
+   *                 check those shifts exist to force.
+   * A day that fails either gate is skipped, not failed: the rest of the pattern
+   * is still a useful starting point, and the skipped days stay blank for the
+   * employee to log by hand.
+   */
+  function copyPreviousMonth(y, m) {
+    var srcY = y, srcM = m - 1;
+    if (srcM < 0) { srcM = 11; srcY--; }
+    var source = readMonthEntries(srcY, srcM);
+    var target = readMonthEntries(y, m);
+    var written = [];
+    var dim = daysInMonth(y, m);
+    var srcDim = daysInMonth(srcY, srcM);
+
+    for (var d = 1; d <= dim && d <= srcDim; d++) {
+      var srcKey = srcY + '-' + pad(srcM + 1) + '-' + pad(d);
+      var dstKey = y    + '-' + pad(m + 1)    + '-' + pad(d);
+      var shift  = source[srcKey];
+      if (!shift || target[dstKey]) continue;
+      if (!isValidShift(shift)) continue;
+      if (ENTITLEMENTS.blocksBulk(shift)) continue;
+      if (!RULES.isAllowedOn(dstKey, shift)) continue;
+      upsertDay(dstKey, shift, null);
+      written.push(dstKey);
+    }
+    if (written.length) recomputeAggregates(written);
   }
 
   function submitMonth(y, m) {
