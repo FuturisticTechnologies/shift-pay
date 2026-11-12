@@ -68,3 +68,36 @@ describe('delay causes', () => {
     ]);
   });
 });
+
+describe('rules', () => {
+  test('an invalid regular expression stops the run and names the field', () => {
+    assert.throws(() => loadRules({ fields: { tax_code: { pattern: '(' } } }), /rule for tax_code/);
+  });
+
+  test('a rule with neither a pattern nor positive_amount', () => {
+    assert.throws(() => loadRules({ fields: { tax_code: {} } }), /needs a "pattern" or "positive_amount"/);
+  });
+
+  test('no fields at all', () => {
+    assert.throws(() => loadRules({}), /at least one field/);
+  });
+});
+
+describe('inputs that stop the run', () => {
+  test('a month that is not YYYY-MM', () => {
+    assert.throws(() => report([worker('W1', { onboarded_month: 'July' })]), /not YYYY-MM/);
+  });
+
+  test('a rule for a column the extract does not have', () => {
+    const { bank_account, ...rest } = worker('W1');
+    assert.throws(() => report([rest]), /no column "bank_account"/);
+  });
+
+  test('a delay naming a field that is not checked', () => {
+    assert.throws(() => report([worker('W1')], [{ worker_id: 'W1', field: 'shoe_size', days_delayed: '3' }]), /not a checked field/);
+  });
+
+  test('days delayed that is not a whole number', () => {
+    assert.throws(() => report([worker('W1')], [{ worker_id: 'W1', field: 'tax_code', days_delayed: '2.5' }]), /not a whole number/);
+  });
+});
