@@ -141,3 +141,42 @@ export function reconcilePayments({ file, bank }) {
   });
   return { lines, summary };
 }
+
+const LINE_COLUMNS = ['pay_date', 'payment_ref', 'worker_id', 'file_amount', 'bank_amount', 'bank_confirmations', 'status'];
+const TOTAL_COLUMNS = [
+  'pay_date', 'file_lines', 'file_total', 'confirmed_total', 'difference', 'missing_at_bank', 'failed',
+  'duplicate_in_file', 'duplicate_at_bank', 'unexpected_at_bank', 'amount_mismatch', 'unexplained', 'totals_equal',
+];
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const missing = ['payment-file', 'bank', 'out-dir'].filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const read = (p) => parseCsv(readFileSync(p, 'utf8'));
+  const { lines, summary } = reconcilePayments({ file: read(args['payment-file']), bank: read(args.bank) });
+  mkdirSync(args['out-dir'], { recursive: true });
+  writeFileSync(join(args['out-dir'], 'payment-lines.csv'), toCsv(lines, LINE_COLUMNS));
+  writeFileSync(join(args['out-dir'], 'payment-totals.csv'), toCsv(summary, TOTAL_COLUMNS));
+  const all = summary[summary.length - 1];
+  console.log(`${lines.length} lines; file total ${all.file_total}, confirmed total ${all.confirmed_total}, unexplained ${all.unexplained}.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`payment-reconcile: ${err.message}`);
+    process.exit(2);
+  }
+}
