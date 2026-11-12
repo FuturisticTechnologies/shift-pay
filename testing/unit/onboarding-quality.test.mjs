@@ -101,3 +101,18 @@ describe('inputs that stop the run', () => {
     assert.throws(() => report([worker('W1')], [{ worker_id: 'W1', field: 'tax_code', days_delayed: '2.5' }]), /not a whole number/);
   });
 });
+
+describe('placeholders', () => {
+  test('N/A, TBC and the like are missing, not invalid', () => {
+    const tax = RULES.get('tax_code');
+    assert.deepEqual(['N/A', 'tbc', 'NULL', '-', 'Unknown'].map((v) => checkValue(v, tax)), Array(5).fill('MISSING'));
+  });
+
+  test('a placeholder in a pay rate is missing too', () => {
+    assert.equal(checkValue('TBC', RULES.get('pay_rate')), 'MISSING');
+  });
+
+  test('a real value that merely contains a placeholder is judged by its rule', () => {
+    assert.equal(checkValue('NA1', RULES.get('tax_code')), 'INVALID');
+  });
+});

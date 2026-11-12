@@ -40,8 +40,9 @@ import { toMinor, fromMinor } from './export-reconcile.mjs';
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
-// v1: a field is missing only when it is blank.
-const isMissing = (value) => value === '';
+// A blank or a placeholder is missing: a worker with "N/A" as a tax code has no tax code.
+const PLACEHOLDERS = new Set(['n/a', 'na', 'null', 'none', 'tbc', 'tba', 'unknown', '-', '?']);
+const isMissing = (value) => value === '' || PLACEHOLDERS.has(value.toLowerCase());
 
 export function loadRules(json) {
   const fields = json && json.fields;
