@@ -107,5 +107,21 @@
     "default": "x_1995110_shift_0_shift_day_change",
     "hint": "Table name. Audit rows written when a manager corrects a day; read-only here, to show the employee their own corrections.",
     "section": "Data"
+  },
+  {
+    "name": "earliest_month",
+    "label": "Earliest navigable month",
+    "type": "string",
+    "default": "",
+    "hint": "YYYY-MM, for example 2026-01. The month arrows, picker, Today button and ?month= link will not go earlier. Blank means no limit. Navigation only: it does not change what the server will accept.",
+    "section": "Behaviour"
+  },
+  {
+    "name": "latest_month",
+    "label": "Latest navigable month",
+    "type": "string",
+    "default": "",
+    "hint": "YYYY-MM, for example 2027-03. Nothing navigates later. Blank means no limit. Navigation only: it does not change what the server will accept.",
+    "section": "Behaviour"
   }
 ]
