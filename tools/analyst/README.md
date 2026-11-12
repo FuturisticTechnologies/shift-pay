@@ -171,3 +171,15 @@ node tools/analyst/premium-check.mjs \
 ```
 
 Writes `premium-check.csv` and `premium-summary.csv`. Both multipliers are required; `--tolerance` is optional. `premium-check-definitions.md` states how the expected pay is worked out.
+
+## Payment file against bank confirmations (SP-278)
+
+`payment-reconcile.mjs` matches every line of a payment file with the bank confirmation for the same pay date and reference, reports missing, failed and duplicated payments, and checks that the file total equals the confirmed total, breaking any difference into its causes.
+
+```
+node tools/analyst/payment-reconcile.mjs \
+  --payment-file tools/analyst/samples/payment-reconcile/payment-file.csv \
+  --bank tools/analyst/samples/payment-reconcile/bank-confirmations.csv --out-dir out
+```
+
+Writes `payment-lines.csv` and `payment-totals.csv`. `unexplained` in the totals should be `0.00`. `payment-reconcile-definitions.md` states how lines and totals are matched.
