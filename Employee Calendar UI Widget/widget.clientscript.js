@@ -950,6 +950,7 @@ api.controller = function ($scope, $element, $timeout) {
   c.onKeydown = function ($event) {
     if ($event.key === 'Escape') {
       if (c.dropdownOpen)      { c.dropdownOpen = false; }
+      else if (c.pickerOpen)   { c.pickerOpen = false; }
       else if (c.legendOpen)   { c.legendOpen = false; }
       else if (c.bulkMode)     { c.exitBulk(); }
       else if (c.openCellKey)  { c.closePopover(); }
