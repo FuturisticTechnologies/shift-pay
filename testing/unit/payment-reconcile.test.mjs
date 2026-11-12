@@ -104,3 +104,10 @@ describe('bad input', () => {
     assert.throws(() => run([line('P1', '1.005')], []), /at most 2 places/);
   });
 });
+
+describe('the confirmed total', () => {
+  test('counts confirmed records only, whatever the failed ones carry', () => {
+    const [d] = run([line('P1', '100.00'), line('P2', '75.00')], [bank('P1', '100.00'), bank('P2', '75.00', 'failed')]).summary;
+    assert.deepEqual([d.file_total, d.confirmed_total, d.failed, d.totals_equal], ['175.00', '100.00', '-75.00', 'N']);
+  });
+});
