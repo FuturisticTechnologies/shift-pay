@@ -137,3 +137,45 @@ export function buildOnboardingReport({ workers, rules, delays = [] }) {
     .sort((a, b) => b.delayed_workers - a.delayed_workers || b.total_days_delayed - a.total_days_delayed || a.field.localeCompare(b.field));
   return { completeness, errors, delayCauses };
 }
+
+const COMPLETENESS_COLUMNS = ['month', 'field', 'workers', 'missing', 'invalid', 'complete', 'completeness_pct'];
+const ERROR_COLUMNS = ['worker_id', 'onboarded_month', 'field', 'problem'];
+const DELAY_COLUMNS = ['field', 'delayed_workers', 'total_days_delayed', 'average_days', 'with_data_problem'];
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const missing = ['workers', 'rules', 'out-dir'].filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const read = (p) => parseCsv(readFileSync(p, 'utf8'));
+  const report = buildOnboardingReport({
+    workers: read(args.workers),
+    rules: loadRules(JSON.parse(readFileSync(args.rules, 'utf8'))),
+    delays: args.delays && existsSync(args.delays) ? read(args.delays) : [],
+  });
+  mkdirSync(args['out-dir'], { recursive: true });
+  const out = (name, rows, cols) => writeFileSync(join(args['out-dir'], name), toCsv(rows, cols));
+  out('onboarding-completeness.csv', report.completeness, COMPLETENESS_COLUMNS);
+  out('onboarding-errors.csv', report.errors, ERROR_COLUMNS);
+  out('onboarding-delay-causes.csv', report.delayCauses, DELAY_COLUMNS);
+  console.log(`${report.errors.length} field problems across the onboarded workers.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`onboarding-quality: ${err.message}`);
+    process.exit(2);
+  }
+}
