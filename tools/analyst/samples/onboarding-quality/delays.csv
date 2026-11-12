@@ -1,0 +1,7 @@
+worker_id,field,days_delayed
+W02,tax_code,7
+W03,bank_account,5
+W09,bank_account,10
+W06,tax_code,3
+W07,pay_rate,4
+W10,sort_code,2
