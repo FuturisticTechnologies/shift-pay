@@ -79,3 +79,61 @@ export function checkValue(value, rule) {
 
 // Percentage to two places, half up, as text.
 const pct = (n, d) => fromMinor(BigInt(Math.floor((n * 20000 + d) / (2 * d))));
+
+export function buildOnboardingReport({ workers, rules, delays = [] }) {
+  const fields = [...rules.keys()];
+  const errors = [];
+  const cells = new Map(); // `${month}|${field}` -> { workers, missing, invalid }
+  const cell = (month, field) => {
+    const k = `${month}|${field}`;
+    if (!cells.has(k)) cells.set(k, { month, field, workers: 0, missing: 0, invalid: 0 });
+    return cells.get(k);
+  };
+
+  const flagged = new Set(); // `${worker}|${field}` with a problem
+  for (const w of workers) {
+    if (!MONTH_RE.test(w.onboarded_month)) {
+      throw new Error(`worker ${w.worker_id}: onboarded_month "${w.onboarded_month}" is not YYYY-MM`);
+    }
+    for (const field of fields) {
+      if (!(field in w)) throw new Error(`workers.csv has no column "${field}", which rules.json checks`);
+      const result = checkValue(w[field], rules.get(field));
+      for (const c of [cell(w.onboarded_month, field), cell('ALL', field)]) {
+        c.workers += 1;
+        if (result === 'MISSING') c.missing += 1;
+        if (result === 'INVALID') c.invalid += 1;
+      }
+      if (result !== 'OK') {
+        errors.push({ worker_id: w.worker_id, onboarded_month: w.onboarded_month, field, problem: result });
+        flagged.add(`${w.worker_id}|${field}`);
+      }
+    }
+  }
+
+  const completeness = [...cells.values()]
+    .sort((a, b) => (a.month === 'ALL') - (b.month === 'ALL') || a.month.localeCompare(b.month) || fields.indexOf(a.field) - fields.indexOf(b.field))
+    .map((c) => {
+      const complete = c.workers - c.missing - c.invalid;
+      return { month: c.month, field: c.field, workers: c.workers, missing: c.missing, invalid: c.invalid, complete, completeness_pct: pct(complete, c.workers) };
+    });
+  errors.sort((a, b) => a.onboarded_month.localeCompare(b.onboarded_month) || a.worker_id.localeCompare(b.worker_id) || fields.indexOf(a.field) - fields.indexOf(b.field));
+
+  const byField = new Map();
+  for (const d of delays) {
+    if (!rules.has(d.field)) throw new Error(`delay for worker ${d.worker_id}: "${d.field}" is not a checked field`);
+    if (!/^\d+$/.test(d.days_delayed)) throw new Error(`delay for worker ${d.worker_id}: days_delayed "${d.days_delayed}" is not a whole number`);
+    if (!byField.has(d.field)) byField.set(d.field, { field: d.field, delayed_workers: new Set(), days: 0, with_data_problem: new Set() });
+    const f = byField.get(d.field);
+    f.delayed_workers.add(d.worker_id);
+    f.days += Number(d.days_delayed);
+    if (flagged.has(`${d.worker_id}|${d.field}`)) f.with_data_problem.add(d.worker_id);
+  }
+  const delayCauses = [...byField.values()]
+    .map((f) => ({
+      field: f.field, delayed_workers: f.delayed_workers.size, total_days_delayed: f.days,
+      average_days: fromMinor(BigInt(Math.floor((f.days * 200 + f.delayed_workers.size) / (2 * f.delayed_workers.size)))),
+      with_data_problem: f.with_data_problem.size,
+    }))
+    .sort((a, b) => b.delayed_workers - a.delayed_workers || b.total_days_delayed - a.total_days_delayed || a.field.localeCompare(b.field));
+  return { completeness, errors, delayCauses };
+}
