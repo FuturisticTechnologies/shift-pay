@@ -58,3 +58,49 @@ describe('date totals', () => {
     assert.deepEqual([d.difference, d.missing_at_bank, d.unexplained, d.totals_equal], ['-50.00', '-50.00', '0.00', 'N']);
   });
 });
+
+describe('the difference is always fully explained', () => {
+  test('every cause at once leaves nothing unexplained', () => {
+    const { summary } = run(
+      [line('P1', '100.00'), line('P2', '200.00'), line('P3', '300.00'), line('P4', '400.00'), line('P5', '500.00'), line('P5', '500.00')],
+      [bank('P1', '90.00'), bank('P2', '200.00'), bank('P2', '200.00'), bank('P3', '300.00', 'failed'), bank('P5', '500.00'), bank('P8', '70.00')],
+    );
+    const [d] = summary;
+    assert.equal(d.file_total, '2000.00');
+    assert.equal(d.confirmed_total, '1060.00');
+    assert.deepEqual(
+      [d.amount_mismatch, d.duplicate_at_bank, d.failed, d.missing_at_bank, d.duplicate_in_file, d.unexpected_at_bank],
+      ['-10.00', '200.00', '-300.00', '-400.00', '-500.00', '70.00'],
+    );
+    assert.equal(d.unexplained, '0.00');
+  });
+
+  test('a failed bank record is not part of the confirmed total', () => {
+    const [d] = run([line('P1', '100.00')], [bank('P1', '100.00', 'failed')]).summary;
+    assert.equal(d.confirmed_total, '0.00');
+    assert.equal(d.unexplained, '0.00');
+  });
+
+  test('ALL adds up the pay dates', () => {
+    const { summary } = run([line('P1', '100.00'), line('P2', '50.00', 'W2', '2026-10-30')], [bank('P1', '100.00'), bank('P2', '50.00', 'confirmed', '2026-10-30')]);
+    assert.deepEqual(summary.map((s) => [s.pay_date, s.file_total]), [[D, '100.00'], ['2026-10-30', '50.00'], ['ALL', '150.00']]);
+  });
+});
+
+describe('bad input', () => {
+  test('a bank status that is neither confirmed nor failed', () => {
+    assert.throws(() => run([], [bank('P1', '1.00', 'pending')]), /status "pending"/);
+  });
+
+  test('a blank payment reference', () => {
+    assert.throws(() => run([line('', '1.00')], []), /payment_ref is blank/);
+  });
+
+  test('a pay date that is not a date', () => {
+    assert.throws(() => run([line('P1', '1.00', 'W1', '25/09/2026')], []), /not a date/);
+  });
+
+  test('an amount with more than two places', () => {
+    assert.throws(() => run([line('P1', '1.005')], []), /at most 2 places/);
+  });
+});
