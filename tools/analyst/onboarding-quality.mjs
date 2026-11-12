@@ -39,3 +39,43 @@ import { parseCsv, toCsv } from './unlogged-days.mjs';
 import { toMinor, fromMinor } from './export-reconcile.mjs';
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+// v1: a field is missing only when it is blank.
+const isMissing = (value) => value === '';
+
+export function loadRules(json) {
+  const fields = json && json.fields;
+  if (!fields || typeof fields !== 'object' || Object.keys(fields).length === 0) {
+    throw new Error('rules.json must have a "fields" object naming at least one field');
+  }
+  const rules = new Map();
+  for (const [name, spec] of Object.entries(fields)) {
+    if (spec.pattern !== undefined) {
+      try {
+        rules.set(name, { name, pattern: new RegExp(spec.pattern) });
+      } catch {
+        throw new Error(`rule for ${name}: "${spec.pattern}" is not a valid regular expression`);
+      }
+    } else if (spec.positive_amount === true) {
+      rules.set(name, { name, positiveAmount: true });
+    } else {
+      throw new Error(`rule for ${name} needs a "pattern" or "positive_amount": true`);
+    }
+  }
+  return rules;
+}
+
+export function checkValue(value, rule) {
+  if (isMissing(value)) return 'MISSING';
+  if (rule.positiveAmount) {
+    try {
+      return toMinor(value) > 0n ? 'OK' : 'INVALID';
+    } catch {
+      return 'INVALID';
+    }
+  }
+  return rule.pattern.test(value) ? 'OK' : 'INVALID';
+}
+
+// Percentage to two places, half up, as text.
+const pct = (n, d) => fromMinor(BigInt(Math.floor((n * 20000 + d) / (2 * d))));
