@@ -1,0 +1,4 @@
+pay_date,file_lines,file_total,confirmed_total,difference,missing_at_bank,failed,duplicate_in_file,duplicate_at_bank,unexpected_at_bank,amount_mismatch,unexplained,totals_equal
+2026-09-25,8,7150.00,6090.00,-1060.00,-800.00,-1000.00,-500.00,950.00,300.00,-10.00,0.00,N
+2026-10-30,2,2700.00,2700.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,0.00,Y
+ALL,10,9850.00,8790.00,-1060.00,-800.00,-1000.00,-500.00,950.00,300.00,-10.00,0.00,N
