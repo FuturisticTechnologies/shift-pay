@@ -93,3 +93,21 @@ describe('inputs that stop the run', () => {
     assert.throws(() => run([row('A', '2026-07', '1', '1.005')], []), /at most 2 places/);
   });
 });
+
+describe('ranking by the size of the variance', () => {
+  test('a large underspend outranks a small overspend', () => {
+    const { siteRows } = run(
+      [row('SMALL', '2026-07', '1010', '12.00'), row('BIG', '2026-07', '800', '12.00'), row('MID', '2026-07', '1050', '12.00')],
+      [row('SMALL', '2026-07', '1000', '12.00'), row('BIG', '2026-07', '1000', '12.00'), row('MID', '2026-07', '1000', '12.00')],
+    );
+    assert.deepEqual(siteRows.map((s) => [s.rank, s.site, s.direction]), [[1, 'BIG', 'UNDER'], [2, 'MID', 'OVER'], [3, 'SMALL', 'OVER']]);
+  });
+
+  test('equal sizes are ordered by site name', () => {
+    const { siteRows } = run(
+      [row('B', '2026-07', '1010', '12.00'), row('A', '2026-07', '990', '12.00')],
+      [row('B', '2026-07', '1000', '12.00'), row('A', '2026-07', '1000', '12.00')],
+    );
+    assert.deepEqual(siteRows.map((s) => s.site), ['A', 'B']);
+  });
+});

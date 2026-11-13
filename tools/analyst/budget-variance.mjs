@@ -101,8 +101,9 @@ export function buildVariance({ actuals, budget }) {
     const s = bySite.get(r.site);
     for (const k of ['budgetCost', 'actualCost', 'total', 'hoursEffect', 'rateEffect', 'overtimeEffect']) s[k] += r.v[k];
   }
-  // v1: ranked by the largest overspend.
-  const ranked = [...bySite.values()].sort((a, b) => (a.total === b.total ? a.site.localeCompare(b.site) : a.total > b.total ? -1 : 1));
+  // Ranked by the size of the variance, either way: a large underspend is as much a finding as an overspend.
+  const size = (s) => (s.total < 0n ? -s.total : s.total);
+  const ranked = [...bySite.values()].sort((a, b) => (size(a) === size(b) ? a.site.localeCompare(b.site) : size(a) > size(b) ? -1 : 1));
   const siteRows = ranked.map((s, i) => ({
     rank: i + 1, site: s.site, budget: fromMinor(s.budgetCost), actual: fromMinor(s.actualCost), variance: fromMinor(s.total),
     variance_pct: percent(s.total, s.budgetCost), hours_effect: fromMinor(s.hoursEffect),
