@@ -63,3 +63,51 @@ export function percent(n, d) {
   const v = (a * 20000n + b) / (2n * b);
   return fromMinor(neg ? -v : v);
 }
+
+// A missing side is treated as zero hours at the other side's rate, so its whole cost lands in the hours effect.
+export function variance(actual, budget) {
+  const a = actual ?? { regHours: 0n, regRate: budget.regRate, otHours: 0n, otRate: budget.otRate };
+  const b = budget ?? { regHours: 0n, regRate: a.regRate, otHours: 0n, otRate: a.otRate };
+  const actualCost = regularCost(a) + overtimeCost(a);
+  const budgetCost = regularCost(b) + overtimeCost(b);
+  const hoursEffect = mulRound(b.regRate, a.regHours - b.regHours);
+  const overtimeEffect = overtimeCost(a) - overtimeCost(b);
+  const rateEffect = regularCost(a) - regularCost(b) - hoursEffect;
+  return { actualCost, budgetCost, total: actualCost - budgetCost, hoursEffect, rateEffect, overtimeEffect };
+}
+
+export function buildVariance({ actuals, budget }) {
+  const act = indexRows(actuals, 'actuals');
+  const bud = indexRows(budget, 'budget');
+  const rows = [];
+  for (const k of [...new Set([...act.keys(), ...bud.keys()])].sort()) {
+    const [site, month] = k.split('|');
+    const v = variance(act.get(k), bud.get(k));
+    rows.push({
+      site, month, v,
+      status: !bud.has(k) ? 'NO_BUDGET' : !act.has(k) ? 'NO_ACTUAL' : 'OK',
+    });
+  }
+
+  const monthRows = rows.map(({ site, month, v, status }) => ({
+    site, month, budget: fromMinor(v.budgetCost), actual: fromMinor(v.actualCost), variance: fromMinor(v.total),
+    variance_pct: percent(v.total, v.budgetCost), hours_effect: fromMinor(v.hoursEffect),
+    rate_effect: fromMinor(v.rateEffect), overtime_effect: fromMinor(v.overtimeEffect), status,
+  }));
+
+  const bySite = new Map();
+  for (const r of rows) {
+    if (!bySite.has(r.site)) bySite.set(r.site, { site: r.site, budgetCost: 0n, actualCost: 0n, total: 0n, hoursEffect: 0n, rateEffect: 0n, overtimeEffect: 0n });
+    const s = bySite.get(r.site);
+    for (const k of ['budgetCost', 'actualCost', 'total', 'hoursEffect', 'rateEffect', 'overtimeEffect']) s[k] += r.v[k];
+  }
+  // v1: ranked by the largest overspend.
+  const ranked = [...bySite.values()].sort((a, b) => (a.total === b.total ? a.site.localeCompare(b.site) : a.total > b.total ? -1 : 1));
+  const siteRows = ranked.map((s, i) => ({
+    rank: i + 1, site: s.site, budget: fromMinor(s.budgetCost), actual: fromMinor(s.actualCost), variance: fromMinor(s.total),
+    variance_pct: percent(s.total, s.budgetCost), hours_effect: fromMinor(s.hoursEffect),
+    rate_effect: fromMinor(s.rateEffect), overtime_effect: fromMinor(s.overtimeEffect),
+    direction: s.total > 0n ? 'OVER' : s.total < 0n ? 'UNDER' : 'ON_BUDGET',
+  }));
+  return { monthRows, siteRows };
+}
