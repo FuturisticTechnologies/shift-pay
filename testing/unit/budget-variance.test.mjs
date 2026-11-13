@@ -59,3 +59,37 @@ describe('percent', () => {
     assert.equal(percent(5n, 0n), '');
   });
 });
+
+describe('site ranking', () => {
+  const actuals = [row('A', '2026-07', '1000', '12.00'), row('B', '2026-07', '900', '12.00'), row('C', '2026-07', '1100', '12.00')];
+  const budget = [row('A', '2026-07', '1000', '12.00'), row('B', '2026-07', '1000', '12.00'), row('C', '2026-07', '1000', '12.00')];
+
+  test('sums the months of a site and gives its direction', () => {
+    const { siteRows } = run(
+      [row('A', '2026-07', '1040', '12.00'), row('A', '2026-08', '1000', '12.30')],
+      [row('A', '2026-07', '1000', '12.00'), row('A', '2026-08', '1000', '12.00')],
+    );
+    assert.deepEqual(siteRows[0], {
+      rank: 1, site: 'A', budget: '24000.00', actual: '24780.00', variance: '780.00', variance_pct: '3.25',
+      hours_effect: '480.00', rate_effect: '300.00', overtime_effect: '0.00', direction: 'OVER',
+    });
+  });
+
+  test('a site on budget is ON_BUDGET', () => {
+    assert.equal(run(actuals, budget).siteRows.find((s) => s.site === 'A').direction, 'ON_BUDGET');
+  });
+});
+
+describe('inputs that stop the run', () => {
+  test('a site and month given twice in one file', () => {
+    assert.throws(() => run([row('A', '2026-07', '1', '1.00'), row('A', '2026-07', '1', '1.00')], []), /A 2026-07 appears more than once/);
+  });
+
+  test('a month that is not YYYY-MM', () => {
+    assert.throws(() => run([row('A', 'July', '1', '1.00')], []), /not YYYY-MM/);
+  });
+
+  test('a rate with more than two places', () => {
+    assert.throws(() => run([row('A', '2026-07', '1', '1.005')], []), /at most 2 places/);
+  });
+});
