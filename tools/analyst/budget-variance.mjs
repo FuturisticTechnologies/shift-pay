@@ -36,3 +36,30 @@ import { toMinor, fromMinor } from './export-reconcile.mjs';
 import { mulRound } from './rate-change-audit.mjs';
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+function indexRows(rows, label) {
+  const m = new Map();
+  for (const r of rows) {
+    if (!MONTH_RE.test(r.month)) throw new Error(`${label}: month "${r.month}" for ${r.site} is not YYYY-MM`);
+    const k = `${r.site}|${r.month}`;
+    if (m.has(k)) throw new Error(`${label}: ${r.site} ${r.month} appears more than once`);
+    m.set(k, {
+      regHours: toMinor(r.regular_hours), regRate: toMinor(r.regular_rate),
+      otHours: toMinor(r.overtime_hours), otRate: toMinor(r.overtime_rate),
+    });
+  }
+  return m;
+}
+
+const regularCost = (x) => mulRound(x.regRate, x.regHours);
+const overtimeCost = (x) => mulRound(x.otRate, x.otHours);
+
+// Signed percentage to two places, half away from zero. Blank when the base is zero.
+export function percent(n, d) {
+  if (d === 0n) return '';
+  const neg = (n < 0n) !== (d < 0n);
+  const a = n < 0n ? -n : n;
+  const b = d < 0n ? -d : d;
+  const v = (a * 20000n + b) / (2n * b);
+  return fromMinor(neg ? -v : v);
+}
