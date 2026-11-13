@@ -815,6 +815,15 @@
   font-style: italic;
   margin-top: 10px;
 }
+.shift-summary__copy {
+  margin-top: 12px;
+  width: 100%;
+}
+.shift-summary__copyerror {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #B91C1C;
+}
 
 /* =========================================================
    Responsive — mobile (<= 760px)
