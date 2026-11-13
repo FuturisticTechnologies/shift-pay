@@ -111,3 +111,42 @@ export function buildVariance({ actuals, budget }) {
   }));
   return { monthRows, siteRows };
 }
+
+const MONTH_COLUMNS = [
+  'site', 'month', 'budget', 'actual', 'variance', 'variance_pct', 'hours_effect', 'rate_effect', 'overtime_effect', 'status',
+];
+const SITE_COLUMNS = [
+  'rank', 'site', 'budget', 'actual', 'variance', 'variance_pct', 'hours_effect', 'rate_effect', 'overtime_effect', 'direction',
+];
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const missing = ['actuals', 'budget', 'out-dir'].filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const read = (p) => parseCsv(readFileSync(p, 'utf8'));
+  const { monthRows, siteRows } = buildVariance({ actuals: read(args.actuals), budget: read(args.budget) });
+  mkdirSync(args['out-dir'], { recursive: true });
+  writeFileSync(join(args['out-dir'], 'variance-by-site-month.csv'), toCsv(monthRows, MONTH_COLUMNS));
+  writeFileSync(join(args['out-dir'], 'variance-by-site.csv'), toCsv(siteRows, SITE_COLUMNS));
+  console.log(`${monthRows.length} site-months compared across ${siteRows.length} sites.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`budget-variance: ${err.message}`);
+    process.exit(2);
+  }
+}
