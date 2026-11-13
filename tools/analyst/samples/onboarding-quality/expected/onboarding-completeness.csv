@@ -1,0 +1,17 @@
+month,field,workers,missing,invalid,complete,completeness_pct
+2026-07,tax_code,4,1,0,3,75.00
+2026-07,bank_account,4,0,1,3,75.00
+2026-07,sort_code,4,0,0,4,100.00
+2026-07,pay_rate,4,0,0,4,100.00
+2026-08,tax_code,3,1,0,2,66.67
+2026-08,bank_account,3,0,0,3,100.00
+2026-08,sort_code,3,0,1,2,66.67
+2026-08,pay_rate,3,1,1,1,33.33
+2026-09,tax_code,3,0,0,3,100.00
+2026-09,bank_account,3,1,0,2,66.67
+2026-09,sort_code,3,0,0,3,100.00
+2026-09,pay_rate,3,0,0,3,100.00
+ALL,tax_code,10,2,0,8,80.00
+ALL,bank_account,10,1,1,8,80.00
+ALL,sort_code,10,0,1,9,90.00
+ALL,pay_rate,10,1,1,8,80.00
