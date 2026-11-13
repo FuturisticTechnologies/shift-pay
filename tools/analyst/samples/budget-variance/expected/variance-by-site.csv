@@ -1,0 +1,5 @@
+rank,site,budget,actual,variance,variance_pct,hours_effect,rate_effect,overtime_effect,direction
+1,BHM,14835.00,7417.50,-7417.50,-50.00,-6900.00,0.00,-517.50,UNDER
+2,LDN,25800.00,27322.50,1522.50,5.90,480.00,300.00,742.50,OVER
+3,KWK,0.00,1000.00,1000.00,,1000.00,0.00,0.00,OVER
+4,MAN,22360.00,21710.00,-650.00,-2.91,-260.00,0.00,-390.00,UNDER
