@@ -16,7 +16,7 @@ them, so a document cannot claim an expected result this file does not contain.
 | Instance | `dev227442.service-now.com` |
 | Portal | `/shiftpay` |
 | Baseline captured | 2026-08-20, direct from instance metadata (re-pointed from `dev307042` that day) |
-| Cases | 41 — **9 automated**, 32 pending |
+| Cases | 42 — **9 automated**, 33 pending |
 
 ---
 
@@ -937,11 +937,27 @@ holds — the snapshot, not today's catalogue rate.
 - Every day cell is at least 44px wide and 44px tall; a horizontal swipe over the grid changes the month, a vertical scroll does not.
 - At 1280px none of this applies: the popover is anchored to its cell and the summary is always open.
 
+### TC-SP-042 — Month navigation: picker, Today, deep link and bounds
+
+| | |
+|---|---|
+| **Priority** | P3 |
+| **Type** | Boundary |
+| **Component** | `c.goToMonth`, `c.canStep`, `?month=YYYY-MM`, `earliest_month` / `latest_month` |
+| **Evidence** | UI |
+| **Status** | PENDING |
+
+**Expected**
+- The month picker jumps to any month inside the configured bounds and disables the months outside them; *Today* returns to the server's current month and is disabled when already there.
+- While a month is loading a skeleton grid shows and the arrows, picker and *Today* are disabled, so rapid clicks cannot interleave two responses.
+- Opening the page with `?month=2026-09` shows September 2026, and the URL follows every month change without adding browser history entries. A `?month` outside the bounds, or malformed, is ignored.
+- With both options blank navigation is unbounded.
+
 ---
 
 ## Pending, and why
 
-32 of the 41 cases are written but not executed. None is blocked on tooling:
+33 of the 42 cases are written but not executed. None is blocked on tooling:
 
 | Reason | Cases |
 |---|---|
@@ -949,7 +965,7 @@ holds — the snapshot, not today's catalogue rate.
 | **Mutates the shared catalogue**, which every other case reads | TC-SP-010, 011, 012, 027, 039, 040 |
 | **Writes approval state** that the demo data depends on | TC-SP-022, 023, 028, 032, 034, 036 |
 | **Needs a second login** | TC-SP-038 |
-| **Straightforward, simply not yet written** | TC-SP-013, 014, 015, 017, 019, 021, 024, 026, 033, 041 |
+| **Straightforward, simply not yet written** | TC-SP-013, 014, 015, 017, 019, 021, 024, 026, 033, 041, 042 |
 | **Real finding, no screenshot** — verified, kept out of the automated set because the brief was UI-visible failures | TC-SP-030, 031 |
 
 The nine automated cases were chosen to be read-only or self-reversing, so a
