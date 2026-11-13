@@ -196,3 +196,15 @@ node tools/analyst/onboarding-quality.mjs \
 ```
 
 Writes `onboarding-completeness.csv`, `onboarding-errors.csv` and `onboarding-delay-causes.csv`. `--rules` is required; `--delays` is optional. The error list never contains the values themselves. `onboarding-quality-definitions.md` states what is checked.
+
+## Labour cost against budget (SP-280)
+
+`budget-variance.mjs` compares the actual labour cost from the pay runs with the budgeted cost for each site and month, splits the variance into hours, rate and overtime effects, and ranks the sites by the size of the variance.
+
+```
+node tools/analyst/budget-variance.mjs \
+  --actuals tools/analyst/samples/budget-variance/actuals.csv \
+  --budget tools/analyst/samples/budget-variance/budget.csv --out-dir out
+```
+
+Writes `variance-by-site-month.csv` and `variance-by-site.csv`. A positive variance is an overspend; the three effects add up to it exactly. `budget-variance-definitions.md` states how the effects are worked out.
