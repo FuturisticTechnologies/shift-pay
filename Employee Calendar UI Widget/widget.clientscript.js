@@ -1349,8 +1349,8 @@ api.controller = function ($scope, $element, $timeout) {
     var head = ['Date', 'Day', 'Shift', 'Comment', 'Month status', 'Approver', 'Actioned on'];
     if (withPay) head.push('Rate', 'Currency');
     var rows = [head];
-    c.workingDayKeys.concat(c.cells.filter(function (x) { return x.inMonth && x.weekend; }).map(function (x) { return x.key; }))
-      .sort()
+    c.cells.filter(function (x) { return x.inMonth; })
+      .map(function (x) { return x.key; })
       .forEach(function (key) {
         var cell = c.cellByKey[key];
         var t = c.entries[key] && c.shiftTypes[c.entries[key]];
