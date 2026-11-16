@@ -181,7 +181,7 @@ The server script populates `data`; the client copies it off `c.data` at bootstr
 
 | Widget | Actions |
 |---|---|
-| Employee calendar | `loadMonth`, `saveDay`, `clearDay`, `bulkSave`, `submitMonth` |
+| Employee calendar | `loadMonth`, `saveDay`, `clearDay`, `bulkSave`, `copyPreviousMonth`, `submitMonth` |
 | Manager approval | `loadQueue`, `loadDetail`, `loadHistory`, `approve`, `reject`, `bulkApprove`, `bulkReject`, `correctDay` |
 | Reports | none — read-only by design; there is no dispatcher |
 
@@ -706,7 +706,7 @@ Outbound email must be enabled on the instance.
 3. Standalone CO is selectable only when a valid, unused entitlement covers that date
 4. Each entitlement can be consumed once; saving the CO consumes the **earliest** eligible one
 5. Clearing or changing an entry releases or deletes the entitlement, and the server **blocks** removing an OC entry a CO still depends on
-6. `consumes_co` and `grants_co` shifts are deliberately rejected in bulk apply
+6. `consumes_co` and `grants_co` shifts are deliberately rejected in bulk apply, and skipped when last month's roster is copied forward for the same reason
 
 ### Submission and approval
 
