@@ -11,6 +11,19 @@
 <div class="panel panel-default shift-widget" tabindex="0" ng-keydown="c.onKeydown($event)">
 
   <!-- Header ===================================================== -->
+  <!-- Print only: who, which month, and where it stands. Hidden on screen. -->
+  <div class="shift-print-head">
+    <div class="shift-print-head__title">{{::c.options.title}} &mdash; {{c.monthLabel}}</div>
+    <div ng-if="c.data.userName">{{c.data.userName}}</div>
+    <div class="shift-print-head__status">
+      <span ng-if="c.wasApproved">Approved by {{c.approver || 'your manager'}}<span ng-if="c.actionedOn"> on {{c.actionedOn}}</span></span>
+      <span ng-if="!c.wasApproved && c.wasRejected">Sent back by {{c.approver || 'your manager'}}<span ng-if="c.actionedOn"> on {{c.actionedOn}}</span></span>
+      <span ng-if="!c.wasApproved && !c.wasRejected && c.locked">Submitted {{c.submittedOn}} &mdash; awaiting approval</span>
+      <span ng-if="!c.wasApproved && !c.wasRejected && !c.locked">Not yet submitted</span>
+    </div>
+    <div>Printed {{c.data.todayKey}}</div>
+  </div>
+
   <div class="shift-widget__header">
     <div>
       <h2 class="shift-widget__title">
@@ -25,6 +38,16 @@
     </div>
 
     <div class="shift-widget__header-actions">
+      <button type="button" class="btn btn-default btn-sm shift-noprint"
+              ng-click="c.printMonth()" title="Print this month">
+        <i class="fa fa-print" aria-hidden="true"></i>
+        <span class="shift-widget__btnlabel">Print</span>
+      </button>
+      <button type="button" class="btn btn-default btn-sm shift-noprint"
+              ng-click="c.downloadCsv()" title="Download this month as CSV">
+        <i class="fa fa-download" aria-hidden="true"></i>
+        <span class="shift-widget__btnlabel">CSV</span>
+      </button>
       <button type="button"
               class="btn btn-sm"
               ng-class="c.bulkMode ? 'btn-primary' : 'btn-default'"
