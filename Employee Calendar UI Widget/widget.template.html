@@ -542,7 +542,7 @@
         </span>
       </div>
 
-      <div class="shift-pay" ng-if="c.pay">
+      <div class="shift-pay" ng-if="c.pay" ng-class="{'shift-noprint': !c.exportShowsPay()}">
         <div class="shift-pay__row">
           <span class="shift-pay__label">Estimated allowance</span>
           <span class="shift-pay__value" ng-bind="c.moneyList(c.pay.month)"></span>
