@@ -37,6 +37,14 @@
     "section": "Behaviour"
   },
   {
+    "name": "export_show_pay",
+    "label": "Include pay in printed and CSV copies",
+    "type": "boolean",
+    "default": true,
+    "hint": "Applies to the Print and CSV buttons only. It can hide pay from the copy but never reveals it: if show_pay_amounts is off, no pay reaches the browser and none appears in either copy.",
+    "section": "Behaviour"
+  },
+  {
     "name": "confirm_submit",
     "label": "Confirm before submitting a month",
     "type": "boolean",
