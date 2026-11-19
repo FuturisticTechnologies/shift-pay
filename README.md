@@ -83,6 +83,7 @@ Each widget folder is one Service Portal widget, split into its component fields
 - **Accessible calendar** — the grid is `role="grid"` with one tab stop and arrow-key movement; each cell's accessible name carries the full date, shift, comment and lock state; the day editor is a focus-trapped dialog that returns focus to its cell; save, error and lock results are announced through a live region; chip text turns dark when a `color_hex` is too light for white
 - **Phone layout** (<= 760px) — the day editor becomes a bottom sheet with a drag handle and a sticky Save bar, the summary and last-month grid fold behind a one-line header, day cells are at least 44px, and swiping the grid changes month
 - **Month navigation** — arrows, a month/year picker and a *Today* button, all disabled while a month loads (a skeleton grid shows meanwhile); `?month=YYYY-MM` opens a given month and follows every change; `earliest_month` / `latest_month` options bound it
+- **Print and CSV** — *Print* gives a one-page copy of the month (user, status, grid, counts) and *CSV* downloads the days, shifts, comments and approval state, with approver and date once approved; both are built from data already in the browser, and `export_show_pay` can strip pay from them
 - Weekly and monthly totals recomputed live beside the grid
 - Last-month mini-calendar with per-shift counts and lock state
 - Responsive: bottom-sheet popovers on mobile, Escape to close/exit modes
@@ -566,7 +567,7 @@ Two rules neither may break:
 .\testing\run-case.ps1 TC-SP-003     # or 'all'; -Headless, -NoOpen, -NoAuth
 ```
 
-- [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md) — **the single source of truth for what a case is.** 42 cases, 9 automated. The Word documents merge this definition with the run's JSON; nothing is retyped between them, so a document cannot claim an expected result the spec does not contain.
+- [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md) — **the single source of truth for what a case is.** 43 cases, 9 automated. The Word documents merge this definition with the run's JSON; nothing is retyped between them, so a document cannot claim an expected result the spec does not contain.
 - `testing/automation/` — Playwright: `lib/servicenow.ts` (Table API), `lib/shiftpay.ts` (selectors and date maths), `lib/evidence.ts`, `specs/shiftpay-cases.spec.ts`.
 - `testing/evidence-generator/` — Python; `branding.py` is the only file to touch for a rebrand.
 
