@@ -23,7 +23,7 @@ const TEMPLATE = fs.readFileSync(
 /** The text of the `.shift-mgr__stat` tile whose label is `label`. */
 function tileValue(label) {
   const re = new RegExp(
-    '<span class="shift-mgr__statk">' + label + '</span>\s*<span class="shift-mgr__statv[^"]*">([^<]*)</span>'
+    '<span class="shift-mgr__statk">' + label + '</span>' + /\s*/.source + '<span class="shift-mgr__statv[^"]*">([^<]*)</span>'
   );
   const m = re.exec(TEMPLATE);
   assert.ok(m, `no stat tile labelled "${label}"`);
