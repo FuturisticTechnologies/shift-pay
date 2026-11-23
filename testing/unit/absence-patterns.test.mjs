@@ -72,3 +72,37 @@ describe('flags', () => {
     assert.deepEqual(flags.filter((f) => f.level === 'SITE'), []);
   });
 });
+
+describe('thresholds have no default', () => {
+  test('the flag share is required', () => {
+    assert.throws(() => buildAbsenceReport({ absences: [], minDays: '3' }), /flagSharePct is required/);
+  });
+
+  test('the minimum days is required', () => {
+    assert.throws(() => buildAbsenceReport({ absences: [], flagSharePct: '55' }), /minDays is required/);
+  });
+
+  test('the share must be between 1 and 100 and the days at least 1', () => {
+    assert.throws(() => report([], { flagSharePct: '101' }), /from 1 to 100/);
+    assert.throws(() => report([], { minDays: '0' }), /from 1 up/);
+    assert.throws(() => report([], { minDays: '2.5' }), /whole number/);
+  });
+});
+
+describe('bad input', () => {
+  test('an absence type that is neither sick nor other', () => {
+    assert.throws(() => report([absence('2026-08-03', { absence_type: 'holiday' })]), /absence_type "holiday"/);
+  });
+
+  test('a date that is not a date', () => {
+    assert.throws(() => report([absence('3 Aug 2026')]), /not a date/);
+  });
+
+  test('an amount with more than two places', () => {
+    assert.throws(() => report([absence('2026-08-03', { paid_amount: '60.001' })]), /at most 2 places/);
+  });
+
+  test('a blank paid amount counts as nothing paid', () => {
+    assert.equal(report([absence('2026-08-03', { paid_amount: '' })]).monthRows[0].paid_sickness_cost, '0.00');
+  });
+});
