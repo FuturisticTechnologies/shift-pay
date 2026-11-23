@@ -334,8 +334,8 @@ api.controller = function ($scope) {
   };
 
   /** Drill into one reportee's month. The detail is fetched, never derived. */
-  c.openDetail = function (row) {
-    if (!row || c.saving) return;
+  c.openDetail = function (row, done) {
+    if (!row || c.saving) { if (done) done(); return; }
     c.saving = true;
     c.server.get({ action: 'loadDetail', userId: row.userId, year: c.data.year, month: c.data.month })
       .then(function (r) {
@@ -343,7 +343,8 @@ api.controller = function ($scope) {
         c.saving = false;
         c.recalc();
         c.detailCells = c.data.detail ? buildDetailCells(c.data.detail) : [];
-      }, function () { c.saving = false; });
+        if (done) done();
+      }, function () { c.saving = false; if (done) done(); });
   };
 
   c.closeDetail = function () {
@@ -543,7 +544,7 @@ api.controller = function ($scope) {
       }, function () { c.saving = false; });
   }
 
-  function loadMonth(y, m) {
+  function loadMonth(y, m, done) {
     c.saving = true;
     c.pageIndex = 0;   // a different month is a different list
     c.cancelReject();
@@ -553,7 +554,8 @@ api.controller = function ($scope) {
       c.data   = r.data;
       c.saving = false;
       c.recalc();
-    });
+      if (done) done();
+    }, function () { c.saving = false; if (done) done(); });
   }
 
   function send(payload, onDone) {
@@ -619,6 +621,141 @@ api.controller = function ($scope) {
     return (neg ? '-' : '') + rest + ',' + last3;
   }
 
+
+  // ───── Saved and shareable view ───────────────────────────────────────────
+  // The month, status filter, search text and open review live in the URL query
+  // string, so a link reproduces the screen. The URL wins; localStorage (per
+  // manager, behind the remember_view option) fills in whatever the URL does not
+  // say. The open review is deliberately URL-only: reopening last week's drill-in
+  // on every visit would be a surprise, but a link that points at one is intent.
+  //
+  // Everything read back is validated, and the review id still goes through the
+  // server's assertReportee on loadDetail. A tampered link can ask; it cannot get.
+  var STATUS_VALUES = ['all', 'submitted', 'approved', 'rejected', 'notSubmitted'];
+  var restoring = true;   // no writes until the restore has finished
+
+  function persistOn() {
+    var v = c.options && c.options.remember_view;
+    return !(v === false || v === 'false');
+  }
+
+  function storeKey() { return 'shiftpay.mgr.view.' + (c.data.userId || 'anon'); }
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  // 'YYYY-MM' (1-indexed, as people write it) -> {y, m} with m 0-indexed.
+  function parseMonth(v) {
+    var p = String(v || '').split('-');
+    if (p.length !== 2 || p[0].length !== 4 || p[1].length !== 2) return null;
+    var y = Number(p[0]), m = Number(p[1]);
+    return (y >= 2000 && y <= 2100 && m >= 1 && m <= 12) ? { y: y, m: m - 1 } : null;
+  }
+
+  function isSysId(v) {
+    return typeof v === 'string' && v.length === 32 && /^[0-9a-f]+$/.test(v);
+  }
+
+  function cleanView(raw) {
+    var out = {};
+    var month = parseMonth(raw.month);
+    if (month) out.month = month;
+    if (STATUS_VALUES.indexOf(raw.status) !== -1 && raw.status !== 'all') out.status = raw.status;
+    if (typeof raw.q === 'string' && raw.q.replace(/\s+/g, '') !== '') out.q = raw.q.slice(0, 100);
+    if (isSysId(raw.review)) out.review = raw.review;
+    return out;
+  }
+
+  function readUrlView() {
+    try {
+      var p = new URLSearchParams(window.location.search);
+      return { month: p.get('month'), status: p.get('status'), q: p.get('q'), review: p.get('review') };
+    } catch (e) { return {}; }
+  }
+
+  function readStoredView() {
+    if (!persistOn()) return {};
+    try { return JSON.parse(window.localStorage.getItem(storeKey()) || '{}') || {}; }
+    catch (e) { return {}; }
+  }
+
+  function currentView() {
+    return {
+      month:  c.data.year + '-' + pad2(c.data.month + 1),
+      status: c.statusFilter !== 'all' ? c.statusFilter : '',
+      q:      (c.search || '').replace(/^\s+|\s+$/g, ''),
+      review: (c.data.detail && c.data.detail.userId) || ''
+    };
+  }
+
+  function saveView() {
+    if (restoring || !c.data) return;
+    var v = currentView();
+    try {
+      var p = new URLSearchParams(window.location.search);
+      ['month', 'status', 'q', 'review'].forEach(function (k) {
+        if (v[k]) p.set(k, v[k]); else p.delete(k);
+      });
+      var qs = p.toString();
+      window.history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : '') + window.location.hash);
+    } catch (e) { /* sandboxed frame: the URL just stays as it was */ }
+    if (persistOn()) {
+      try { window.localStorage.setItem(storeKey(), JSON.stringify({ month: v.month, status: v.status, q: v.q })); }
+      catch (e) { /* storage full or blocked: the view simply is not remembered */ }
+    }
+  }
+
+  // Differs from what a first-time visitor sees?
+  c.viewIsCustom = function () {
+    return c.statusFilter !== 'all' || !!(c.search || '').replace(/\s+/g, '') ||
+           !!c.sortKey || !!(c.data.detail) ||
+           c.data.year !== c.tabs[0].year || c.data.month !== c.tabs[0].month;
+  };
+
+  c.resetView = function () {
+    c.statusFilter = 'all';
+    c.search = '';
+    c.sortKey = '';
+    c.sortDir = 'asc';
+    c.pageIndex = 0;
+    c.clearSelection();
+    c.closeDetail();
+    try { window.localStorage.removeItem(storeKey()); } catch (e) { /* nothing to forget */ }
+    var home = c.tabs[0];
+    if (c.data.year !== home.year || c.data.month !== home.month) {
+      c.filter = home.key;
+      loadMonth(home.year, home.month);
+    } else {
+      c.recalc();
+    }
+  };
+
+  function restoreView() {
+    var url = cleanView(readUrlView());
+    var stored = cleanView(readStoredView());
+    // URL first; a stored field fills a gap only if the URL named none of the view
+    var hasUrlView = !!(url.month || url.status || url.q || url.review);
+    var v = hasUrlView ? url : stored;
+    if (v.status) c.statusFilter = v.status;
+    if (v.q) c.search = v.q;
+
+    function finish() {
+      restoring = false;
+      c.recalc();
+    }
+    function openReview() {
+      if (!v.review) { finish(); return; }
+      // A refusal comes back as data.actionError with no detail, and the review
+      // simply is not shown. Either way the restore is over once it answers.
+      c.openDetail({ userId: v.review }, finish);
+    }
+
+    if (v.month && (v.month.y !== c.data.year || v.month.m !== c.data.month)) {
+      c.filter = v.month.y + '-' + v.month.m;
+      loadMonth(v.month.y, v.month.m, openReview);
+    } else {
+      openReview();
+    }
+  }
 
   // ───── Boot ───────────────────────────────────────────────────────────────
   // Last, so every function expression above is assigned before it is called.
