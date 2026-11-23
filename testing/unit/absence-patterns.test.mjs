@@ -106,3 +106,19 @@ describe('bad input', () => {
     assert.equal(report([absence('2026-08-03', { paid_amount: '' })]).monthRows[0].paid_sickness_cost, '0.00');
   });
 });
+
+describe('an absence recorded twice', () => {
+  test('is counted once, and its pay is not doubled', () => {
+    const { monthRows } = report([absence('2026-08-03'), absence('2026-08-03')]);
+    assert.deepEqual([monthRows[0].sick_days, monthRows[0].paid_sickness_cost], [1, '60.00']);
+  });
+
+  test('a sick day and an other absence on the same date are two different absences', () => {
+    const { monthRows } = report([absence('2026-08-03'), absence('2026-08-03', { absence_type: 'other' })]);
+    assert.deepEqual([monthRows[0].sick_days, monthRows[0].other_absence_days], [1, 1]);
+  });
+
+  test('the same date for two workers is two absences', () => {
+    assert.equal(report([absence('2026-08-03'), absence('2026-08-03', { worker_id: 'W2' })]).monthRows[0].sick_days, 2);
+  });
+});

@@ -83,7 +83,14 @@ export function buildAbsenceReport({ absences, flagSharePct, minDays }) {
   const share = wholeNumber(flagSharePct, 'flagSharePct', 1, 100);
   const min = wholeNumber(minDays, 'minDays', 1);
 
-  const rows = absences.map(checkAbsence);
+  // The same worker, date and type twice is one absence recorded twice, not two absences.
+  const seen = new Set();
+  const rows = absences.map(checkAbsence).filter((r) => {
+    const k = `${r.worker_id}|${r.date}|${r.absence_type}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
   const sick = rows.filter((r) => r.absence_type === 'sick');
 
   const weekdayRows = [];
