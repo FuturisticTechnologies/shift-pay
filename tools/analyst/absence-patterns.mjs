@@ -127,3 +127,45 @@ export function buildAbsenceReport({ absences, flagSharePct, minDays }) {
   flags.sort((a, b) => a.level.localeCompare(b.level) || a.id.localeCompare(b.id));
   return { weekdayRows, monthRows, flags };
 }
+
+const WEEKDAY_COLUMNS = ['site', 'weekday', 'sick_days', 'share_pct'];
+const MONTH_COLUMNS = ['site', 'month', 'sick_days', 'other_absence_days', 'paid_sickness_cost'];
+const FLAG_COLUMNS = ['level', 'id', 'sick_days', 'monday_friday_days', 'share_pct', 'reason'];
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const missing = ['absences', 'flag-share-pct', 'min-days', 'out-dir'].filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const report = buildAbsenceReport({
+    absences: parseCsv(readFileSync(args.absences, 'utf8')),
+    flagSharePct: args['flag-share-pct'],
+    minDays: args['min-days'],
+  });
+  mkdirSync(args['out-dir'], { recursive: true });
+  const out = (name, rows, cols) => writeFileSync(join(args['out-dir'], name), toCsv(rows, cols));
+  out('absence-by-weekday.csv', report.weekdayRows, WEEKDAY_COLUMNS);
+  out('absence-by-month.csv', report.monthRows, MONTH_COLUMNS);
+  out('absence-flags.csv', report.flags, FLAG_COLUMNS);
+  const total = report.monthRows[report.monthRows.length - 1];
+  console.log(`${total.sick_days} sick days, paid sickness cost ${total.paid_sickness_cost}; ${report.flags.length} flags.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`absence-patterns: ${err.message}`);
+    process.exit(2);
+  }
+}
