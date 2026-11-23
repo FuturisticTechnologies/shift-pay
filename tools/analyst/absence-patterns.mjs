@@ -78,3 +78,52 @@ function wholeNumber(value, name, min, max = Infinity) {
   }
   return n;
 }
+
+export function buildAbsenceReport({ absences, flagSharePct, minDays }) {
+  const share = wholeNumber(flagSharePct, 'flagSharePct', 1, 100);
+  const min = wholeNumber(minDays, 'minDays', 1);
+
+  const rows = absences.map(checkAbsence);
+  const sick = rows.filter((r) => r.absence_type === 'sick');
+
+  const weekdayRows = [];
+  for (const [site, group] of groupBy(sick, (r) => r.site)) {
+    for (const day of WEEKDAYS) {
+      const n = group.filter((r) => r.weekday === day).length;
+      weekdayRows.push({ site, weekday: day, sick_days: n, share_pct: pct(n, group.length) });
+    }
+  }
+  weekdayRows.sort((a, b) => a.site.localeCompare(b.site) || WEEKDAYS.indexOf(a.weekday) - WEEKDAYS.indexOf(b.weekday));
+
+  const monthRows = [];
+  const keys = new Set(rows.map((r) => `${r.site}|${r.month}`));
+  for (const k of [...keys].sort()) {
+    const [site, month] = k.split('|');
+    const inMonth = rows.filter((r) => r.site === site && r.month === month);
+    const s = inMonth.filter((r) => r.absence_type === 'sick');
+    monthRows.push({
+      site, month, sick_days: s.length, other_absence_days: inMonth.length - s.length,
+      paid_sickness_cost: fromMinor(s.reduce((n, r) => n + r.paid, 0n)),
+    });
+  }
+  monthRows.push({
+    site: 'ALL', month: 'ALL', sick_days: sick.length, other_absence_days: rows.length - sick.length,
+    paid_sickness_cost: fromMinor(sick.reduce((n, r) => n + r.paid, 0n)),
+  });
+
+  const flags = [];
+  for (const [site, group] of groupBy(sick, (r) => r.site)) {
+    const mf = group.filter((r) => isMonFri(r.weekday)).length;
+    if (group.length >= min && mf * 100 >= share * group.length) {
+      flags.push({ level: 'SITE', id: site, sick_days: group.length, monday_friday_days: mf, share_pct: pct(mf, group.length), reason: `${pct(mf, group.length)}% of sick days fall on a Monday or Friday` });
+    }
+  }
+  for (const [worker, group] of groupBy(sick, (r) => r.worker_id)) {
+    const mf = group.filter((r) => isMonFri(r.weekday)).length;
+    if (mf >= min) {
+      flags.push({ level: 'WORKER', id: worker, sick_days: group.length, monday_friday_days: mf, share_pct: pct(mf, group.length), reason: `${mf} sick days on a Monday or Friday` });
+    }
+  }
+  flags.sort((a, b) => a.level.localeCompare(b.level) || a.id.localeCompare(b.id));
+  return { weekdayRows, monthRows, flags };
+}
