@@ -39,3 +39,42 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TYPES = ['sick', 'other'];
 // Monday first, as the working week is read.
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+export function weekdayOf(date) {
+  const dow = new Date(`${date}T00:00:00Z`).getUTCDay(); // 0 = Sunday
+  return WEEKDAYS[(dow + 6) % 7];
+}
+
+const isMonFri = (weekday) => weekday === 'Mon' || weekday === 'Fri';
+
+function checkAbsence(a) {
+  if (!TYPES.includes(a.absence_type)) {
+    throw new Error(`absence ${a.absence_id}: absence_type "${a.absence_type}" is not sick or other`);
+  }
+  if (!DATE_RE.test(a.date) || Number.isNaN(Date.parse(`${a.date}T00:00:00Z`))) {
+    throw new Error(`absence ${a.absence_id}: date "${a.date}" is not a date as YYYY-MM-DD`);
+  }
+  return { ...a, weekday: weekdayOf(a.date), month: a.date.slice(0, 7), paid: toMinor(a.paid_amount || '0') };
+}
+
+// Percentage to two places, half up, as text.
+const pct = (n, d) => fromMinor(BigInt(Math.floor((n * 20000 + d) / (2 * d))));
+
+function groupBy(rows, keyOf) {
+  const m = new Map();
+  for (const r of rows) {
+    const k = keyOf(r);
+    if (!m.has(k)) m.set(k, []);
+    m.get(k).push(r);
+  }
+  return m;
+}
+
+function wholeNumber(value, name, min, max = Infinity) {
+  if (value === undefined || value === null || value === '') throw new Error(`${name} is required: it has no default`);
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < min || n > max) {
+    throw new Error(`${name} must be a whole number from ${min}${max === Infinity ? ' up' : ` to ${max}`}`);
+  }
+  return n;
+}
