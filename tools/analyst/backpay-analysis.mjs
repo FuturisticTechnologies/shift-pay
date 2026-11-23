@@ -35,3 +35,44 @@ import { daysBetween } from './rate-change-audit.mjs';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const UNSPECIFIED = 'unspecified';
+
+function checkDate(value, label) {
+  if (!DATE_RE.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`))) {
+    throw new Error(`${label} "${value}" is not a date as YYYY-MM-DD`);
+  }
+}
+
+export function monthsBetween(first, last) {
+  const months = [];
+  let [y, m] = first.split('-').map(Number);
+  const [ly, lm] = last.split('-').map(Number);
+  while (y < ly || (y === ly && m <= lm)) {
+    months.push(`${y}-${String(m).padStart(2, '0')}`);
+    m += 1;
+    if (m > 12) { m = 1; y += 1; }
+  }
+  return months;
+}
+
+// The last half of the months against the first half; an odd middle month is left out.
+export function trendOf(counts) {
+  const half = Math.floor(counts.length / 2);
+  if (half < 1) return 'NOT_ENOUGH_MONTHS';
+  const sum = (xs) => xs.reduce((a, b) => a + b, 0);
+  const first = sum(counts.slice(0, half));
+  const last = sum(counts.slice(counts.length - half));
+  return last > first ? 'RISING' : last < first ? 'FALLING' : 'FLAT';
+}
+
+// Two places, half up, from a total and a count.
+const average = (total, n) => fromMinor(BigInt(Math.floor((total * 200 + n) / (2 * n))));
+
+function readAdjustment(a) {
+  const label = `adjustment ${a.adjustment_id}`;
+  checkDate(a.closed_on, `${label} closed_on`);
+  checkDate(a.adjusted_on, `${label} adjusted_on`);
+  return {
+    ...a, cause: a.cause || UNSPECIFIED, amountMinor: toMinor(a.amount),
+    month: a.adjusted_on.slice(0, 7), daysAfter: daysBetween(a.closed_on, a.adjusted_on),
+  };
+}
