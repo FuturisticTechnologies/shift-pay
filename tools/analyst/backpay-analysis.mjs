@@ -76,3 +76,45 @@ function readAdjustment(a) {
     month: a.adjusted_on.slice(0, 7), daysAfter: daysBetween(a.closed_on, a.adjusted_on),
   };
 }
+
+export function buildBackpayReport({ adjustments }) {
+  const all = adjustments.map(readAdjustment);
+  const rows = all.filter((a) => a.daysAfter > 0);
+  const excluded = all.length - rows.length;
+  if (rows.length === 0) return { byCause: [], byMonth: [], byCauseMonth: [], excluded, trend: 'NOT_ENOUGH_MONTHS' };
+
+  const months = monthsBetween(rows.map((r) => r.month).sort()[0], rows.map((r) => r.month).sort().pop());
+  const countsFor = (subset) => months.map((m) => subset.filter((r) => r.month === m).length);
+
+  const causes = [...new Set(rows.map((r) => r.cause))];
+  const byCause = causes.map((cause) => {
+    const g = rows.filter((r) => r.cause === cause);
+    const backPay = g.filter((r) => r.amountMinor > 0n).reduce((n, r) => n + r.amountMinor, 0n);
+    const clawbacks = g.filter((r) => r.amountMinor < 0n).reduce((n, r) => n + r.amountMinor, 0n);
+    return {
+      cause, adjustments: g.length, workers: g.length, back_pay: fromMinor(backPay), clawbacks: fromMinor(clawbacks),
+      net_amount: fromMinor(backPay + clawbacks), avg_days_after_close: average(g.reduce((n, r) => n + r.daysAfter, 0), g.length),
+      trend: trendOf(countsFor(g)), size: backPay - clawbacks,
+    };
+  }).sort((a, b) => (a.size === b.size ? a.cause.localeCompare(b.cause) : a.size > b.size ? -1 : 1))
+    .map(({ size, ...c }) => c);
+
+  let previous = null;
+  const byMonth = months.map((month) => {
+    const g = rows.filter((r) => r.month === month);
+    const row = {
+      month, adjustments: g.length, workers: new Set(g.map((r) => r.worker_id)).size,
+      net_amount: fromMinor(g.reduce((n, r) => n + r.amountMinor, 0n)), change_adjustments: previous === null ? '' : String(g.length - previous),
+    };
+    previous = g.length;
+    return row;
+  });
+
+  const byCauseMonth = [];
+  for (const cause of causes.sort()) {
+    for (const month of months) {
+      byCauseMonth.push({ cause, month, adjustments: rows.filter((r) => r.cause === cause && r.month === month).length });
+    }
+  }
+  return { byCause, byMonth, byCauseMonth, excluded, trend: trendOf(countsFor(rows)) };
+}
