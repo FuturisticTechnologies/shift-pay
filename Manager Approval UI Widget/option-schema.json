@@ -30,6 +30,14 @@
     "section": "Behaviour"
   },
   {
+    "name": "remember_view",
+    "label": "Remember each manager's view",
+    "type": "boolean",
+    "default": true,
+    "hint": "When on, the month, status filter and search text are also saved in the browser (localStorage, per manager) and restored on the next visit. Turn off on shared kiosks. The URL query string (?month=, ?status=, ?q=, ?review=) always works, so a link can still be shared.",
+    "section": "Behaviour"
+  },
+  {
     "name": "default_page_size",
     "label": "Default queue page size",
     "type": "integer",
