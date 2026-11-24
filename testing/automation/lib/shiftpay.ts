@@ -455,6 +455,27 @@ export async function tabBadges(page: Page): Promise<Record<string, string>> {
   });
 }
 
+/**
+ * The status filter's options as { value: count }, read from the "Label (n)"
+ * text. SP-177 put the stat strip's counts into the options, so the filter and
+ * the tiles are two renderings of one number and can be checked against it.
+ */
+export async function statusFilterCounts(page: Page): Promise<Record<string, number>> {
+  return page.locator(`${MGR.widget} .shift-mgr__select option`).evaluateAll((opts) => {
+    const out: Record<string, number> = {};
+    for (const o of opts as HTMLOptionElement[]) {
+      const m = /\((\d+)\)\s*$/.exec(o.textContent ?? '');
+      if (m) out[o.value.replace(/^string:/, '')] = Number(m[1]);
+    }
+    return out;
+  });
+}
+
+/** Choose a status in the filter (all | submitted | approved | rejected | notSubmitted). */
+export async function setStatusFilter(page: Page, value: string): Promise<void> {
+  await page.locator(`${MGR.widget} .shift-mgr__select`).selectOption(value);
+}
+
 /** Switch tabs and wait for the row set to settle. */
 export async function setTab(page: Page, label: string): Promise<void> {
   await page.locator(MGR.tab).filter({ hasText: label }).first().click();
