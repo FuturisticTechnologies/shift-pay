@@ -77,3 +77,39 @@ function summarise(rows) {
     paid_minus_worked: fromMinor(sum('paid') - sum('worked')),
   };
 }
+
+export function buildHoursGap({ weekly }) {
+  const seen = new Set();
+  const rows = weekly.map((r) => readWeek(r, seen));
+
+  const groupBy = (keyOf) => {
+    const m = new Map();
+    for (const r of rows) {
+      const k = keyOf(r);
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(r);
+    }
+    return m;
+  };
+
+  const workers = [...groupBy((r) => `${r.worker}|${r.site}`)]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, g]) => ({ worker_id: k.split('|')[0], site: k.split('|')[1], ...summarise(g) }));
+  const sites = [...groupBy((r) => r.site)]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([site, g]) => ({ site, ...summarise(g) }));
+
+  const source = (label, g) => {
+    const under = g.filter((r) => r.variance > 0n).reduce((n, r) => n + r.variance, 0n);
+    const over = g.filter((r) => r.variance < 0n).reduce((n, r) => n - r.variance, 0n);
+    return {
+      scope: label,
+      under_scheduled_hours: fromMinor(under),
+      over_scheduled_hours: fromMinor(over),
+      main_source: under > over ? 'UNDER_SCHEDULING' : over > under ? 'OVER_SCHEDULING' : 'BALANCED',
+    };
+  };
+  const sources = [...groupBy((r) => r.site)].sort(([a], [b]) => a.localeCompare(b)).map(([site, g]) => source(site, g));
+  sources.push(source('ALL', rows));
+  return { workers, sites, sources };
+}
