@@ -69,3 +69,35 @@ describe('trend', () => {
     assert.equal(trendOf([3]), 'NOT_ENOUGH_MONTHS');
   });
 });
+
+describe('the cause by month grid', () => {
+  test('has a row for every cause in every month, zero included', () => {
+    const { byCauseMonth } = report([adj('2026-08-05'), adj('2026-09-05', { cause: 'rate change' })]);
+    assert.deepEqual(byCauseMonth.map((r) => `${r.cause}/${r.month}/${r.adjustments}`), [
+      'late timesheet/2026-08/1', 'late timesheet/2026-09/0', 'rate change/2026-08/0', 'rate change/2026-09/1',
+    ]);
+  });
+
+  test('each cause has its own trend', () => {
+    const rows = [
+      adj('2026-08-05'), adj('2026-08-06'), adj('2026-09-05'),
+      adj('2026-08-05', { cause: 'rate change' }), adj('2026-09-05', { cause: 'rate change' }), adj('2026-09-06', { cause: 'rate change' }),
+    ];
+    const trends = Object.fromEntries(report(rows).byCause.map((c) => [c.cause, c.trend]));
+    assert.deepEqual(trends, { 'late timesheet': 'FALLING', 'rate change': 'RISING' });
+  });
+});
+
+describe('bad input', () => {
+  test('a closing date that is not a date', () => {
+    assert.throws(() => report([adj('2026-08-05', { closed_on: '31 July' })]), /closed_on "31 July"/);
+  });
+
+  test('an adjusted date that is not a date', () => {
+    assert.throws(() => report([adj('05/08/2026')]), /adjusted_on "05\/08\/2026"/);
+  });
+
+  test('an amount with more than two places', () => {
+    assert.throws(() => report([adj('2026-08-05', { amount: '1.005' })]), /at most 2 places/);
+  });
+});
