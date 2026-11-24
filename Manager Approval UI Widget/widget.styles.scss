@@ -974,6 +974,33 @@
 /* =========================================================
    Responsive
    ========================================================= */
+/* Reset view: reads as a link, behaves as a button */
+.shift-mgr__resetview {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 12px;
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--shift-text-mute);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.shift-mgr__resetview:hover {
+  color: var(--shift-text);
+}
+.shift-mgr__resetview:focus-visible {
+  outline: 2px solid var(--shift-text);
+  outline-offset: 2px;
+}
+.shift-mgr__resetview:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Pager under the table */
 .shift-mgr__pager {
   display: flex;
