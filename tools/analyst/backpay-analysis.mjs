@@ -118,3 +118,41 @@ export function buildBackpayReport({ adjustments }) {
   }
   return { byCause, byMonth, byCauseMonth, excluded, trend: trendOf(countsFor(rows)) };
 }
+
+const CAUSE_COLUMNS = ['cause', 'adjustments', 'workers', 'back_pay', 'clawbacks', 'net_amount', 'avg_days_after_close', 'trend'];
+const MONTH_COLUMNS = ['month', 'adjustments', 'workers', 'net_amount', 'change_adjustments'];
+const CAUSE_MONTH_COLUMNS = ['cause', 'month', 'adjustments'];
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const missing = ['adjustments', 'out-dir'].filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const report = buildBackpayReport({ adjustments: parseCsv(readFileSync(args.adjustments, 'utf8')) });
+  mkdirSync(args['out-dir'], { recursive: true });
+  const out = (name, rows, cols) => writeFileSync(join(args['out-dir'], name), toCsv(rows, cols));
+  out('backpay-by-cause.csv', report.byCause, CAUSE_COLUMNS);
+  out('backpay-by-month.csv', report.byMonth, MONTH_COLUMNS);
+  out('backpay-cause-by-month.csv', report.byCauseMonth, CAUSE_MONTH_COLUMNS);
+  const total = report.byCause.reduce((n, c) => n + c.adjustments, 0);
+  console.log(`${total} retroactive adjustments (${report.excluded} not after close); volume is ${report.trend}.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`backpay-analysis: ${err.message}`);
+    process.exit(2);
+  }
+}
