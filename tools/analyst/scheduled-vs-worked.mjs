@@ -113,3 +113,46 @@ export function buildHoursGap({ weekly }) {
   sources.push(source('ALL', rows));
   return { workers, sites, sources };
 }
+
+const WORKER_COLUMNS = [
+  'worker_id', 'site', 'weeks', 'scheduled_hours', 'worked_hours', 'paid_hours', 'average_variance',
+  'largest_variance', 'largest_week', 'paid_minus_worked',
+];
+const SITE_COLUMNS = [
+  'site', 'weeks', 'scheduled_hours', 'worked_hours', 'paid_hours', 'average_variance', 'largest_variance',
+  'largest_week', 'paid_minus_worked',
+];
+const SOURCE_COLUMNS = ['scope', 'under_scheduled_hours', 'over_scheduled_hours', 'main_source'];
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const missing = ['weekly-hours', 'out-dir'].filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const { workers, sites, sources } = buildHoursGap({ weekly: parseCsv(readFileSync(args['weekly-hours'], 'utf8')) });
+  mkdirSync(args['out-dir'], { recursive: true });
+  const out = (name, rows, cols) => writeFileSync(join(args['out-dir'], name), toCsv(rows, cols));
+  out('hours-gap-by-worker.csv', workers, WORKER_COLUMNS);
+  out('hours-gap-by-site.csv', sites, SITE_COLUMNS);
+  out('hours-gap-source.csv', sources, SOURCE_COLUMNS);
+  console.log(`${workers.length} worker-site rows, ${sites.length} sites; overall the gap is ${sources[sources.length - 1].main_source}.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`scheduled-vs-worked: ${err.message}`);
+    process.exit(2);
+  }
+}
