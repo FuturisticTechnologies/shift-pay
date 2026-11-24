@@ -1081,42 +1081,38 @@ test('TC-SP-008 — Tabs and search filter the queue correctly', async ({ page }
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// TC-SP-009 — expected to FAIL (introduced defect)
+// TC-SP-009 — the stat strip agrees with the queue (expected pass)
 // ─────────────────────────────────────────────────────────────────────────────
 
-test('TC-SP-009 — The "Awaiting action" count contradicts the queue beneath it', async ({ page }) => {
+test('TC-SP-009 — The "Awaiting action" count agrees with the queue beneath it', async ({ page }) => {
   const ev = new CaseEvidence(
     'TC-SP-009',
-    'The "Awaiting action" count contradicts the queue beneath it'
+    'The "Awaiting action" count agrees with the queue beneath it'
   );
   ev.expect('The "Awaiting action" stat tile equals the number of reportees whose timesheet is submitted for the displayed month.');
-  ev.expect('It therefore agrees with the "Awaiting me" tab badge and with the number of actionable rows in the table.');
+  ev.expect('It therefore agrees with the status filter\'s "Awaiting action" count and with the number of actionable rows in the table.');
 
   const me = await currentUserId(page);
-  const reportees = await tableApi(page, 'sys_user', {
-    query: `manager=${me}^active=true`,
-    fields: ['sys_id', 'name'],
-    limit: 100,
-  });
 
   ev.step('Open the manager approval queue on a month where the reportees\' statuses differ.');
   await SP.openManagerQueue(page);
   const { year, month0, timesheets } = await managerMonthWithData(page, me);
   await SP.gotoManagerMonth(page, year, month0);
-  await SP.setTab(page, 'All');
+  await SP.setStatusFilter(page, 'all');
 
   ev.step(
-    'Capture the stat strip, the tab badges and the table together — the contradiction is ' +
-      'between three parts of one screen, so it has to be one image.'
+    'Capture the stat strip and the table together — the agreement is between parts of one ' +
+      'screen, so it has to be one image.'
   );
-  await ev.shot(page, 'stat-strip-contradicts-the-queue');
+  await ev.shot(page, 'stat-strip-and-queue');
 
-  ev.step('Read all three, and the timesheet records that settle which of them is right.');
+  ev.step('Read the tile, the filter counts and the rows, and the timesheet records that settle which is right.');
   const tiles = await SP.statTiles(page);
-  const badges = await SP.tabBadges(page);
+  const filterCounts = await SP.statusFilterCounts(page);
   const rows = await SP.queueRows(page);
 
-  const submittedInRecords = timesheets.filter((t) => t.status === 'submitted').length;
+  const inRecords = (status: string) => timesheets.filter((t) => t.status === status).length;
+  const submittedInRecords = inRecords('submitted');
   const actionableRows = rows.filter((r) => r.actionable).length;
   const tile = Number(tiles['Awaiting action'] ?? -1);
 
@@ -1130,53 +1126,32 @@ test('TC-SP-009 — The "Awaiting action" count contradicts the queue beneath it
     Object.entries(tiles).map(([k, v]) => ({ tile: k, value: v })));
   ev.record('Four readings of the same number', '(derived)', 'awaiting action', [
     { source: '"Awaiting action" stat tile', value: String(tile), correct: String(submittedInRecords) },
-    { source: '"Awaiting me" tab badge', value: String(badges['Awaiting me'] ?? '—'), correct: String(submittedInRecords) },
+    { source: 'status filter "Awaiting action" count', value: String(filterCounts['submitted'] ?? '—'), correct: String(submittedInRecords) },
     { source: 'actionable rows in the table', value: String(actionableRows), correct: String(submittedInRecords) },
     { source: 'monthly_timesheet with status=submitted', value: String(submittedInRecords), correct: String(submittedInRecords) },
   ]);
 
   ev.actual(
-    `The "Awaiting action" tile reads ${tile}, while the records hold ${submittedInRecords} submitted ` +
+    `The "Awaiting action" tile reads ${tile}; the records hold ${submittedInRecords} submitted ` +
       `timesheet(s) for ${SP.monthLabel(year, month0)}.`
   );
   ev.actual(
-    `The "Awaiting me" tab badge reads ${badges['Awaiting me'] ?? '—'} and the table shows ` +
-      `${actionableRows} actionable row(s) — both correct. The tile is the outlier.`
-  );
-
-  ev.observe(
-    `The contradiction is visible in a single screenshot: the headline tile says ${tile} while the tab ` +
-      `badge directly above it says ${badges['Awaiting me'] ?? '—'} and the table below shows ` +
-      `${actionableRows} row(s) a manager can act on.`
+    `The status filter's "Awaiting action" count reads ${filterCounts['submitted'] ?? '—'} and the ` +
+      `table shows ${actionableRows} actionable row(s).`
   );
   ev.observe(
-    `CAUSE: the .shift-mgr__stat--lead tile is bound to c.data.counts.all rather than ` +
-      'c.data.counts.submitted, so it reports the size of the team instead of the size of the queue. ' +
-      'FIX: change the binding. One word.'
+    'The lead tile used to be bound to c.data.counts.all, which reports the size of the team rather ' +
+      'than the size of the queue (fixed by SP-57). An instance still on the old widget reads the ' +
+      'team size here and fails this case until the Manager Approval widget is redeployed.'
   );
   ev.observe(
-    'PROVENANCE: this defect was introduced deliberately, and is committed to the repository and ' +
-      'deployed to the instance, so that the pack demonstrates a failing manager-side case alongside ' +
-      'the two genuine calendar findings. The template line carries a comment naming this case — do ' +
-      'not "fix" it without updating TEST-CASES-SHIFTPAY.md, or the pack goes green for no visible reason.'
-  );
-  ev.observe(
-    'It is cosmetic by construction. data.counts is display-only: nothing in handleAction, actionOne, ' +
-      'actionMany or correctDay reads it, so the worst case is a wrong number on a tile and no write ' +
-      'path is affected.'
-  );
-  ev.observe(
-    'The rest of the manager widget is sound. selectedIds() scopes to the visible rows, toggleAll and ' +
-      'allSelected follow it, actionOne re-checks authorisation and state per row, and fail() sets ' +
-      'data.actionError AND raises the message — which is exactly what the employee calendar gets ' +
-      'wrong in TC-SP-004.'
-  );
-
-  ev.fail(
-    `The "Awaiting action" tile reads ${tile} where the records hold ${submittedInRecords} submitted ` +
-      'timesheet(s). It reports the number of reportees, not the number awaiting a decision, and so ' +
-      'contradicts both the tab badge and the table on the same screen.'
+    'data.counts is display-only: nothing in handleAction, actionOne, actionMany or correctDay reads ' +
+      'it, so the old defect could only ever show a wrong number, never change data.'
   );
 
   expect(tile, '"Awaiting action" tile vs submitted timesheets').toBe(submittedInRecords);
+  expect(filterCounts['submitted'], 'status filter vs submitted timesheets').toBe(submittedInRecords);
+  expect(actionableRows, 'actionable rows vs submitted timesheets').toBe(submittedInRecords);
+  expect(Number(tiles['Approved'] ?? -1), '"Approved" tile vs approved timesheets').toBe(inRecords('approved'));
+  expect(Number(tiles['Rejected'] ?? -1), '"Rejected" tile vs rejected timesheets').toBe(inRecords('rejected'));
 });
