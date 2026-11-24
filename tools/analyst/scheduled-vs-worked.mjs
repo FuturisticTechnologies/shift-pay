@@ -36,3 +36,44 @@ import { parseCsv, toCsv } from './unlogged-days.mjs';
 import { toMinor, fromMinor } from './export-reconcile.mjs';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+const abs = (x) => (x < 0n ? -x : x);
+
+// total / n to two places, half away from zero.
+export function averageOf(total, n) {
+  const v = (abs(total) * 2n + BigInt(n)) / (2n * BigInt(n));
+  return fromMinor(total < 0n ? -v : v);
+}
+
+function readWeek(r, seen) {
+  const label = `${r.worker_id} ${r.site} ${r.week_start}`;
+  if (!DATE_RE.test(r.week_start) || Number.isNaN(Date.parse(`${r.week_start}T00:00:00Z`))) {
+    throw new Error(`${label}: week_start "${r.week_start}" is not a date as YYYY-MM-DD`);
+  }
+  if (seen.has(label)) throw new Error(`${label} appears more than once`);
+  seen.add(label);
+  const scheduled = toMinor(r.scheduled_hours);
+  const worked = toMinor(r.worked_hours);
+  const paid = toMinor(r.paid_hours);
+  return { worker: r.worker_id, site: r.site, week: r.week_start, scheduled, worked, paid, variance: worked - scheduled };
+}
+
+// v1: the largest variance is the greatest positive one.
+function largest(rows) {
+  return rows.reduce((best, r) => (r.variance > best.variance || (r.variance === best.variance && r.week < best.week) ? r : best));
+}
+
+function summarise(rows) {
+  const sum = (k) => rows.reduce((n, r) => n + r[k], 0n);
+  const worst = largest(rows);
+  return {
+    weeks: rows.length,
+    scheduled_hours: fromMinor(sum('scheduled')),
+    worked_hours: fromMinor(sum('worked')),
+    paid_hours: fromMinor(sum('paid')),
+    average_variance: averageOf(sum('variance'), rows.length),
+    largest_variance: fromMinor(worst.variance),
+    largest_week: worst.week,
+    paid_minus_worked: fromMinor(sum('paid') - sum('worked')),
+  };
+}
