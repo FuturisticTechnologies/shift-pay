@@ -1,0 +1,15 @@
+adjustment_id,worker_id,pay_run_id,closed_on,adjusted_on,cause,amount
+J01,W01,R-2026-06,2026-06-30,2026-07-08,late timesheet,120.00
+J02,W02,R-2026-06,2026-06-30,2026-07-09,late timesheet,96.00
+J03,W03,R-2026-06,2026-06-30,2026-07-15,rate change,45.50
+J04,W01,R-2026-06,2026-06-30,2026-07-20,late timesheet,60.00
+J05,W04,R-2026-07,2026-07-31,2026-08-06,late timesheet,88.00
+J06,W05,R-2026-07,2026-07-31,2026-08-12,rate change,52.00
+J07,W06,R-2026-07,2026-07-31,2026-08-14,missed premium,64.00
+J08,W02,R-2026-07,2026-07-31,2026-08-31,clawback overpayment,-80.00
+J09,W07,R-2026-08,2026-08-31,2026-09-07,late timesheet,72.00
+J10,W03,R-2026-08,2026-08-31,2026-09-14,rate change,45.50
+J11,W08,R-2026-08,2026-08-31,2026-09-21,missed premium,64.00
+J12,W09,R-2026-09,2026-09-30,2026-10-12,rate change,52.00
+J13,W10,R-2026-09,2026-09-30,2026-10-15,clawback overpayment,-40.00
+J14,W11,R-2026-09,2026-09-30,2026-09-30,late timesheet,30.00
