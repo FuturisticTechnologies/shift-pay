@@ -101,3 +101,22 @@ describe('bad input', () => {
     assert.throws(() => report([adj('2026-08-05', { amount: '1.005' })]), /at most 2 places/);
   });
 });
+
+describe('workers affected', () => {
+  test('counts each worker once however many times they were adjusted', () => {
+    const { byCause } = report([
+      adj('2026-08-05'), adj('2026-08-12'), adj('2026-08-19'), adj('2026-08-20', { worker_id: 'W2' }),
+    ]);
+    assert.deepEqual([byCause[0].adjustments, byCause[0].workers], [4, 2]);
+  });
+
+  test('the same worker under two causes is one worker under each', () => {
+    const { byCause } = report([adj('2026-08-05'), adj('2026-08-05', { cause: 'rate change' })]);
+    assert.deepEqual(byCause.map((c) => c.workers), [1, 1]);
+  });
+
+  test('the month row counts distinct workers too', () => {
+    const { byMonth } = report([adj('2026-08-05'), adj('2026-08-12')]);
+    assert.equal(byMonth[0].workers, 1);
+  });
+});

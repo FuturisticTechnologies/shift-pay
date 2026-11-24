@@ -92,7 +92,7 @@ export function buildBackpayReport({ adjustments }) {
     const backPay = g.filter((r) => r.amountMinor > 0n).reduce((n, r) => n + r.amountMinor, 0n);
     const clawbacks = g.filter((r) => r.amountMinor < 0n).reduce((n, r) => n + r.amountMinor, 0n);
     return {
-      cause, adjustments: g.length, workers: g.length, back_pay: fromMinor(backPay), clawbacks: fromMinor(clawbacks),
+      cause, adjustments: g.length, workers: new Set(g.map((r) => r.worker_id)).size, back_pay: fromMinor(backPay), clawbacks: fromMinor(clawbacks),
       net_amount: fromMinor(backPay + clawbacks), avg_days_after_close: average(g.reduce((n, r) => n + r.daysAfter, 0), g.length),
       trend: trendOf(countsFor(g)), size: backPay - clawbacks,
     };
