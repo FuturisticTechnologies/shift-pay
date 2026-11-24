@@ -319,6 +319,8 @@ api.controller = function ($scope) {
     for (var userId in c.selected) {
       if (!visibleIds[userId]) delete c.selected[userId];
     }
+
+    saveView();   // every state the view cares about changes through here
   };
 
   c.prevMonth = function () {
@@ -351,6 +353,7 @@ api.controller = function ($scope) {
     c.data.detail = null;
     c.detailCells = [];
     c.cancelCorrect();
+    saveView();   // closing the drill-in does not recalc; drop ?review= from the URL
   };
 
   // ───── Per-day correction ─────────────────────────────────────────────────
@@ -760,4 +763,5 @@ api.controller = function ($scope) {
   // ───── Boot ───────────────────────────────────────────────────────────────
   // Last, so every function expression above is assigned before it is called.
   c.recalc();
+  restoreView();
 };
