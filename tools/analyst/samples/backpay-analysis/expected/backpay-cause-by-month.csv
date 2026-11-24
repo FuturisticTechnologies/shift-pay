@@ -1,0 +1,17 @@
+cause,month,adjustments
+clawback overpayment,2026-07,0
+clawback overpayment,2026-08,1
+clawback overpayment,2026-09,0
+clawback overpayment,2026-10,1
+late timesheet,2026-07,3
+late timesheet,2026-08,1
+late timesheet,2026-09,1
+late timesheet,2026-10,0
+missed premium,2026-07,0
+missed premium,2026-08,1
+missed premium,2026-09,1
+missed premium,2026-10,0
+rate change,2026-07,1
+rate change,2026-08,1
+rate change,2026-09,1
+rate change,2026-10,1

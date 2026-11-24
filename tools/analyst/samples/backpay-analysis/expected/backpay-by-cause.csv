@@ -1,0 +1,5 @@
+cause,adjustments,workers,back_pay,clawbacks,net_amount,avg_days_after_close,trend
+late timesheet,5,4,436.00,0.00,436.00,10.00,FALLING
+rate change,4,3,195.00,0.00,195.00,13.25,FLAT
+missed premium,2,2,128.00,0.00,128.00,17.50,FLAT
+clawback overpayment,2,2,0.00,-120.00,-120.00,23.00,FLAT
