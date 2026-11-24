@@ -220,3 +220,14 @@ node tools/analyst/absence-patterns.mjs \
 ```
 
 Writes `absence-by-weekday.csv`, `absence-by-month.csv` and `absence-flags.csv`. `--flag-share-pct` and `--min-days` are required. A flag is a pattern, not a finding about a person. `absence-patterns-definitions.md` states what is counted.
+
+## Retroactive pay adjustments (SP-282)
+
+`backpay-analysis.mjs` lists the back-pay and retroactive adjustments made after a pay run closed, groups them by cause, reports how many workers and how much money each cause affected, and shows whether the volume is falling.
+
+```
+node tools/analyst/backpay-analysis.mjs \
+  --adjustments tools/analyst/samples/backpay-analysis/adjustments.csv --out-dir out
+```
+
+Writes `backpay-by-cause.csv`, `backpay-by-month.csv` and `backpay-cause-by-month.csv`. Adjustments made on or before the day the run closed are left out and counted. `backpay-analysis-definitions.md` states how causes are ranked and the trend is read.
