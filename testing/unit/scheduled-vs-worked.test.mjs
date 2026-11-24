@@ -58,3 +58,29 @@ describe('main source of the gap', () => {
     assert.deepEqual(sources.map((s) => [s.scope, s.main_source]), [['LDN', 'UNDER_SCHEDULING'], ['MAN', 'OVER_SCHEDULING'], ['ALL', 'BALANCED']]);
   });
 });
+
+describe('inputs that stop the run', () => {
+  test('a worker, site and week given twice', () => {
+    assert.throws(() => gap([week('W1', '2026-09-07', '40', '40', '40'), week('W1', '2026-09-07', '40', '41', '41')]), /W1 LDN 2026-09-07 appears more than once/);
+  });
+
+  test('a week that is not a date', () => {
+    assert.throws(() => gap([week('W1', 'week 36', '40', '40', '40')]), /week_start "week 36"/);
+  });
+
+  test('hours with more than two places', () => {
+    assert.throws(() => gap([week('W1', '2026-09-07', '40', '40.005', '40')]), /at most 2 places/);
+  });
+
+  test('blank hours are an error, not zero', () => {
+    assert.throws(() => gap([week('W1', '2026-09-07', '40', '', '40')]), /not a decimal/);
+  });
+});
+
+describe('an empty extract', () => {
+  test('has no rows and a BALANCED overall source', () => {
+    const r = gap([]);
+    assert.deepEqual([r.workers, r.sites], [[], []]);
+    assert.equal(r.sources[0].main_source, 'BALANCED');
+  });
+});
