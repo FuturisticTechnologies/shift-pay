@@ -60,3 +60,34 @@ describe('removable causes', () => {
     assert.equal(fixable[0].fix_types, 'data:2 process:1');
   });
 });
+
+describe('inputs that stop the run', () => {
+  test('a fix type the tool does not know', () => {
+    assert.throws(() => report([q('a', '2026-08-03', '2026-08-04', 'retrain')]), /fix_type "retrain"/);
+  });
+
+  test('a blank cause', () => {
+    assert.throws(() => report([q('', '2026-08-03', '2026-08-04')]), /cause is blank/);
+  });
+
+  test('a ticket resolved before it was opened', () => {
+    assert.throws(() => report([q('a', '2026-08-05', '2026-08-04')]), /resolved_on is before opened_on/);
+  });
+
+  test('a date that is not a date', () => {
+    assert.throws(() => report([q('a', '3 Aug', '2026-08-04')]), /opened_on "3 Aug"/);
+  });
+
+  test('a day that does not exist in the month', () => {
+    assert.throws(() => report([q('a', '2026-09-31', '2026-10-02')]), /opened_on "2026-09-31"/);
+  });
+
+  test('top must be a whole number of at least 1', () => {
+    assert.throws(() => report([], 0), /top must be/);
+    assert.throws(() => report([], '2.5'), /top must be/);
+  });
+
+  test('no tickets gives no rows rather than an error', () => {
+    assert.deepEqual(report([]), { causeRows: [], fixable: [] });
+  });
+});
