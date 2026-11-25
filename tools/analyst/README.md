@@ -231,3 +231,14 @@ node tools/analyst/backpay-analysis.mjs \
 ```
 
 Writes `backpay-by-cause.csv`, `backpay-by-month.csv` and `backpay-cause-by-month.csv`. Adjustments made on or before the day the run closed are left out and counted. `backpay-analysis-definitions.md` states how causes are ranked and the trend is read.
+
+## Scheduled against worked hours (SP-283)
+
+`scheduled-vs-worked.mjs` compares scheduled hours with the hours actually worked and paid for each worker and site, reports the average and largest weekly variance, and shows whether over-scheduling or under-scheduling is the main source of the gap.
+
+```
+node tools/analyst/scheduled-vs-worked.mjs \
+  --weekly-hours tools/analyst/samples/scheduled-vs-worked/weekly-hours.csv --out-dir out
+```
+
+Writes `hours-gap-by-worker.csv`, `hours-gap-by-site.csv` and `hours-gap-source.csv`. For the threshold-based weekly flags by manager see `hours-vs-roster.mjs` (SP-161). `scheduled-vs-worked-definitions.md` states how the gap is read.
