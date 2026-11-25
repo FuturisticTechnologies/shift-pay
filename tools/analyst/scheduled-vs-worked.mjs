@@ -58,9 +58,9 @@ function readWeek(r, seen) {
   return { worker: r.worker_id, site: r.site, week: r.week_start, scheduled, worked, paid, variance: worked - scheduled };
 }
 
-// v1: the largest variance is the greatest positive one.
+// The largest variance in size, either way; the earlier week wins a tie.
 function largest(rows) {
-  return rows.reduce((best, r) => (r.variance > best.variance || (r.variance === best.variance && r.week < best.week) ? r : best));
+  return rows.reduce((best, r) => (abs(r.variance) > abs(best.variance) || (abs(r.variance) === abs(best.variance) && r.week < best.week) ? r : best));
 }
 
 function summarise(rows) {

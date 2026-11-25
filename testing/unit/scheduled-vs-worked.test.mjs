@@ -84,3 +84,20 @@ describe('an empty extract', () => {
     assert.equal(r.sources[0].main_source, 'BALANCED');
   });
 });
+
+describe('the largest variance', () => {
+  test('is the biggest in size, so a large under-run is not hidden by a small overrun', () => {
+    const { workers } = gap([week('W1', '2026-09-07', '40', '41', '41'), week('W1', '2026-09-14', '40', '30', '30')]);
+    assert.deepEqual([workers[0].largest_variance, workers[0].largest_week], ['-10.00', '2026-09-14']);
+  });
+
+  test('an equal size goes to the earlier week and keeps its sign', () => {
+    const { workers } = gap([week('W1', '2026-09-14', '40', '45', '45'), week('W1', '2026-09-07', '40', '35', '35')]);
+    assert.deepEqual([workers[0].largest_variance, workers[0].largest_week], ['-5.00', '2026-09-07']);
+  });
+
+  test('a worker whose every week matches the schedule has a largest variance of zero', () => {
+    const { workers } = gap([week('W1', '2026-09-07', '40', '40', '40'), week('W1', '2026-09-14', '40', '40', '40')]);
+    assert.deepEqual([workers[0].largest_variance, workers[0].largest_week], ['0.00', '2026-09-07']);
+  });
+});
