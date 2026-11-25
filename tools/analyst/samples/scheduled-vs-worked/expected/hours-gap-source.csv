@@ -1,0 +1,5 @@
+scope,under_scheduled_hours,over_scheduled_hours,main_source
+BHM,11.00,0.00,UNDER_SCHEDULING
+LDN,10.50,14.00,OVER_SCHEDULING
+MAN,0.00,7.50,OVER_SCHEDULING
+ALL,21.50,21.50,BALANCED
