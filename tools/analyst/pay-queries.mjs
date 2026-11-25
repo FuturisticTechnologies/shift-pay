@@ -39,3 +39,39 @@ import { averageOf } from './scheduled-vs-worked.mjs';
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const FIX_TYPES = ['data', 'process', 'worker', 'none'];
 const DEFAULT_TOP = 3;
+
+// A date that exists: 2026-09-31 is not one, though Date.parse rolls it over to October.
+function checkDate(value, label) {
+  const d = new Date(`${value}T00:00:00Z`);
+  if (!DATE_RE.test(value) || Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== value) {
+    throw new Error(`${label} "${value}" is not a date as YYYY-MM-DD`);
+  }
+}
+
+function readTicket(t) {
+  const label = `ticket ${t.ticket_id}`;
+  if (!t.cause) throw new Error(`${label}: cause is blank`);
+  if (!FIX_TYPES.includes(t.fix_type)) {
+    throw new Error(`${label}: fix_type "${t.fix_type}" is not one of ${FIX_TYPES.join(', ')}`);
+  }
+  checkDate(t.opened_on, `${label} opened_on`);
+  let days = null;
+  if (t.resolved_on) {
+    checkDate(t.resolved_on, `${label} resolved_on`);
+    days = daysBetween(t.opened_on, t.resolved_on);
+    if (days < 0) throw new Error(`${label}: resolved_on is before opened_on`);
+  }
+  // v1: any fix other than none could be removed.
+  return { ...t, days, removable: t.fix_type !== 'none' };
+}
+
+// Two places, half up. Hundredths are exact for a median of whole days.
+const hundredths = (days) => fromMinor(BigInt(days));
+
+export function medianHundredths(sortedDays) {
+  const n = sortedDays.length;
+  return n % 2 ? sortedDays[(n - 1) / 2] * 100 : (sortedDays[n / 2 - 1] + sortedDays[n / 2]) * 50;
+}
+
+// Percentage of a whole, two places, half up.
+const pct = (n, d) => fromMinor(BigInt(Math.floor((n * 20000 + d) / (2 * d))));
