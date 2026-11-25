@@ -75,3 +75,44 @@ export function medianHundredths(sortedDays) {
 
 // Percentage of a whole, two places, half up.
 const pct = (n, d) => fromMinor(BigInt(Math.floor((n * 20000 + d) / (2 * d))));
+
+export function buildQueryReport({ queries, top = DEFAULT_TOP }) {
+  const n = Number(top);
+  if (!Number.isInteger(n) || n < 1) throw new Error('top must be a whole number of at least 1');
+  const tickets = queries.map(readTicket);
+
+  const resolutionRow = (cause, g, all) => {
+    const days = g.filter((t) => t.days !== null).map((t) => t.days).sort((a, b) => a - b);
+    return {
+      cause, tickets: g.length, share_pct: pct(g.length, all), resolved: days.length, open: g.length - days.length,
+      average_days: days.length ? averageOf(BigInt(days.reduce((a, b) => a + b, 0)) * 100n, days.length) : '',
+      median_days: days.length ? hundredths(medianHundredths(days)) : '',
+      longest_days: days.length ? String(days[days.length - 1]) : '',
+    };
+  };
+
+  const byCause = new Map();
+  for (const t of tickets) {
+    if (!byCause.has(t.cause)) byCause.set(t.cause, []);
+    byCause.get(t.cause).push(t);
+  }
+  const causeRows = [...byCause]
+    .sort(([a, ga], [b, gb]) => gb.length - ga.length || a.localeCompare(b))
+    .map(([cause, g]) => resolutionRow(cause, g, tickets.length));
+  if (tickets.length) causeRows.push(resolutionRow('ALL', tickets, tickets.length));
+
+  const fixable = [...byCause].map(([cause, g]) => {
+    const removable = g.filter((t) => t.removable);
+    const fixes = {};
+    for (const t of g) fixes[t.fix_type] = (fixes[t.fix_type] || 0) + 1;
+    return {
+      cause, removable_tickets: removable.length, removable_share_pct: pct(removable.length, g.length),
+      resolution_days: removable.reduce((sum, t) => sum + (t.days ?? 0), 0),
+      fix_types: FIX_TYPES.filter((f) => fixes[f]).map((f) => `${f}:${fixes[f]}`).join(' '),
+    };
+  }).filter((f) => f.removable_tickets > 0)
+    .sort((a, b) => b.removable_tickets - a.removable_tickets || b.resolution_days - a.resolution_days || a.cause.localeCompare(b.cause))
+    .slice(0, n)
+    .map((f, i) => ({ rank: i + 1, ...f }));
+  return { causeRows, fixable };
+}
