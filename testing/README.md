@@ -5,7 +5,7 @@ Test cases, automated execution, and branded Word evidence records.
 
 | | |
 |---|---|
-| [TEST-CASES-SHIFTPAY.md](TEST-CASES-SHIFTPAY.md) | 44 cases — employee calendar, manager approval, configuration |
+| [TEST-CASES-SHIFTPAY.md](TEST-CASES-SHIFTPAY.md) | 45 cases — employee calendar, manager approval, configuration |
 | [automation/](automation/) | Playwright harness (TypeScript) |
 | [unit/](unit/) | Offline unit tests for the Script Includes — no instance, no install |
 | [evidence-generator/](evidence-generator/) | Python + python-docx → one .docx per case |
