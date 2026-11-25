@@ -61,8 +61,8 @@ function readTicket(t) {
     days = daysBetween(t.opened_on, t.resolved_on);
     if (days < 0) throw new Error(`${label}: resolved_on is before opened_on`);
   }
-  // v1: any fix other than none could be removed.
-  return { ...t, days, removable: t.fix_type !== 'none' };
+  // Only a data or process fix removes the cause; explaining a payslip to the worker does not.
+  return { ...t, days, removable: t.fix_type === 'data' || t.fix_type === 'process' };
 }
 
 // Two places, half up. Hundredths are exact for a median of whole days.

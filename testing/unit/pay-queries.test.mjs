@@ -91,3 +91,15 @@ describe('inputs that stop the run', () => {
     assert.deepEqual(report([]), { causeRows: [], fixable: [] });
   });
 });
+
+describe('what counts as removable', () => {
+  test('explaining it to the worker does not remove the cause', () => {
+    const { fixable } = report([q('payslip', '2026-08-03', '2026-08-04', 'worker'), q('payslip', '2026-08-03', '2026-08-04', 'worker')]);
+    assert.deepEqual(fixable, []);
+  });
+
+  test('a cause with a mix counts only its data and process tickets', () => {
+    const { fixable } = report([q('a', '2026-08-03', '2026-08-04', 'worker'), q('a', '2026-08-03', '2026-08-04', 'data'), q('a', '2026-08-03', '2026-08-04', 'none')]);
+    assert.deepEqual([fixable[0].removable_tickets, fixable[0].removable_share_pct, fixable[0].fix_types], [1, '33.33', 'data:1 worker:1 none:1']);
+  });
+});
