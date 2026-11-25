@@ -116,3 +116,40 @@ export function buildQueryReport({ queries, top = DEFAULT_TOP }) {
     .map((f, i) => ({ rank: i + 1, ...f }));
   return { causeRows, fixable };
 }
+
+const CAUSE_COLUMNS = ['cause', 'tickets', 'share_pct', 'resolved', 'open', 'average_days', 'median_days', 'longest_days'];
+const FIXABLE_COLUMNS = ['rank', 'cause', 'removable_tickets', 'removable_share_pct', 'resolution_days', 'fix_types'];
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const missing = ['queries', 'out-dir'].filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const { causeRows, fixable } = buildQueryReport({
+    queries: parseCsv(readFileSync(args.queries, 'utf8')),
+    top: args.top ?? DEFAULT_TOP,
+  });
+  mkdirSync(args['out-dir'], { recursive: true });
+  writeFileSync(join(args['out-dir'], 'pay-queries-by-cause.csv'), toCsv(causeRows, CAUSE_COLUMNS));
+  writeFileSync(join(args['out-dir'], 'pay-queries-removable.csv'), toCsv(fixable, FIXABLE_COLUMNS));
+  console.log(`${causeRows.length ? causeRows[causeRows.length - 1].tickets : 0} tickets; top removable cause: ${fixable[0]?.cause ?? 'none'}.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`pay-queries: ${err.message}`);
+    process.exit(2);
+  }
+}
