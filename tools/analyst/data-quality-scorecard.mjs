@@ -37,3 +37,52 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const SKIP = Symbol('skip');
 const ID_COLUMN = { shifts: 'shift_id', timesheets: 'timesheet_id', 'pay-runs': 'pay_line_id' };
 const DEFAULT_OFFENDERS = 3;
+
+const blank = (v) => v === undefined || v === '';
+
+// Hundredths, or null when the value is not a decimal with at most two places.
+function decimal(v) {
+  try {
+    return toMinor(v);
+  } catch {
+    return null;
+  }
+}
+
+// A date that exists: 2026-09-31 is not one, though Date.parse rolls it over to October.
+const validDate = (v) => {
+  if (!DATE_RE.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+};
+
+// Each test returns null for a pass, a short reason for a fail, or SKIP when the value is blank.
+const required = (cols) => (row) => {
+  const missing = cols.filter((c) => blank(row[c]));
+  return missing.length ? `blank: ${missing.join(', ')}` : null;
+};
+
+const unique = (col) => (row, ctx) => {
+  if (blank(row[col])) return SKIP;
+  return ctx.counts[ctx.table].get(row[col]) > 1 ? `${col} ${row[col]} is used by more than one row` : null;
+};
+
+// v1: bounds are inclusive at both ends.
+const hoursBetween = (col, loExclusive) => (row) => {
+  if (blank(row[col])) return SKIP;
+  const h = decimal(row[col]);
+  if (h === null) return `${col} "${row[col]}" is not a number`;
+  const aboveLow = loExclusive ? h > 0n : h >= 0n;
+  return aboveLow && h <= 2400n ? null : `${col} ${row[col]} is outside the allowed range`;
+};
+
+const linksTo = (col, table) => (row, ctx) => {
+  if (blank(row[col])) return SKIP;
+  return ctx.byId[table].has(row[col]) ? null : `${col} ${row[col]} is not in ${table}`;
+};
+
+const sameWorkerAs = (col, table) => (row, ctx) => {
+  const parent = blank(row[col]) || blank(row.worker_id) ? undefined : ctx.byId[table].get(row[col]);
+  if (!parent || blank(parent.worker_id)) return SKIP;
+  return parent.worker_id === row.worker_id ? null : `worker ${row.worker_id} differs from ${parent.worker_id} on ${table}`;
+};
