@@ -58,3 +58,64 @@ describe('ranges and dates', () => {
     assert.deepEqual([row(r, 'P5').failed, r.failures.find((f) => f.check_id === 'P5').detail], [1, 'amount -96.00 is negative']);
   });
 });
+
+describe('broken links', () => {
+  test('a timesheet pointing at a shift that does not exist fails', () => {
+    const r = score({ shifts: [shift('S1')], timesheets: [sheet('T1', 'S1'), sheet('T2', 'S9')] });
+    assert.deepEqual([row(r, 'T4').failed, r.failures.find((f) => f.check_id === 'T4').detail], [1, 'shift_id S9 is not in shifts']);
+  });
+
+  test('a pay line pointing at a missing timesheet fails', () => {
+    const r = score({ timesheets: [sheet('T1', 'S1')], payRuns: [line('L1', 'T1'), line('L2', 'T9')] });
+    assert.equal(row(r, 'P4').failed, 1);
+  });
+
+  test('a timesheet for a different worker than its shift fails the worker check', () => {
+    const r = score({ shifts: [shift('S1')], timesheets: [sheet('T1', 'S1', { worker_id: 'W2' })] });
+    assert.deepEqual([row(r, 'T5').failed, r.failures[0].detail], [1, 'worker W2 differs from W1 on shifts']);
+  });
+
+  test('a broken link is not also charged to the worker check', () => {
+    const r = score({ timesheets: [sheet('T1', 'S9')] });
+    assert.deepEqual([row(r, 'T4').failed, row(r, 'T5').rows_checked], [1, 0]);
+  });
+});
+
+describe('status against the target', () => {
+  const twoOfThree = { shifts: [shift('S1'), shift('S2'), shift('S3', { site: '' })] };
+
+  test('is PASS at or above the target and FAIL below it', () => {
+    assert.equal(row(score({ ...twoOfThree, targetPassPct: '66.66' }), 'S1').status, 'PASS');
+    assert.equal(row(score({ ...twoOfThree, targetPassPct: '66.67' }), 'S1').status, 'FAIL');
+  });
+
+  test('a target of 100 needs every row to pass', () => {
+    assert.equal(row(score({ ...twoOfThree, targetPassPct: '100' }), 'S1').status, 'FAIL');
+  });
+});
+
+describe('worst offenders', () => {
+  test('lists the workers with the most failures for a check, largest first, up to the limit', () => {
+    const shifts = [
+      shift('S1', { worker_id: 'W1', site: '' }), shift('S2', { worker_id: 'W2', site: '' }), shift('S3', { worker_id: 'W2', site: '' }),
+      shift('S4', { worker_id: 'W3', site: '' }), shift('S5', { worker_id: '', site: '' }),
+    ];
+    const r = score({ shifts, offenders: 2 });
+    assert.deepEqual(r.worst.filter((w) => w.check_id === 'S1').map((w) => [w.worker_id, w.failed_rows]), [['W2', 2], ['(blank)', 1]]);
+  });
+});
+
+describe('inputs that stop the run', () => {
+  test('the target has no default', () => {
+    assert.throws(() => runScorecard({ shifts: [], timesheets: [], payRuns: [] }), /targetPassPct is required/);
+  });
+
+  test('a target outside 0 to 100', () => {
+    assert.throws(() => score({ targetPassPct: '101' }), /from 0 to 100/);
+    assert.throws(() => score({ targetPassPct: 'high' }), /from 0 to 100/);
+  });
+
+  test('a limit that is not a whole number of at least 1', () => {
+    assert.throws(() => score({ offenders: 0 }), /offenders must be/);
+  });
+});
