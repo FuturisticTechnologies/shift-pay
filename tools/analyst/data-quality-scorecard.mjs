@@ -67,7 +67,7 @@ const unique = (col) => (row, ctx) => {
   return ctx.counts[ctx.table].get(row[col]) > 1 ? `${col} ${row[col]} is used by more than one row` : null;
 };
 
-// v1: bounds are inclusive at both ends.
+// A zero-hour shift is wrong, so shifts exclude zero; a timesheet may legitimately record none.
 const hoursBetween = (col, loExclusive) => (row) => {
   if (blank(row[col])) return SKIP;
   const h = decimal(row[col]);
@@ -91,7 +91,7 @@ export const CHECKS = [
   { id: 'S1', table: 'shifts', name: 'required fields present', test: required(['shift_id', 'worker_id', 'site', 'start_date', 'hours']) },
   { id: 'S2', table: 'shifts', name: 'shift_id is unique', test: unique('shift_id') },
   { id: 'S3', table: 'shifts', name: 'start_date is a real date', test: (r) => (blank(r.start_date) ? SKIP : validDate(r.start_date) ? null : `start_date "${r.start_date}" is not a date`) },
-  { id: 'S4', table: 'shifts', name: 'hours are above 0 and at most 24', test: hoursBetween('hours', false) },
+  { id: 'S4', table: 'shifts', name: 'hours are above 0 and at most 24', test: hoursBetween('hours', true) },
   { id: 'T1', table: 'timesheets', name: 'required fields present', test: required(['timesheet_id', 'shift_id', 'worker_id', 'hours_worked', 'status']) },
   { id: 'T2', table: 'timesheets', name: 'timesheet_id is unique', test: unique('timesheet_id') },
   { id: 'T3', table: 'timesheets', name: 'hours_worked are 0 to 24', test: hoursBetween('hours_worked', false) },

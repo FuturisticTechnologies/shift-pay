@@ -119,3 +119,15 @@ describe('inputs that stop the run', () => {
     assert.throws(() => score({ offenders: 0 }), /offenders must be/);
   });
 });
+
+describe('zero hours', () => {
+  test('a zero-hour shift fails the shift hours check', () => {
+    const r = score({ shifts: [shift('S1', { hours: '0.00' }), shift('S2', { hours: '0.01' })] });
+    assert.deepEqual(r.failures.filter((f) => f.check_id === 'S4').map((f) => f.row_key), ['S1']);
+  });
+
+  test('a zero-hour timesheet and a zero-hour pay line pass', () => {
+    const r = score({ timesheets: [sheet('T1', 'S1', { hours_worked: '0' })], payRuns: [line('L1', 'T1', { paid_hours: '0' })] });
+    assert.deepEqual([row(r, 'T3').failed, row(r, 'P3').failed], [0, 0]);
+  });
+});
