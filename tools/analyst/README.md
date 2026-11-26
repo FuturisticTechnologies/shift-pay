@@ -253,3 +253,17 @@ node tools/analyst/pay-queries.mjs \
 ```
 
 Writes `pay-queries-by-cause.csv` and `pay-queries-removable.csv`. `--top` is optional (default 3). Open tickets are counted but have no resolution time. `pay-queries-definitions.md` states what is removable.
+
+## Data quality scorecard (SP-285)
+
+`data-quality-scorecard.mjs` runs checks for nulls, duplicates, out-of-range values and broken links across the shift, timesheet and pay run tables, and publishes the pass rate for each check and the workers with the most failures.
+
+```
+node tools/analyst/data-quality-scorecard.mjs \
+  --shifts tools/analyst/samples/data-quality-scorecard/shifts.csv \
+  --timesheets tools/analyst/samples/data-quality-scorecard/timesheets.csv \
+  --pay-runs tools/analyst/samples/data-quality-scorecard/pay-runs.csv \
+  --target-pass-pct 90 --out-dir out
+```
+
+Writes `quality-scorecard.csv`, `quality-failures.csv` and `quality-worst-offenders.csv`. `--target-pass-pct` is required; `--offenders` is optional (default 3). `data-quality-scorecard-definitions.md` lists the checks and how they are scored.
