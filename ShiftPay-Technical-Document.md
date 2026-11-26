@@ -239,6 +239,10 @@ The audit row records the previous shift, the new shift, the reason, who changed
 
 Bulk approve and reject iterate the per-row action rather than issuing a single mass update, so every authorisation and state guard applies to every row. The per-row function *returns* its refusal rather than raising it — the single-row path shows it immediately, and the bulk path collects distinct reasons into one summary. Selection is derived from the rows currently **visible** after tab and search filtering, so a row the manager cannot see can never be swept into a bulk decision.
 
+
+### 7.5 Queue counts
+
+The stat strip and the status filter are two renderings of one object. The server counts every reportee for the displayed month once, into `data.counts` (`all`, `submitted`, `approved`, `rejected`, `notSubmitted`). The lead tile, *Awaiting action*, reads `counts.submitted` — the number of timesheets a manager can act on — and each status-filter option shows the matching count, so the tile, the filter and the actionable rows in the table reconcile at a glance. The lead tile was once bound to `counts.all`, which reports the size of the team instead; `counts` is display-only, so the fault could never touch data, which is exactly why a unit test (`testing/unit/manager-stat-tiles.test.mjs`) now pins the bindings.
 ---
 
 ## 8. Pay computation
