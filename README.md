@@ -571,7 +571,7 @@ Two rules neither may break:
 - `testing/automation/` — Playwright: `lib/servicenow.ts` (Table API), `lib/shiftpay.ts` (selectors and date maths), `lib/evidence.ts`, `specs/shiftpay-cases.spec.ts`.
 - `testing/evidence-generator/` — Python; `branding.py` is the only file to touch for a rebrand.
 
-> **Two of the nine automated cases are expected to FAIL (TC-SP-005, TC-SP-009). A green run is the broken one.** TC-SP-004 is fixed in source (SP-164) and passes once the calendar widget is redeployed.
+> **One of the nine automated cases is expected to FAIL (TC-SP-005). A green run is the broken one.** TC-SP-004 and TC-SP-009 are fixed in source (SP-164, SP-57) and pass once the calendar and Manager Approval widgets are redeployed.
 > Read [`testing/README.md`](testing/README.md) before "fixing" a red case.
 
 Writing cases touch only the signed-in account's own calendar, two months ahead, and reverse themselves. Nothing in the pack approves, rejects or corrects a timesheet.
@@ -733,7 +733,7 @@ Recorded in [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md), 
 | **TC-SP-005** | P2 | `L` and `Not Eligible` carry `allow_weekend_holiday = true`, so a Saturday offers six shifts where the business rules allow four. A data fix — untick the flag on those two catalogue rows. |
 | **TC-SP-030** | — | `x_shiftpay.holiday_schedule` does not exist — no `x_shiftpay.*` property does — so `holidays()` returns `{}`, no date is ever a holiday, and nothing warns. Not automated: it produces no screenshot. |
 | **TC-SP-031** | — | The employee calendar's five default option table names name no table. It runs only on its `sp_instance` overrides. Not automated, for the same reason. Fixed in source by SP-61, with the Landing Page's two; open on the instance until the widgets are redeployed. |
-| **TC-SP-009** | P2 | **A deliberate demo defect.** The `.shift-mgr__stat--lead` tile in the Manager Approval template is bound to `c.data.counts.all` instead of `c.data.counts.submitted`. Display-only — no write path reads `data.counts`. **Fixing it requires updating `TEST-CASES-SHIFTPAY.md` in the same change**, or the pack goes green for no visible reason. |
+| **TC-SP-009** | P2 | **Fixed in source by SP-57; SP-177 reconciled the pack.** The `.shift-mgr__stat--lead` tile was bound to `c.data.counts.all` instead of `c.data.counts.submitted`. It now reads `submitted`, the status filter shows the same counts, and `testing/unit/manager-stat-tiles.test.mjs` pins the bindings. Open on the instance until the Manager Approval widget is redeployed. |
 
 ---
 
