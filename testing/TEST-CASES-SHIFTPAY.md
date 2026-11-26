@@ -658,7 +658,7 @@ control is right.
 - The *Approved* and *Rejected* tiles equal the number of reportees with that status, and each matches its status-filter option.
 
 **Fix status**
-- Was a deliberate demo defect: the tile was bound to `c.data.counts.all`, so it reported the size of the team rather than the size of the queue. Fixed in source by SP-57; SP-177 added the counts to the status filter and `testing/unit/manager-stat-tiles.test.mjs`, which pins the bindings offline.
+- Was a defect: the tile was bound to `c.data.counts.all`, so it reported the size of the team rather than the size of the queue. Fixed in source by SP-57; SP-177 added the counts to the status filter and `testing/unit/manager-stat-tiles.test.mjs`, which pins the bindings offline.
 - An instance still running the widget from before SP-57 fails this case, correctly, until the Manager Approval widget is redeployed. Against a redeployed widget it is an expected **pass**.
 
 **Why it matters**
