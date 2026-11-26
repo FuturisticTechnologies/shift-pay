@@ -163,3 +163,48 @@ export function runScorecard({ shifts, timesheets, payRuns, targetPassPct, offen
   }
   return { scorecard, failures, worst };
 }
+
+const SCORECARD_COLUMNS = ['check_id', 'table', 'check', 'rows_checked', 'failed', 'pass_rate_pct', 'status'];
+const FAILURE_COLUMNS = ['check_id', 'table', 'row_key', 'worker_id', 'detail'];
+const WORST_COLUMNS = ['check_id', 'table', 'worker_id', 'failed_rows'];
+
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) throw new Error(`unexpected argument ${argv[i]}`);
+    out[argv[i].slice(2)] = argv[i + 1];
+    i++;
+  }
+  return out;
+}
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const missing = ['shifts', 'timesheets', 'pay-runs', 'target-pass-pct', 'out-dir'].filter((k) => !args[k]);
+  if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
+
+  const read = (p) => parseCsv(readFileSync(p, 'utf8'));
+  const { scorecard, failures, worst } = runScorecard({
+    shifts: read(args.shifts),
+    timesheets: read(args.timesheets),
+    payRuns: read(args['pay-runs']),
+    targetPassPct: args['target-pass-pct'],
+    offenders: args.offenders ?? DEFAULT_OFFENDERS,
+  });
+  mkdirSync(args['out-dir'], { recursive: true });
+  const out = (name, rows, cols) => writeFileSync(join(args['out-dir'], name), toCsv(rows, cols));
+  out('quality-scorecard.csv', scorecard, SCORECARD_COLUMNS);
+  out('quality-failures.csv', failures, FAILURE_COLUMNS);
+  out('quality-worst-offenders.csv', worst, WORST_COLUMNS);
+  const failing = scorecard.filter((s) => s.status === 'FAIL').length;
+  console.log(`${scorecard.length} checks; ${failing} below target; ${failures.length} failing rows.`);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (err) {
+    console.error(`data-quality-scorecard: ${err.message}`);
+    process.exit(2);
+  }
+}
