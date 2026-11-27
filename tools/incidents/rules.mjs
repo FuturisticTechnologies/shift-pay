@@ -27,3 +27,26 @@ export function planRaise(alert, openIncidents) {
   const open = openIncidents.find(i => i.correlation_id === key);
   return open ? { action: 'update', sys_id: open.sys_id, key } : { action: 'create', key };
 }
+
+function linkLines(links) {
+  return [
+    `Run log: ${links.runLogUrl || 'not supplied'}`,
+    `Runbook: ${links.runbookUrl || 'not supplied'}`,
+  ].join('\n');
+}
+
+export function buildIncidentFields(alert, links = {}) {
+  const rule = severityFor(alert.kind);
+  const key = dedupeKey(alert.kind, alert.source);
+  return {
+    short_description: `[${rule.label}] ShiftPay ${alert.kind.replace(/_/g, ' ')}: ${alert.source}`,
+    description: `${alert.message}\n\n${linkLines(links)}\nAlert key: ${key}`,
+    urgency: String(rule.urgency),
+    impact: String(rule.impact),
+    correlation_id: key,
+  };
+}
+
+export function workNoteFor(alert, links = {}, when = new Date().toISOString()) {
+  return `Repeat alert at ${when}: ${alert.message}\n${linkLines(links)}`;
+}
