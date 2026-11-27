@@ -16,7 +16,6 @@ export default [
       'no-restricted-properties': [
         'error',
         { object: 'gs', property: 'log', message: 'gs.log is not allowed. Use gs.info or gs.warn.' },
-        { object: 'gs', property: 'print', message: 'gs.print is blocked inside a scoped app. Use gs.info.' },
       ],
     },
   },

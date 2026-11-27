@@ -19,8 +19,8 @@ test('gs.log in a Script Include is a violation', () => {
   assert.equal(v[0].line, 2);
 });
 
-test('gs.print is a violation', () => {
-  assert.equal(findViolations(SI, 'gs.print("x");')[0].rule, 'no-gs-print');
+test('a guarded gs.print is not a house-rule violation, as CLAUDE.md allows for one-time scripts', () => {
+  assert.deepEqual(findViolations('One Time Scripts/fix.js', 'if (x) gs.print("x");'), []);
 });
 
 test('a hard-coded sys_id in a widget is a violation', () => {

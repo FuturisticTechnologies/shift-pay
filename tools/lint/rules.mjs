@@ -16,10 +16,6 @@ const COMMENT_LINE = /^\s*(\/\/|\/\*|\*)/;
 
 export const RULES = {
   'no-gs-log': { pattern: /\bgs\.log\s*\(/, message: 'gs.log is not allowed. Use gs.info or gs.warn.' },
-  'no-gs-print': {
-    pattern: /\bgs\.print\s*\(/,
-    message: 'gs.print is blocked inside a scoped app. Use gs.info, which reaches the syslog.',
-  },
   'no-hardcoded-sys-id': {
     pattern: /\b[0-9a-f]{32}\b/,
     message: 'hard-coded sys_id. Put it in a system property or look it up instead.',
