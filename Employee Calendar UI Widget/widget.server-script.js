@@ -100,7 +100,7 @@
     if (action === 'loadMonth') return;
 
     if (isMonthLocked(data.year, data.month) && action !== 'submitMonth') {
-      gs.addErrorMessage('This month is already submitted and locked.');
+      data.error = 'This month is already submitted and locked.';
       return;
     }
 
@@ -113,14 +113,14 @@
       // --- Entitlement side-effects for removing prevShift ---
       var released = ENTITLEMENTS.releasePrevious(date, prevShift, newShift);
       if (!released.ok) {
-        gs.addErrorMessage(released.error);
+        data.error = released.error;
         return;
       }
 
       // --- Pre-check CO entitlement before writing ---
       var reserved = ENTITLEMENTS.reserveForNew(date, newShift, prevShift);
       if (!reserved.ok) {
-        gs.addErrorMessage(reserved.error);
+        data.error = reserved.error;
         return;
       }
 
@@ -140,7 +140,7 @@
       // No new shift: passing null selects the "cannot clear" wording.
       var clReleased = ENTITLEMENTS.releasePrevious(clDate, clPrev, null);
       if (!clReleased.ok) {
-        gs.addErrorMessage(clReleased.error);
+        data.error = clReleased.error;
         return;
       }
       deleteDay(clDate);
@@ -153,7 +153,7 @@
       // CO and compound-OC must be logged individually (entitlement validation too complex for bulk).
       // Only relevant while CO entitlement is enabled; otherwise they are ordinary shifts.
       if (ENTITLEMENTS.blocksBulk(bShift)) {
-        gs.addErrorMessage('This shift type cannot be applied in bulk — please log it on each date individually.');
+        data.error = 'This shift type cannot be applied in bulk — please log it on each date individually.';
         return;
       }
       var bDates = inp.dates || [];
