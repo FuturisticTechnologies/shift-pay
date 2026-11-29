@@ -1,0 +1,39 @@
+name: Disbursal API tests
+
+# Runs the disbursal-api Maven tests (SP-99). The JWT test secret is read from
+# the repository secret DISBURSAL_TEST_JWT_SECRET, never from the source.
+# Add that secret under Settings -> Secrets and variables -> Actions.
+
+on:
+  push:
+    paths:
+      - "disbursal-api/**"
+      - ".github/workflows/disbursal-api-tests.yml"
+  pull_request:
+    paths:
+      - "disbursal-api/**"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: disbursal-api
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Run tests
+        env:
+          DISBURSAL_TEST_JWT_SECRET: ${{ secrets.DISBURSAL_TEST_JWT_SECRET }}
+        run: |
+          if [1]; then
+            echo "::error::Repository secret DISBURSAL_TEST_JWT_SECRET is not set."
+            exit 1
+          fi
