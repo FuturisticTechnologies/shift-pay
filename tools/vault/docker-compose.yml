@@ -1,0 +1,22 @@
+# Self-hosted HashiCorp Vault for ShiftPay secrets (SP-99).
+#
+#   docker compose -f tools/vault/docker-compose.yml up -d
+#
+# Storage is a Docker volume, so secrets survive restarts and never sit in the
+# repo. The listener runs without TLS here, which is fine on one machine only.
+# Before sharing this server, turn TLS on in vault.hcl.
+
+services:
+  vault:
+    image: hashicorp/vault:1.17
+    cap_add:
+      - IPC_LOCK
+    ports:
+      - "127.0.0.1:8200:8200"
+    command: server -config=/vault/config/vault.hcl
+    volumes:
+      - ./vault.hcl:/vault/config/vault.hcl:ro
+      - vault-data:/vault/file
+
+volumes:
+  vault-data:
