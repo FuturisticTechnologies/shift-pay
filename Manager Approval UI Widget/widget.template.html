@@ -654,11 +654,11 @@
       </div>
     </div>
     <div class="shift-mgr__modalfoot">
-      <button type="button" class="shift-mgr__btn" ng-click="c.cancelCorrect()">Cancel</button>
+      <button type="button" class="shift-mgr__btn" ng-click="c.cancelCorrect()" ng-disabled="c.saving">Cancel</button>
       <button type="button" class="shift-mgr__btn shift-mgr__btn--pri"
               ng-click="c.confirmCorrect()"
               ng-disabled="c.saving || !c.correcting.reason.trim() || !c.correctChanged()">
-        Save correction
+        <span ng-bind="c.saving ? 'Processing...' : 'Save correction'"></span>
       </button>
     </div>
   </div>
