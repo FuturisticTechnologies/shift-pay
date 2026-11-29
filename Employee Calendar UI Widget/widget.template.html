@@ -336,6 +336,13 @@
       <div class="shift-summary__meta" ng-if="c.lastMonthSubmitted">
         Submitted {{c.lastMonthSubmitted}} · Locked
       </div>
+
+      <button type="button" class="btn btn-default btn-sm shift-summary__copy"
+              ng-click="c.copyPreviousMonth()"
+              ng-disabled="c.locked || c.saving">
+        Copy last month
+      </button>
+      <div class="shift-summary__copyerror" ng-if="c.copyError" ng-bind="c.copyError"></div>
     </aside>
   </div>
 

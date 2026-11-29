@@ -115,6 +115,7 @@ api.controller = function ($scope, $element, $timeout) {
   c.saving              = false;
   c.saveError           = '';
   c.bulkError           = '';
+  c.copyError           = '';
   c.legendOpen          = false;
   c.dropdownOpen        = false;
   c.groupedDropdownList = [];
@@ -251,6 +252,32 @@ api.controller = function ($scope, $element, $timeout) {
       if (cell) c.selected[k] = true;
     });
     c.recalc();
+  };
+
+  /**
+   * Offer last month's pattern as a starting point.
+   *
+   * The server decides what actually copies: each day must pass isAllowedOn, and
+   * grants_co / consumes_co shifts are left out for the same reason bulkSave
+   * refuses them. We reseed from the response rather than painting the pattern
+   * locally, because days the server skipped must stay blank.
+   */
+  c.copyPreviousMonth = function () {
+    if (c.locked || c.saving) return;
+    c.saving = true;
+    c.copyError = '';
+    c.server.get({ action: 'copyPreviousMonth', year: c.year, month: c.month }).then(function (r) {
+      c.saving = false;
+      if (r.data.error) {
+        c.copyError = r.data.error;
+        return;
+      }
+      c.data          = r.data;
+      c.entries       = r.data.entries  || {};
+      c.comments      = r.data.comments || {};
+      c.allowedShifts = r.data.allowedShifts || {};
+      c.refresh();
+    }, function () { c.saving = false; });
   };
 
   c.bulkApply = function (shiftKey) {
