@@ -95,6 +95,11 @@ api.controller = function ($scope, $element, $timeout) {
   //   data.allowedShifts    { 'YYYY-MM-DD': [sys_id, ...] }
   //   data.configError      string — non-empty when the catalogue is misconfigured
   //   data.lastMonthYear, data.lastMonthMonth, data.lastMonthEntries, data.lastMonthSubmitted
+  function patchMapsFromData() {
+    c.entries = c.data.entries || {};
+    c.allowedShifts = c.data.allowedShifts || {};
+  }
+
   c.entries       = c.data.entries  || {};
   c.comments      = c.data.comments || {};
   c.locked        = !!c.data.locked;
@@ -162,13 +167,12 @@ api.controller = function ($scope, $element, $timeout) {
       c.data         = r.data;
       c.year         = r.data.year;
       c.month        = r.data.month;
-      c.entries      = r.data.entries  || {};
       c.comments     = r.data.comments || {};
       c.locked       = !!r.data.locked;
       c.submittedOn  = r.data.submittedOn || '';
       applyApprovalState(r.data);
       buildShiftTypes(r.data.shiftCatalogue);
-      c.allowedShifts = r.data.allowedShifts || {};
+      patchMapsFromData();
       c.refresh();
     });
   };
