@@ -563,6 +563,7 @@
         status:         status,
         statusLabel:    statusLabel(status),
         submittedOn:    ts ? ts.submittedOn : '',
+        submittedRaw:   ts ? ts.submittedRaw : '',
         approver:       ts ? ts.approver : '',
         actionedOn:     ts ? ts.actionedOn : '',
         managerComment: ts ? ts.managerComment : '',
@@ -615,6 +616,9 @@
         // presence used to mean "submitted", so that is what they become.
         status:         gr.getValue('status') || 'submitted',
         submittedOn:    gr.getDisplayValue('u_submitted_on') || '',
+        // Stored GMT 'YYYY-MM-DD hh:mm:ss': the display value follows the user's
+        // date format and does not sort, this does. Used only to order the queue.
+        submittedRaw:   gr.getValue('u_submitted_on') || '',
         approver:       gr.getDisplayValue('approver') || '',
         actionedOn:     gr.getDisplayValue('actioned_on') || '',
         managerComment: gr.getValue('manager_comment') || ''
