@@ -57,7 +57,7 @@ async function main() {
   const call = makeCall(need('SHIFTPAY_BASE_URL'), need('SHIFTPAY_USER'), need('SHIFTPAY_PASSWORD'));
   const key = dedupeKey(alert.kind, alert.source);
 
-  const query = encodeURIComponent(`correlation_id=${key}^active=true`);
+  const query = encodeURIComponent(`correlation_id=${key}^active=true`); // closed incidents are never reopened by a repeat
   const open = (await call('GET', `/api/now/table/incident?sysparm_query=${query}&sysparm_fields=sys_id,number,correlation_id`)).result || [];
   const plan = planRaise(alert, open);
 
