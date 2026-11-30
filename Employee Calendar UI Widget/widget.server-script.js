@@ -100,8 +100,7 @@
     if (action === 'loadMonth') return;
 
     if (isMonthLocked(data.year, data.month) && action !== 'submitMonth') {
-      data.error = 'This month is already submitted and locked.';
-      gs.addErrorMessage(data.error);
+      fail('This month is already submitted and locked.');
       return;
     }
 
@@ -114,16 +113,14 @@
       // --- Entitlement side-effects for removing prevShift ---
       var released = ENTITLEMENTS.releasePrevious(date, prevShift, newShift);
       if (!released.ok) {
-        data.error = released.error;
-        gs.addErrorMessage(data.error);
+        fail(released.error);
         return;
       }
 
       // --- Pre-check CO entitlement before writing ---
       var reserved = ENTITLEMENTS.reserveForNew(date, newShift, prevShift);
       if (!reserved.ok) {
-        data.error = reserved.error;
-        gs.addErrorMessage(data.error);
+        fail(reserved.error);
         return;
       }
 
@@ -143,8 +140,7 @@
       // No new shift: passing null selects the "cannot clear" wording.
       var clReleased = ENTITLEMENTS.releasePrevious(clDate, clPrev, null);
       if (!clReleased.ok) {
-        data.error = clReleased.error;
-        gs.addErrorMessage(data.error);
+        fail(clReleased.error);
         return;
       }
       deleteDay(clDate);
@@ -157,8 +153,7 @@
       // CO and compound-OC must be logged individually (entitlement validation too complex for bulk).
       // Only relevant while CO entitlement is enabled; otherwise they are ordinary shifts.
       if (ENTITLEMENTS.blocksBulk(bShift)) {
-        data.error = 'This shift type cannot be applied in bulk — please log it on each date individually.';
-        gs.addErrorMessage(data.error);
+        fail('This shift type cannot be applied in bulk — please log it on each date individually.');
         return;
       }
       var bDates = inp.dates || [];
@@ -173,6 +168,11 @@
     else if (action === 'submitMonth') {
       submitMonth(inp.year, inp.month);
     }
+  }
+
+  function fail(msg) {
+    data.error = msg;
+    gs.addErrorMessage(msg);
   }
 
 
@@ -367,7 +367,7 @@
       if (!entries[y + '-' + pad(m + 1) + '-' + pad(d)]) missing++;
     }
     if (missing > 0) {
-      gs.addErrorMessage('Cannot submit: ' + missing + ' weekday(s) still unlogged.');
+      fail('Cannot submit: ' + missing + ' weekday(s) still unlogged.');
       return;
     }
 
