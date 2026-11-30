@@ -166,6 +166,75 @@ api.controller = function ($scope) {
          function () { c.clearSelection(); });
   };
 
+  // ───── Sorting ────────────────────────────────────────────────────────────
+  // Click a header: ascending, click again: descending, a third click returns to
+  // the server's order. Sorting reorders c.visible (every matching row) before it
+  // is cut into pages, so page 1 is always the top of the whole result.
+  c.sortKey = '';
+  c.sortDir = 'asc';
+
+  // Needs-action first when sorting by status, then the others in the order a
+  // manager works through them.
+  var STATUS_RANK = { submitted: 0, rejected: 1, approved: 2, '': 3 };
+
+  function cmp(a, b) { return a < b ? -1 : (a > b ? 1 : 0); }
+
+  var COMPARE = {
+    name:      function (a, b) { return (a.name || '').toLowerCase() < (b.name || '').toLowerCase() ? -1 :
+                                       ((a.name || '').toLowerCase() > (b.name || '').toLowerCase() ? 1 : 0); },
+    days:      function (a, b) { return cmp(a.weekdaysLogged || 0, b.weekdaysLogged || 0); },
+    // Never adds across currencies: rows are ordered by currency code first, then
+    // by amount within a currency. totalAmounts is already [{currency, amount}].
+    cost:      function (a, b) {
+      var x = (a.totalAmounts && a.totalAmounts[0]) || { currency: '', amount: 0 };
+      var y = (b.totalAmounts && b.totalAmounts[0]) || { currency: '', amount: 0 };
+      return cmp(x.currency, y.currency) || cmp(x.amount, y.amount);
+    },
+    submitted: function (a, b) { return cmp(a.submittedRaw || '', b.submittedRaw || ''); },
+    status:    function (a, b) { return cmp(STATUS_RANK[a.status || ''], STATUS_RANK[b.status || '']); }
+  };
+
+  c.sortBy = function (key) {
+    if (!COMPARE[key]) return;
+    if (c.sortKey !== key)        { c.sortKey = key; c.sortDir = 'asc'; }
+    else if (c.sortDir === 'asc') { c.sortDir = 'desc'; }
+    else                          { c.sortKey = ''; c.sortDir = 'asc'; }
+    c.pageIndex = 0;
+    c.recalc();
+  };
+
+  // For aria-sort on the <th>: only the active column announces a direction.
+  c.ariaSort = function (key) {
+    if (c.sortKey !== key) return 'none';
+    return c.sortDir === 'asc' ? 'ascending' : 'descending';
+  };
+
+  function sortRows(rows) {
+    if (!c.sortKey) return rows;
+    var f = COMPARE[c.sortKey], sign = c.sortDir === 'asc' ? 1 : -1;
+    // decorate with the original index so equal rows keep the server's order
+    return rows.map(function (r, i) { return { r: r, i: i }; })
+      .sort(function (p, q) { return sign * f(p.r, q.r) || (p.i - q.i); })
+      .map(function (p) { return p.r; });
+  }
+
+  // ───── Paging ─────────────────────────────────────────────────────────────
+  c.pageSize  = (c.data && c.data.defaultPageSize) || 25;
+  c.pageIndex = 0;
+  c.pageRows  = [];
+  c.pageCount = 1;
+
+  c.setPageSize = function (n) {
+    c.pageSize  = Number(n) || 25;
+    c.pageIndex = 0;
+    c.recalc();
+  };
+
+  c.goToPage = function (i) {
+    c.pageIndex = Math.max(0, Math.min(c.pageCount - 1, i));
+    c.recalc();
+  };
+
   /**
    * Rebuild the visible row list.
    *
@@ -189,8 +258,17 @@ api.controller = function ($scope) {
       else if (c.statusFilter !== 'all')     { if (r.status !== c.statusFilter) return false; }
       return matches(r);
     });
+    c.visible = sortRows(c.visible);
 
-    // Sync selection
+    // Cut the matching rows into pages. A filter, search or reload can leave the
+    // current page past the end, so clamp rather than show an empty table.
+    c.pageCount = Math.max(1, Math.ceil(c.visible.length / c.pageSize));
+    if (c.pageIndex > c.pageCount - 1) c.pageIndex = c.pageCount - 1;
+    c.pageRows = c.visible.slice(c.pageIndex * c.pageSize, (c.pageIndex + 1) * c.pageSize);
+
+    // Sync selection — against every matching row, not just this page, so a
+    // selection made on page 1 survives a trip to page 2 but never outlives the
+    // filter or search that made the row visible.
     var visibleIds = {};
     for (var i = 0; i < c.visible.length; i++) {
       visibleIds[c.visible[i].userId] = true;
