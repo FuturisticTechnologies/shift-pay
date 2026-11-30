@@ -97,11 +97,9 @@ api.controller = function ($scope) {
   };
 
   c.selectedIds = function () {
-    var ids = [], visible = c.visible || [];
-    // Derived from what is on screen, so a row filtered out of view can never
-    // be swept into a bulk action by a stale entry in the map.
-    for (var i = 0; i < visible.length; i++) {
-      if (visible[i].canAction && c.selected[visible[i].userId]) ids.push(visible[i].userId);
+    var ids = [];
+    for (var userId in c.selected) {
+      ids.push(userId);
     }
     return ids;
   };
@@ -191,6 +189,15 @@ api.controller = function ($scope) {
       else if (c.statusFilter !== 'all')     { if (r.status !== c.statusFilter) return false; }
       return matches(r);
     });
+
+    // Sync selection
+    var visibleIds = {};
+    for (var i = 0; i < c.visible.length; i++) {
+      visibleIds[c.visible[i].userId] = true;
+    }
+    for (var userId in c.selected) {
+      if (!visibleIds[userId]) delete c.selected[userId];
+    }
   };
 
   c.prevMonth = function () {
