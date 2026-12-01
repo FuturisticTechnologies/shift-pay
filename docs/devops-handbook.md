@@ -25,3 +25,44 @@ deploying the source, not by building it.
 | `demo-reset.yml` | 02:00 UTC daily | Resets the demo instance to its baseline. Refuses to run on any instance that is not marked as demo. |
 
 Every scheduled workflow also has `workflow_dispatch`, so it can be run by hand.
+
+## Pipeline architecture
+
+```mermaid
+flowchart LR
+  dev[Developer] -->|pull request| gh[GitHub]
+  gh -->|PR: plan role, read only| plan[pipeline-infra plan]
+  plan --> pr[Reviewed PR]
+  pr -->|merge to main| approve{Environment approval<br/>pipeline-infra-prod}
+  approve -->|approved| apply[pipeline-infra apply]
+  apply -->|OIDC, main branch role| aws[(AWS: artifact bucket,<br/>state bucket, lock table)]
+  gh -->|schedule| uptime[uptime, every 5 min]
+  uptime -->|2 failures| inc[raise-incident P2]
+  inc --> snow[(ServiceNow incident)]
+  deploy[release] --> rb[post-deploy-rollback]
+  rb -->|smoke check fails| restore[install known-good version]
+  gh -->|nightly| atf[atf-nightly]
+  gh -->|nightly| demo[demo-reset]
+  demo --> demoinst[(Demo instance)]
+```
+
+**Why the infrastructure is split this way.** Pull request code is untrusted until it is
+reviewed, so a PR can only assume the read-only plan role. Only a push to `main` can
+assume the apply role, and only after an approver clears the environment. The apply
+runs the saved plan file, so what is reviewed is what is applied.
+
+## Credentials and settings
+
+Nothing secret is in the repo. The workflows read these from GitHub:
+
+| Name | Kind | Used by |
+|---|---|---|
+| `PIPELINE_PLAN_ROLE_ARN`, `PIPELINE_AWS_ROLE_ARN` | secret | `pipeline-infra.yml` |
+| `TF_STATE_BUCKET`, `TF_LOCK_TABLE` | variable | `pipeline-infra.yml` |
+| `SHIFTPAY_BASE_URL`, `SHIFTPAY_UPTIME_PAGES` | variable | `uptime.yml` |
+| `SHIFTPAY_UPTIME_COOKIE`, `NOTIFY_WEBHOOK_URL` | secret | `uptime.yml` |
+| `SHIFTPAY_INCIDENT_USER`, `SHIFTPAY_INCIDENT_PASSWORD` | secret | `uptime.yml` (incident step) |
+| `SHIFTPAY_DEMO_BASE_URL`, `SHIFTPAY_DEMO_HOST` | variable | `demo-reset.yml` |
+| `SHIFTPAY_DEMO_USER`, `SHIFTPAY_DEMO_PASSWORD` | secret | `demo-reset.yml` |
+
+The AWS roles are assumed through OIDC. No long-lived AWS keys exist.
