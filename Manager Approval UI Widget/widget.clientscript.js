@@ -117,6 +117,9 @@ api.controller = function ($scope) {
     return total > 0 && c.selectedCount() === total;
   };
 
+  // "Matching" is every row the current filter and search leave in c.visible,
+  // across all pages. "Page" is just the rows on screen. Both draw only from
+  // c.visible, so neither can reach a row the filters have hidden.
   c.toggleAll = function () {
     var select = !c.allSelected();
     var visible = c.visible || [];
@@ -126,6 +129,47 @@ api.controller = function ($scope) {
         if (visible[i].canAction) c.selected[visible[i].userId] = true;
       }
     }
+  };
+
+  c.pageActionable = function () {
+    var n = 0, rows = c.pageRows || [];
+    for (var i = 0; i < rows.length; i++) if (rows[i].canAction) n++;
+    return n;
+  };
+
+  c.pageAllSelected = function () {
+    var rows = c.pageRows || [], total = 0;
+    for (var i = 0; i < rows.length; i++) {
+      if (!rows[i].canAction) continue;
+      total++;
+      if (!c.selected[rows[i].userId]) return false;
+    }
+    return total > 0;
+  };
+
+  // Header checkbox: add or drop the rows on this page, leaving other pages' picks alone.
+  c.togglePage = function () {
+    var select = !c.pageAllSelected();
+    var rows = c.pageRows || [];
+    for (var i = 0; i < rows.length; i++) {
+      if (!rows[i].canAction) continue;
+      if (select) c.selected[rows[i].userId] = true;
+      else delete c.selected[rows[i].userId];
+    }
+  };
+
+  // Selected rows that are not on the page being shown, so the bulk bar can say so.
+  c.selectedOffPage = function () {
+    var onPage = {}, rows = c.pageRows || [], n = 0;
+    for (var i = 0; i < rows.length; i++) onPage[rows[i].userId] = true;
+    for (var id in c.selected) if (!onPage[id]) n++;
+    return n;
+  };
+
+  // Filter or search changed: the old page number means nothing now.
+  c.onFilterChange = function () {
+    c.pageIndex = 0;
+    c.recalc();
   };
 
   c.bulkApprove = function () {
@@ -501,6 +545,7 @@ api.controller = function ($scope) {
 
   function loadMonth(y, m) {
     c.saving = true;
+    c.pageIndex = 0;   // a different month is a different list
     c.cancelReject();
     c.cancelCorrect();
     c.clearSelection();
