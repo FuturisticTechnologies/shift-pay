@@ -66,3 +66,47 @@ Nothing secret is in the repo. The workflows read these from GitHub:
 | `SHIFTPAY_DEMO_USER`, `SHIFTPAY_DEMO_PASSWORD` | secret | `demo-reset.yml` |
 
 The AWS roles are assumed through OIDC. No long-lived AWS keys exist.
+
+## Releases, rollback and incidents
+
+**Rollback** (`post-deploy-rollback.yml`). After a deploy, the checks in
+`tools/rollback/post-deploy-checks.mjs` run. If the smoke check fails, the job installs
+the version recorded in `deploy/known-good.json`. It never touches data or configuration,
+and the target recovery time is 15 minutes. See `tools/rollback/README.md`.
+
+**Incidents** (`tools/incidents/`). Each alert kind has one fixed severity:
+
+| Kind | Severity | Runbook |
+|---|---|---|
+| `export_failure` | P1 | `docs/runbooks/export-failure.md` |
+| `portal_down` | P2 | `docs/runbooks/portal-down.md` |
+| `performance_breach` | P3 | `docs/runbooks/performance-breach.md` |
+
+A repeat alert adds a note to the open incident rather than creating a second one. Export
+failures are raised on the instance, not from GitHub. See `tools/incidents/README.md`.
+
+**Uptime** (`tools/uptime/`). A page counts as failing when it returns 400 or more, or
+when its marker text is missing. Redirects are not followed, so a login redirect shows as
+a failure rather than a pass.
+
+## Quality gates
+
+- **House rules** (`tools/lint/`). Blocks `gs.log`, `gs.print` and hard-coded sys_ids in
+  app source. Enable the pre-commit hook once per clone with
+  `git config core.hooksPath .githooks`. Exceptions go in `tools/lint/allowlist.json`,
+  each with a reason.
+- **Unit tests.** `node --test "testing/unit/*.test.mjs"`. Run them after any Script
+  Include change. Some older tests need a stub that is not yet written, so a small known
+  set fails on `main`. Do not add to that set.
+- **Acceptance tests.** `testing/run-case.ps1`, described in `testing/README.md`.
+- **Infrastructure.** `terraform fmt`, `validate` and `plan` run on every PR that touches
+  `infra/pipeline/`.
+
+## Working with the repo
+
+- Branches are `feature/<TICKET>-dev`, cut from `development`.
+- Commit messages start with the ticket: `SP-123 : short description`.
+- Never push to a remote branch to delete it, and never delete remote branches.
+- ServiceNow writes go through the `shiftpay-admin` profile only, with explicit approval.
+- Table ACLs are deliberately not written: the proof of concept runs as `admin`. The
+  widget-level guards are the real access control.
