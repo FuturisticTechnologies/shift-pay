@@ -180,8 +180,7 @@ api.controller = function ($scope) {
   function cmp(a, b) { return a < b ? -1 : (a > b ? 1 : 0); }
 
   var COMPARE = {
-    name:      function (a, b) { return (a.name || '').toLowerCase() < (b.name || '').toLowerCase() ? -1 :
-                                       ((a.name || '').toLowerCase() > (b.name || '').toLowerCase() ? 1 : 0); },
+    name:      function (a, b) { return cmp((a.name || '').toLowerCase(), (b.name || '').toLowerCase()); },
     days:      function (a, b) { return cmp(a.weekdaysLogged || 0, b.weekdaysLogged || 0); },
     // Never adds across currencies: rows are ordered by currency code first, then
     // by amount within a currency. totalAmounts is already [{currency, amount}].
