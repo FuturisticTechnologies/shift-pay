@@ -15,6 +15,12 @@ const ALLOWLIST = path.join(ROOT, 'tools', 'scope', 'cross-scope-allowlist.json'
 const SCAN_DIRS = ['Script Includes'];
 const WIDGET_DIR = /UI Widget$|^Reports UI Widget$|^Reporting UI Widget$/;
 const TABLE_CALL = /GlideRecord(?:Secure)?\(\s*['"]([^'"]+)['"]\s*\)|GlideAggregate\(\s*['"]([^'"]+)['"]\s*\)/g;
+// Calls that pass a variable, such as new GlideRecord(this.dayTable). TABLE_CALL
+// cannot see these, so most ShiftPay queries were never audited.
+const VARIABLE_CALL = /GlideRecord(?:Secure)?\(\s*([A-Za-z_$][\w$.]*)\s*\)|GlideAggregate\(\s*([A-Za-z_$][\w$.]*)\s*\)/g;
+// A variable is accepted only if the same file gives it an app-scope literal,
+// e.g. this.dayTable = options.dayTable || 'x_1995110_shift_0_u_shift_submission'.
+const APP_LITERAL_ASSIGN = /([A-Za-z_$][\w$]*)\s*=[^;\n]*?['"](x_1995110_shift_0_[^'"]+)['"]/g;
 
 function walk(dir) {
     const out = [];
@@ -59,6 +65,15 @@ for (const file of deployedFiles()) {
         const entry = allowed.get(table);
         if (entry) entry.used = true;
         else problems.push(`${rel}:${line} queries "${table}", which is outside the app scope and not allowlisted`);
+    }
+
+    const appVars = new Set([...text.matchAll(APP_LITERAL_ASSIGN)].map((m) => m[1]));
+    for (const match of text.matchAll(VARIABLE_CALL)) {
+        const expr = match[1] || match[2];
+        const line = text.slice(0, match.index).split('\n').length;
+        const rel = path.relative(ROOT, file).split(path.sep).join('/');
+        if (appVars.has(expr.split('.').pop())) continue;
+        problems.push(`${rel}:${line} queries table "${expr}" from a variable with no app-scope literal in this file, so it cannot be audited`);
     }
 }
 
