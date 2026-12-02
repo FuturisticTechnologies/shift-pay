@@ -110,3 +110,28 @@ a failure rather than a pass.
 - ServiceNow writes go through the `shiftpay-admin` profile only, with explicit approval.
 - Table ACLs are deliberately not written: the proof of concept runs as `admin`. The
   widget-level guards are the real access control.
+
+## Runbooks and reference
+
+| Topic | Where |
+|---|---|
+| Payroll export failed | `docs/runbooks/export-failure.md` |
+| Portal pages failing | `docs/runbooks/portal-down.md` |
+| Performance threshold breached | `docs/runbooks/performance-breach.md` |
+| Demo instance setup and nightly reset | `demo/README.md` |
+| Rollback | `tools/rollback/README.md` |
+| Incidents from alerts | `tools/incidents/README.md` |
+| Uptime checks | `tools/uptime/README.md` |
+| House rules and hook | `tools/lint/README.md` |
+| Build stage timings | `tools/ci/README.md` |
+| SIEM forwarding | `docs/siem-forwarding.md` |
+| Admin settings, including the CO switch | `docs/admin-guide.md` |
+| Infrastructure stack | `infra/pipeline/README.md` |
+
+## Known gaps
+
+- The export notifier's failure event is not yet routed to the incident script.
+- No performance metric is collected, so `performance_breach` has no source.
+- ESLint is configured (`eslint.config.mjs`) but not installed or run in CI.
+- The Confluence copy of this handbook is not yet published. It needs approval before it
+  goes outside the repo.
