@@ -30,7 +30,7 @@
     </div>
 
     <div class="shift-mgr__headeractions" ng-if="c.data.canManage">
-      <select class="shift-mgr__select" ng-model="c.statusFilter" ng-change="c.recalc()">
+      <select class="shift-mgr__select" ng-model="c.statusFilter" ng-change="c.onFilterChange()">
         <!-- Each count is the same data.counts value the stat strip shows, so the
              filter and the tile beside it cannot disagree. -->
         <option value="all">All statuses ({{c.data.counts.all}})</option>
@@ -100,7 +100,7 @@
     <div class="shift-mgr__toolbar">
       <div class="shift-mgr__search">
         <i class="fa fa-search" aria-hidden="true"></i>
-        <input type="text" ng-model="c.search" ng-change="c.recalc()"
+        <input type="text" ng-model="c.search" ng-change="c.onFilterChange()"
                placeholder="Search reportee…" aria-label="Search reportee">
       </div>
       <span class="shift-mgr__paynote" ng-if="!c.data.showPay">
@@ -137,22 +137,47 @@
           <tr>
             <th class="shift-mgr__selcell">
               <input type="checkbox"
-                     ng-if="c.actionableCount()"
-                     ng-checked="c.allSelected()"
-                     ng-click="c.toggleAll()"
-                     aria-label="Select all timesheets awaiting action">
+                     ng-if="c.pageActionable()"
+                     ng-checked="c.pageAllSelected()"
+                     ng-click="c.togglePage()"
+                     aria-label="Select all timesheets awaiting action on this page">
             </th>
-            <th>Employee</th>
+            <th aria-sort="{{c.ariaSort('name')}}">
+              <button type="button" class="shift-mgr__sort" ng-click="c.sortBy('name')">
+                Employee
+                <i class="fa" ng-class="c.sortKey === 'name' ? (c.sortDir === 'asc' ? 'fa-sort-asc' : 'fa-sort-desc') : 'fa-sort'" aria-hidden="true"></i>
+              </button>
+            </th>
             <th>Shift mix</th>
-            <th class="shift-mgr__num">Weekdays</th>
-            <th class="shift-mgr__num" ng-if="c.data.showPay">Total pay</th>
-            <th>Status</th>
-            <th>Submitted</th>
+            <th class="shift-mgr__num" aria-sort="{{c.ariaSort('days')}}">
+              <button type="button" class="shift-mgr__sort" ng-click="c.sortBy('days')">
+                Weekdays
+                <i class="fa" ng-class="c.sortKey === 'days' ? (c.sortDir === 'asc' ? 'fa-sort-asc' : 'fa-sort-desc') : 'fa-sort'" aria-hidden="true"></i>
+              </button>
+            </th>
+            <th ng-if="c.data.showPay" class="shift-mgr__num" aria-sort="{{c.ariaSort('cost')}}">
+              <button type="button" class="shift-mgr__sort" ng-click="c.sortBy('cost')">
+                Total pay
+                <i class="fa" ng-class="c.sortKey === 'cost' ? (c.sortDir === 'asc' ? 'fa-sort-asc' : 'fa-sort-desc') : 'fa-sort'" aria-hidden="true"></i>
+              </button>
+            </th>
+            <th aria-sort="{{c.ariaSort('status')}}">
+              <button type="button" class="shift-mgr__sort" ng-click="c.sortBy('status')">
+                Status
+                <i class="fa" ng-class="c.sortKey === 'status' ? (c.sortDir === 'asc' ? 'fa-sort-asc' : 'fa-sort-desc') : 'fa-sort'" aria-hidden="true"></i>
+              </button>
+            </th>
+            <th aria-sort="{{c.ariaSort('submitted')}}">
+              <button type="button" class="shift-mgr__sort" ng-click="c.sortBy('submitted')">
+                Submitted
+                <i class="fa" ng-class="c.sortKey === 'submitted' ? (c.sortDir === 'asc' ? 'fa-sort-asc' : 'fa-sort-desc') : 'fa-sort'" aria-hidden="true"></i>
+              </button>
+            </th>
             <th class="shift-mgr__actionhead">Action</th>
           </tr>
         </thead>
         <tbody>
-          <tr ng-repeat="row in c.visible track by row.userId"
+          <tr ng-repeat="row in c.pageRows track by row.userId"
               ng-class="{'shift-mgr__row--todo': row.canAction,
                          'shift-mgr__row--done': !row.canAction,
                          'shift-mgr__row--sel':  c.selected[row.userId] && row.canAction}">
