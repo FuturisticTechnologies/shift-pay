@@ -116,7 +116,15 @@
       <span class="shift-mgr__bulkcount">
         <strong>{{c.selectedCount()}}</strong>
         timesheet<span ng-if="c.selectedCount() !== 1">s</span> selected
+        <span class="shift-mgr__muted" ng-if="c.selectedOffPage()">({{c.selectedOffPage()}} on other pages)</span>
       </span>
+      <!-- Page vs matching: the header checkbox selects this page only; this
+           reaches every awaiting row the current filter and search match. -->
+      <button type="button" class="shift-mgr__btn shift-mgr__btn--ghost"
+              ng-if="c.actionableCount() > c.selectedCount()"
+              ng-click="c.toggleAll()">
+        Select all {{c.actionableCount()}} matching
+      </button>
       <button type="button" class="shift-mgr__btn shift-mgr__btn--ghost"
               ng-click="c.clearSelection()">Clear</button>
       <span class="shift-mgr__spacer"></span>
@@ -273,6 +281,30 @@
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <!-- Pager =================================================== -->
+    <div class="shift-mgr__pager" ng-if="c.visible.length > 10">
+      <label class="shift-mgr__pagesize">
+        Rows per page
+        <select class="shift-mgr__select" ng-model="c.pageSize"
+                ng-options="n for n in c.data.pageSizes"
+                ng-change="c.setPageSize(c.pageSize)"></select>
+      </label>
+      <span class="shift-mgr__pagerange" role="status" aria-live="polite">
+        {{c.pageIndex * c.pageSize + 1}}&ndash;{{c.pageIndex * c.pageSize + c.pageRows.length}} of {{c.visible.length}}
+      </span>
+      <nav class="shift-mgr__pagenav" aria-label="Queue pages">
+        <button type="button" class="shift-mgr__btn" ng-click="c.goToPage(0)"
+                ng-disabled="c.pageIndex === 0" aria-label="First page">&laquo;</button>
+        <button type="button" class="shift-mgr__btn" ng-click="c.goToPage(c.pageIndex - 1)"
+                ng-disabled="c.pageIndex === 0">Previous</button>
+        <span class="shift-mgr__pagenum">Page {{c.pageIndex + 1}} of {{c.pageCount}}</span>
+        <button type="button" class="shift-mgr__btn" ng-click="c.goToPage(c.pageIndex + 1)"
+                ng-disabled="c.pageIndex >= c.pageCount - 1">Next</button>
+        <button type="button" class="shift-mgr__btn" ng-click="c.goToPage(c.pageCount - 1)"
+                ng-disabled="c.pageIndex >= c.pageCount - 1" aria-label="Last page">&raquo;</button>
+      </nav>
     </div>
 
     <!-- History ================================================= -->
