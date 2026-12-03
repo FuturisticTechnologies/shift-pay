@@ -1,0 +1,120 @@
+{
+  "queries": 6,
+  "findings": [
+    {
+      "category": "visual-source-mismatch",
+      "where": "DimShiftType.name",
+      "detail": "visual query is built on FactPay but its column label says DimShiftType.name; the column is read from the wrong table"
+    },
+    {
+      "category": "visual-source-mismatch",
+      "where": "DimUser.name",
+      "detail": "visual query is built on Timesheets but its column label says DimUser.name; the column is read from the wrong table"
+    },
+    {
+      "category": "visual-source-mismatch",
+      "where": "DimUser.name",
+      "detail": "visual query is built on FactPay but its column label says DimUser.name; the column is read from the wrong table"
+    },
+    {
+      "category": "unused-field",
+      "where": "FactDays.number",
+      "detail": "fetched but no measure, relationship, sort or visual uses it"
+    },
+    {
+      "category": "unused-field",
+      "where": "FactDays.u_comment",
+      "detail": "fetched but no measure, relationship, sort or visual uses it"
+    },
+    {
+      "category": "unused-field",
+      "where": "FactPay.u_year",
+      "detail": "fetched but no measure, relationship, sort or visual uses it"
+    },
+    {
+      "category": "unused-field",
+      "where": "FactPay.u_month",
+      "detail": "fetched but no measure, relationship, sort or visual uses it"
+    },
+    {
+      "category": "unused-field",
+      "where": "FactPay.u_currency",
+      "detail": "fetched but no measure, relationship, sort or visual uses it"
+    },
+    {
+      "category": "unused-field",
+      "where": "DimShiftType.description",
+      "detail": "fetched but no measure, relationship, sort or visual uses it"
+    },
+    {
+      "category": "unused-field",
+      "where": "DimShiftType.currency",
+      "detail": "fetched but no measure, relationship, sort or visual uses it"
+    },
+    {
+      "category": "unused-field",
+      "where": "DimShiftType.active",
+      "detail": "fetched but no measure, relationship, sort or visual uses it"
+    },
+    {
+      "category": "unused-field",
+      "where": "DimShiftType.allow_weekday",
+      "detail": "fetched but no measure, relationship, sort or visual uses it"
+    },
+    {
+      "category": "unused-field",
+      "where": "DimShiftType.day_category",
+      "detail": "fetched but no measure, relationship, sort or visual uses it"
+    },
+    {
+      "category": "unused-field",
+      "where": "Timesheets.status",
+      "detail": "fetched but no measure, relationship, sort or visual uses it"
+    },
+    {
+      "category": "unused-field",
+      "where": "Timesheets.approver",
+      "detail": "fetched but no measure, relationship, sort or visual uses it"
+    },
+    {
+      "category": "unused-field",
+      "where": "Timesheets.manager_comment",
+      "detail": "fetched but no measure, relationship, sort or visual uses it"
+    },
+    {
+      "category": "unused-field",
+      "where": "Entitlements.u_oc_entry",
+      "detail": "fetched but no measure, relationship, sort or visual uses it"
+    },
+    {
+      "category": "unused-field",
+      "where": "Entitlements.u_co_entry",
+      "detail": "fetched but no measure, relationship, sort or visual uses it"
+    },
+    {
+      "category": "unused-field",
+      "where": "DimUser.user_name",
+      "detail": "fetched but no measure, relationship, sort or visual uses it"
+    },
+    {
+      "category": "unused-field",
+      "where": "DimUser.email",
+      "detail": "fetched but no measure, relationship, sort or visual uses it"
+    },
+    {
+      "category": "unused-field",
+      "where": "DimUser.manager",
+      "detail": "fetched but no measure, relationship, sort or visual uses it"
+    },
+    {
+      "category": "unused-field",
+      "where": "DimUser.active",
+      "detail": "fetched but no measure, relationship, sort or visual uses it"
+    },
+    {
+      "category": "refresh-note-count",
+      "where": "Fastest rebuild",
+      "detail": "says 'seven queries' (7); the template has 6"
+    }
+  ]
+}
