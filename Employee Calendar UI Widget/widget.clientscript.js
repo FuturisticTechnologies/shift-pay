@@ -121,6 +121,9 @@ api.controller = function ($scope, $element, $timeout) {
   c.popoverStyle        = {};
   c.saving              = false;
   c.saveError           = '';
+  c.loadError           = '';
+  c.sessionExpired      = false;
+  c.retries             = {};      // map<errorField, function> — repeats the failed action
   c.bulkError           = '';
   c.copyError           = '';
   c.submitError         = '';
@@ -166,11 +169,14 @@ api.controller = function ($scope, $element, $timeout) {
     c.openCellKey = null;
     c.selected = {};
     c.bulkMode = false;
-    c.saving = true;
     c.copyError = '';
     c.bulkError = '';
     c.submitError = '';
-    c.server.get({ action: 'loadMonth', year: y, month: m }).then(function (r) {
+    loadMonth(y, m);
+  };
+
+  function loadMonth(y, m) {
+    call('loadError', { action: 'loadMonth', year: y, month: m }, function () { loadMonth(y, m); }, function (r) {
       c.saving       = false;
       c.data         = r.data;
       c.year         = r.data.year;
@@ -183,7 +189,7 @@ api.controller = function ($scope, $element, $timeout) {
       patchMapsFromData();
       c.refresh();
     });
-  };
+  }
 
   c.onCellClick = function (cell, $event) {
     if (!cell.inMonth || c.locked) return;
@@ -240,6 +246,73 @@ api.controller = function ($scope, $element, $timeout) {
     c.refresh();
   }
 
+  var NETWORK_MSG = 'Could not reach the server. Check your connection and try again.';
+  var SESSION_MSG = 'Your session has expired — sign in again.';
+
+  // Login page that returns to this page once the user has signed in.
+  c.loginUrl = '/login.do?sysparm_goto_url=' +
+    encodeURIComponent(window.location.pathname + window.location.search + window.location.hash);
+
+  function timeoutMs() {
+    var s = Number(c.options && c.options.request_timeout_seconds);
+    return (s > 0 ? s : 30) * 1000;
+  }
+
+  // A login page served in place of JSON arrives as a string / empty body.
+  function looksLikeLogin(r) {
+    return !r || !r.data || typeof r.data !== 'object';
+  }
+
+  // Transport-level failure (network, timeout, session). Nothing is repainted or
+  // locked; the error is shown where the action was started, with a Retry.
+  function transportFail(field, retry, status) {
+    c.saving = false;
+    if (status === 401 || status === 403) {
+      c.sessionExpired = true;
+      c[field] = SESSION_MSG;
+      c.retries[field] = null;
+      return;
+    }
+    c[field] = NETWORK_MSG;
+    c.retries[field] = retry;
+  }
+
+  /**
+   * Run one server action with a failure path and a timeout guard.
+   * `done` makes whichever of response / error / timer lands first the only
+   * one that counts, so a late response after the guard fired is ignored.
+   */
+  function call(field, payload, retry, onOk) {
+    var done = false;
+    c.saving = true;
+    c[field] = '';
+    c.retries[field] = null;
+    c.sessionExpired = false;
+    var timer = $timeout(function () {
+      if (done) return;
+      done = true;
+      transportFail(field, retry, 0);
+    }, timeoutMs());
+    c.server.get(payload).then(function (r) {
+      if (done) return;
+      done = true;
+      $timeout.cancel(timer);
+      if (looksLikeLogin(r)) { transportFail(field, retry, 401); return; }
+      if (r.data.error) { fail(field, r.data); return; }
+      onOk(r);
+    }, function (e) {
+      if (done) return;
+      done = true;
+      $timeout.cancel(timer);
+      transportFail(field, retry, e && e.status);
+    });
+  }
+
+  c.retry = function (field) {
+    var fn = c.retries[field];
+    if (fn) fn();
+  };
+
   c.closePopover = function () {
     c.openCellKey  = null;
     c.draftShift   = null;
@@ -248,24 +321,22 @@ api.controller = function ($scope, $element, $timeout) {
     c.dropdownOpen = false;
   };
 
+  function applyDayResponse(r) {
+    c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
+    c.data.entries       = r.data.entries       || c.data.entries;
+    c.data.comments      = r.data.comments      || c.data.comments;
+    patchMapsFromData();
+  }
+
   c.saveCell = function () {
     if (!c.draftShift || !c.openCellKey) return;
-    c.saving = true;
-    c.server.get({
+    call('saveError', {
       action:  'saveDay',
       date:    c.openCellKey,
       shift:   c.draftShift,
       comment: c.draftComment || ''
-    }).then(function (r) {
-      if (r.data.error) {
-        fail('saveError', r.data);
-        return;
-      }
-      c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
-      c.data.entries       = r.data.entries       || c.data.entries;
-      c.data.comments      = r.data.comments      || c.data.comments;
-      patchMapsFromData();
-      c.saveError = '';
+    }, c.saveCell, function (r) {
+      applyDayResponse(r);
       c.closePopover();
       c.refresh();
       c.saving = false;
@@ -274,17 +345,8 @@ api.controller = function ($scope, $element, $timeout) {
 
   c.clearCell = function () {
     if (!c.openCellKey) return;
-    c.saving = true;
-    c.server.get({ action: 'clearDay', date: c.openCellKey }).then(function (r) {
-      if (r.data.error) {
-        fail('saveError', r.data);
-        return;
-      }
-      c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
-      c.data.entries       = r.data.entries       || c.data.entries;
-      c.data.comments      = r.data.comments      || c.data.comments;
-      patchMapsFromData();
-      c.saveError = '';
+    call('saveError', { action: 'clearDay', date: c.openCellKey }, c.clearCell, function (r) {
+      applyDayResponse(r);
       c.closePopover();
       c.refresh();
       c.saving = false;
@@ -309,37 +371,22 @@ api.controller = function ($scope, $element, $timeout) {
    */
   c.copyPreviousMonth = function () {
     if (c.locked || c.saving) return;
-    c.saving = true;
-    c.copyError = '';
-    c.server.get({ action: 'copyPreviousMonth', year: c.year, month: c.month }).then(function (r) {
-      if (r.data.error) {
-        fail('copyError', r.data);
-        return;
-      }
+    call('copyError', { action: 'copyPreviousMonth', year: c.year, month: c.month }, c.copyPreviousMonth, function (r) {
       c.saving = false;
-      c.data          = r.data;
+      c.data   = r.data;
       patchMapsFromData();
       c.refresh();
-    }, function () { c.saving = false; });
+    });
   };
 
   c.bulkApply = function (shiftKey) {
     var dates = [];
     for (var k in c.selected) if (c.selected[k]) dates.push(k);
     if (!dates.length) return;
-    c.saving = true;
-    c.server.get({ action: 'bulkSave', dates: dates, shift: shiftKey }).then(function (r) {
-      if (r.data.error) {
-        fail('bulkError', r.data);
-        return;
-      }
-      c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
-      c.data.entries       = r.data.entries       || c.data.entries;
-      c.data.comments      = r.data.comments      || c.data.comments;
-      patchMapsFromData();
+    call('bulkError', { action: 'bulkSave', dates: dates, shift: shiftKey }, function () { c.bulkApply(shiftKey); }, function (r) {
+      applyDayResponse(r);
       c.selected  = {};
       c.bulkMode  = false;
-      c.bulkError = '';
       c.refresh();
       c.saving = false;
     });
@@ -347,14 +394,8 @@ api.controller = function ($scope, $element, $timeout) {
 
   c.submitMonth = function () {
     if (!c.canSubmit) return;
-    c.saving = true;
-    c.submitError = '';
-    c.server.get({ action: 'submitMonth', year: c.year, month: c.month }).then(function (r) {
-      // A refusal leaves the calendar exactly as it was: no lock, no repaint.
-      if (r.data.error) {
-        fail('submitError', r.data);
-        return;
-      }
+    // A refusal leaves the calendar exactly as it was: no lock, no repaint.
+    call('submitError', { action: 'submitMonth', year: c.year, month: c.month }, c.submitMonth, function (r) {
       // Trust the server's own view of the lock rather than assuming success —
       // a rejected submission (e.g. a weekday went missing between render and
       // click) must not leave the calendar locked on screen.

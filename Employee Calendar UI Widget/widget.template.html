@@ -48,6 +48,24 @@
     </div>
   </div>
 
+  <!-- Busy indicator: thin strip, does not cover or block the grid ===== -->
+  <div class="shift-widget__busy" ng-if="c.saving" role="status" aria-live="polite">
+    <i class="fa fa-spinner fa-spin"></i> Working&hellip;
+  </div>
+
+  <!-- Session expired ============================================ -->
+  <div class="shift-widget__sessionerror" ng-if="c.sessionExpired" role="alert">
+    <i class="fa fa-lock"></i>
+    <span>Your session has expired &mdash; <a ng-href="{{c.loginUrl}}">sign in again</a>.</span>
+  </div>
+
+  <!-- Month load error =========================================== -->
+  <div class="shift-widget__loaderror" ng-if="c.loadError" role="alert">
+    <span ng-bind="c.loadError"></span>
+    <button type="button" class="btn btn-link btn-sm" ng-if="c.retries.loadError"
+            ng-click="c.retry('loadError')">Retry</button>
+  </div>
+
   <!-- Config error banner ======================================== -->
   <div class="shift-widget__configerror" ng-if="c.data.configError" role="alert">
     <i class="fa fa-exclamation-triangle"></i>
@@ -231,7 +249,11 @@
               </div>
             </div>
           </div>
-          <div class="shift-popover__error" ng-if="c.saveError" ng-bind="c.saveError"></div>
+          <div class="shift-popover__error" ng-if="c.saveError">
+            <span ng-bind="c.saveError"></span>
+            <button type="button" class="btn btn-link btn-sm shift-retry" ng-if="c.retries.saveError"
+                    ng-click="c.retry('saveError')">Retry</button>
+          </div>
 
           <div class="shift-popover__label">
             <span>Comments</span>
@@ -285,7 +307,11 @@
           <button type="button" class="shift-bulkbar__cancel"
                   ng-click="c.exitBulk()">Cancel</button>
         </div>
-        <div class="shift-bulkbar__error" ng-if="c.bulkError" ng-bind="c.bulkError"></div>
+        <div class="shift-bulkbar__error" ng-if="c.bulkError">
+          <span ng-bind="c.bulkError"></span>
+          <button type="button" class="btn btn-link btn-sm shift-retry" ng-if="c.retries.bulkError"
+                  ng-click="c.retry('bulkError')">Retry</button>
+        </div>
       </div>
     </div>
 
@@ -344,7 +370,11 @@
               ng-disabled="c.locked || c.saving">
         Copy last month
       </button>
-      <div class="shift-summary__copyerror" ng-if="c.copyError" ng-bind="c.copyError"></div>
+      <div class="shift-summary__copyerror" ng-if="c.copyError">
+        <span ng-bind="c.copyError"></span>
+        <button type="button" class="btn btn-link btn-sm shift-retry" ng-if="c.retries.copyError"
+                ng-click="c.retry('copyError')">Retry</button>
+      </div>
     </aside>
   </div>
 
@@ -367,8 +397,11 @@
            ng-bind="c.submitHint"></div>
       <div class="shift-widget__submiterror"
            role="alert"
-           ng-if="c.submitError"
-           ng-bind="c.submitError"></div>
+           ng-if="c.submitError">
+        <span ng-bind="c.submitError"></span>
+        <button type="button" class="btn btn-link btn-sm shift-retry" ng-if="c.retries.submitError"
+                ng-click="c.retry('submitError')">Retry</button>
+      </div>
     </div>
   </div>
 
