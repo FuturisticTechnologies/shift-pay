@@ -167,6 +167,7 @@ api.controller = function ($scope, $element, $timeout) {
     var y = c.year, m = c.month + delta;
     if (m < 0)  { m = 11; y--; }
     if (m > 11) { m = 0;  y++; }
+    c.dismissToast();
     c.openCellKey = null;
     c.selected = {};
     c.bulkMode = false;
@@ -329,6 +330,99 @@ api.controller = function ($scope, $element, $timeout) {
     patchMapsFromData();
   }
 
+  // ───── Toast with undo ────────────────────────────────────────────────────
+  // c.toast = { message, undoFn, timer }. One at a time; showing a new one
+  // replaces the old toast and its undo.
+  var SHORT_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var LONG_MONTHS  = ['January','February','March','April','May','June',
+                      'July','August','September','October','November','December'];
+
+  c.toast      = null;
+  c.toastError = '';
+
+  function undoMs() {
+    var s = Number(c.options && c.options.undo_seconds);
+    return (s > 0 ? s : 8) * 1000;
+  }
+
+  c.dismissToast = function () {
+    if (c.toast && c.toast.timer) $timeout.cancel(c.toast.timer);
+    c.toast      = null;
+    c.toastError = '';
+  };
+
+  function showToast(message, undoFn) {
+    c.dismissToast();
+    c.toast = { message: message, undoFn: undoFn, timer: $timeout(c.dismissToast, undoMs()) };
+  }
+
+  // A refused undo step stays on screen: stop the countdown and the undo.
+  $scope.$watch(function () { return c.toastError; }, function (err) {
+    if (!err || !c.toast) return;
+    if (c.toast.timer) $timeout.cancel(c.toast.timer);
+    c.toast.timer  = null;
+    c.toast.undoFn = null;
+  });
+
+  c.undo = function () {
+    if (!c.toast || !c.toast.undoFn || c.saving || c.locked) return;
+    if (c.toast.timer) $timeout.cancel(c.toast.timer);
+    c.toast.timer = null;
+    c.toast.undoFn();
+  };
+
+  function copyMap(o) {
+    var out = {};
+    for (var k in o) out[k] = o[k];
+    return out;
+  }
+
+  function snapshotDays() {
+    return { entries: copyMap(c.entries), comments: copyMap(c.comments) };
+  }
+
+  // Dates whose shift or comment differs from the snapshot, with the old values.
+  function changedSince(snap) {
+    var seen = {}, out = [];
+    [snap.entries, c.entries, snap.comments, c.comments].forEach(function (m) {
+      for (var k in m) seen[k] = true;
+    });
+    Object.keys(seen).sort().forEach(function (k) {
+      var ps = snap.entries[k] || null, pc = snap.comments[k] || '';
+      if (ps !== (c.entries[k] || null) || pc !== (c.comments[k] || '')) {
+        out.push({ date: k, shift: ps, comment: pc });
+      }
+    });
+    return out;
+  }
+
+  // Replays the inverse one date at a time through the normal save/clear actions,
+  // so entitlement rules still apply; stops at the first refusal.
+  function undoSteps(items, i) {
+    if (i >= items.length) {
+      c.dismissToast();
+      c.refresh();
+      c.saving = false;
+      return;
+    }
+    var it = items[i];
+    var payload = it.shift
+      ? { action: 'saveDay', date: it.date, shift: it.shift, comment: it.comment }
+      : { action: 'clearDay', date: it.date };
+    call('toastError', payload, function () { undoSteps(items, i); }, function (r) {
+      applyDayResponse(r);
+      undoSteps(items, i + 1);
+    });
+  }
+
+  function undoFor(items) {
+    return function () { undoSteps(items, 0); };
+  }
+
+  function dayLabel(key) {
+    return Number(key.slice(8, 10)) + ' ' + SHORT_MONTHS[Number(key.slice(5, 7)) - 1];
+  }
+
   c.saveCell = function () {
     if (!c.draftShift || !c.openCellKey) return;
     call('saveError', {
@@ -346,11 +440,15 @@ api.controller = function ($scope, $element, $timeout) {
 
   c.clearCell = function () {
     if (!c.openCellKey) return;
-    call('saveError', { action: 'clearDay', date: c.openCellKey }, c.clearCell, function (r) {
+    var key  = c.openCellKey;
+    var snap = snapshotDays();
+    call('saveError', { action: 'clearDay', date: key }, c.clearCell, function (r) {
       applyDayResponse(r);
       c.closePopover();
       c.refresh();
       c.saving = false;
+      var items = changedSince(snap);
+      if (items.length) showToast('Cleared ' + dayLabel(key), undoFor(items));
     });
   };
 
@@ -372,11 +470,17 @@ api.controller = function ($scope, $element, $timeout) {
    */
   c.copyPreviousMonth = function () {
     if (c.locked || c.saving) return;
+    var snap = snapshotDays();
+    var from = LONG_MONTHS[(c.month + 11) % 12];
     call('copyError', { action: 'copyPreviousMonth', year: c.year, month: c.month }, c.copyPreviousMonth, function (r) {
       c.saving = false;
       c.data   = r.data;
       patchMapsFromData();
       c.refresh();
+      var items = changedSince(snap);
+      if (items.length) {
+        showToast('Copied ' + items.length + (items.length === 1 ? ' day' : ' days') + ' from ' + from, undoFor(items));
+      }
     });
   };
 
@@ -384,12 +488,19 @@ api.controller = function ($scope, $element, $timeout) {
     var dates = [];
     for (var k in c.selected) if (c.selected[k]) dates.push(k);
     if (!dates.length) return;
+    var snap = snapshotDays();
     call('bulkError', { action: 'bulkSave', dates: dates, shift: shiftKey }, function () { c.bulkApply(shiftKey); }, function (r) {
       applyDayResponse(r);
       c.selected  = {};
       c.bulkMode  = false;
       c.refresh();
       c.saving = false;
+      var items = changedSince(snap);
+      if (items.length) {
+        var t = c.shiftTypes[shiftKey];
+        showToast(items.length + (items.length === 1 ? ' day' : ' days') + ' set to ' + (t ? t.label : 'the chosen shift'),
+          undoFor(items));
+      }
     });
   };
 
@@ -457,6 +568,7 @@ api.controller = function ($scope, $element, $timeout) {
 
   c.submitMonth = function () {
     if (!c.canSubmit) return;
+    c.dismissToast();
     // A refusal leaves the calendar exactly as it was: no lock, no repaint.
     call('submitError', { action: 'submitMonth', year: c.year, month: c.month }, c.submitMonth, function (r) {
       // Trust the server's own view of the lock rather than assuming success —

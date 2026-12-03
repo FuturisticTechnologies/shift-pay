@@ -452,4 +452,15 @@
     </div>
   </div>
 
+  <!-- Toast with undo ============================================= -->
+  <div class="shift-toast-region" aria-live="polite" aria-atomic="true">
+    <div class="shift-toast" ng-if="c.toast">
+      <span class="shift-toast__msg" ng-bind="c.toastError || c.toast.message"></span>
+      <button type="button" class="btn btn-link btn-sm shift-toast__undo"
+              ng-if="c.toast.undoFn" ng-disabled="c.saving" ng-click="c.undo()">Undo</button>
+      <button type="button" class="shift-toast__close" aria-label="Dismiss"
+              ng-click="c.dismissToast()">&times;</button>
+    </div>
+  </div>
+
 </div>

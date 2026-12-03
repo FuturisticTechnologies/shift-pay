@@ -975,3 +975,31 @@
   font-size: 13px;
 }
 .shift-confirm__actions { margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; }
+
+.shift-toast-region {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 1060;
+}
+.shift-toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #1f2937;
+  color: #fff;
+  border-radius: 6px;
+  font-size: 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+.shift-toast__undo { color: #93c5fd; font-weight: 600; padding: 0 4px; }
+.shift-toast__close {
+  background: none;
+  border: 0;
+  color: #d1d5db;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
