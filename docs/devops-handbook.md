@@ -135,3 +135,16 @@ a failure rather than a pass.
 - ESLint is configured (`eslint.config.mjs`) but not installed or run in CI.
 - The Confluence copy of this handbook is not yet published. It needs approval before it
   goes outside the repo.
+
+## Running things locally
+
+| Task | Needs | Command |
+|---|---|---|
+| Unit tests for Script Includes and workflows' tools | Node 22 | `node --test "testing/unit/*.test.mjs"` |
+| House rules, as CI runs them | Node 22 | `node tools/lint/check-staged.mjs --all` |
+| Rollback and uptime tools | Node 22 | `node --test testing/unit/rollback.test.mjs` |
+| Infrastructure format and validate | Terraform 1.9.8 | `terraform -chdir=infra/pipeline fmt -check -recursive` |
+| Acceptance cases | PowerShell, Playwright, Python | `.\testing\run-case.ps1 TC-SP-003` |
+
+Only the Node tests need nothing from the instance. The acceptance cases need the
+instance and a signed-in account, and they write to the signed-in user's own calendar.
