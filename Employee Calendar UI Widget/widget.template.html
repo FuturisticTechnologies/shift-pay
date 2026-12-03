@@ -137,6 +137,41 @@
     </span>
   </div>
 
+  <!-- CO entitlement panel (hidden when CO entitlement is off) ===== -->
+  <div class="shift-co" ng-if="c.coPanelVisible">
+    <button type="button" class="shift-co__toggle"
+            aria-expanded="{{c.coPanelOpen}}" aria-controls="shift-co-body"
+            ng-click="c.toggleCoPanel()">
+      <i class="fa fa-calendar-check-o" aria-hidden="true"></i>
+      <span>Compensatory off ({{c.openEnts.length}} open)</span>
+      <i class="fa" ng-class="c.coPanelOpen ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></i>
+    </button>
+    <div class="shift-co__body" id="shift-co-body" ng-if="c.coPanelOpen">
+      <div class="shift-co__heading">Open</div>
+      <p class="shift-co__empty" ng-if="!c.openEnts.length">No open entitlements.</p>
+      <ul class="shift-co__list" ng-if="c.openEnts.length">
+        <li class="shift-co__item" ng-repeat="e in c.openEnts track by e.earningDate"
+            ng-class="{'shift-co__item--expiring': e.expiringSoon}">
+          <span>Earned {{e.earningDate}}</span>
+          <span>Use by {{e.windowEnd}}</span>
+          <span class="shift-co__left">
+            <i class="fa fa-exclamation-triangle" ng-if="e.expiringSoon" aria-hidden="true"></i>
+            {{e.daysLeft}} {{e.daysLeft === 1 ? 'weekday' : 'weekdays'}} left
+          </span>
+        </li>
+      </ul>
+      <div class="shift-co__heading">Taken this month</div>
+      <p class="shift-co__empty" ng-if="!c.consumedEnts.length">None.</p>
+      <ul class="shift-co__list" ng-if="c.consumedEnts.length">
+        <li class="shift-co__item" ng-repeat="e in c.consumedEnts track by e.earningDate">
+          <span>Earned {{e.earningDate}}</span>
+          <span>Window ended {{e.windowEnd}}</span>
+          <span class="shift-co__left">Taken {{e.consumedOn}}</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+
   <!-- Body: calendar + summary =================================== -->
   <div class="shift-widget__body">
 
@@ -248,6 +283,11 @@
                 </button>
               </div>
             </div>
+          </div>
+          <div class="shift-popover__co" ng-if="c.coEntitlementFor(c.openCellKey, c.draftShift) as ent">
+            <i class="fa fa-calendar-check-o" aria-hidden="true"></i>
+            <span ng-if="ent.consumedOn">Uses the CO earned on {{ent.earningDate}}.</span>
+            <span ng-if="!ent.consumedOn">Will use the CO earned on {{ent.earningDate}} (use by {{ent.windowEnd}}).</span>
           </div>
           <div class="shift-popover__error" ng-if="c.saveError">
             <span ng-bind="c.saveError"></span>
