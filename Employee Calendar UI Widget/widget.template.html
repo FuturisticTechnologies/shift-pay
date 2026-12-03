@@ -124,7 +124,10 @@
             <span class="shift-legend-panel__chip"
                   ng-style="{'background-color': t.color, 'color': '#fff'}"
                   ng-bind="t.short"></span>
-            <span ng-bind="t.label"></span>
+            <span ng-bind="t.label"
+                  uib-tooltip="{{c.rateText(t)}}"
+                  tooltip-placement="right"
+                  tooltip-append-to-body="true"></span>
           </div>
         </div>
       </div>
@@ -367,6 +370,28 @@
           <span ng-bind="c.currentMonthCounts[t.key]"></span>
           <span ng-if="!$last" class="shift-summary__sep">·</span>
         </span>
+      </div>
+
+      <div class="shift-pay" ng-if="c.pay">
+        <div class="shift-pay__row">
+          <span class="shift-pay__label">Estimated allowance</span>
+          <span class="shift-pay__value" ng-bind="c.moneyList(c.pay.month)"></span>
+        </div>
+        <div class="shift-pay__note">
+          <span ng-if="!c.wasApproved">Estimate until the month is approved.</span>
+          <span ng-if="c.wasApproved">Approved.</span>
+        </div>
+        <button type="button" class="shift-pay__toggle" ng-click="c.togglePayWeeks()"
+                aria-expanded="{{c.payWeeksOpen}}">
+          <i class="fa" ng-class="c.payWeeksOpen ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+          By week
+        </button>
+        <ul class="shift-pay__weeks" ng-if="c.payWeeksOpen">
+          <li class="shift-pay__week" ng-repeat="w in c.pay.weeks track by w.label">
+            <span ng-bind="w.label"></span>
+            <span class="shift-pay__value" ng-bind="c.moneyList(w.amounts)"></span>
+          </li>
+        </ul>
       </div>
 
       <hr class="shift-summary__rule"/>

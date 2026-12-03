@@ -29,6 +29,14 @@
     "section": "Behaviour"
   },
   {
+    "name": "show_pay_amounts",
+    "label": "Show pay estimate to employees",
+    "type": "boolean",
+    "default": false,
+    "hint": "When off, no monetary value is sent to the browser at all: no estimated allowance and no shift rates in the legend. Enforced server-side, not just hidden in the template. Totals are shown per currency and never added across currencies.",
+    "section": "Behaviour"
+  },
+  {
     "name": "confirm_submit",
     "label": "Confirm before submitting a month",
     "type": "boolean",

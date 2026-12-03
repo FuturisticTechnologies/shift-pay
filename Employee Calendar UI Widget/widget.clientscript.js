@@ -40,7 +40,8 @@ api.controller = function ($scope, $element, $timeout) {
         name:      row.name,
         label:     row.description || row.name,
         short:     row.name,
-        rate:      Number(row.rate) || 0,
+        // null when the server withheld pay (show_pay_amounts off)
+        rate:      row.rate === undefined ? null : (Number(row.rate) || 0),
         currency:  row.currency || '',
         color:     color,
         colorSoft: softTint(color, 0.88),
@@ -142,6 +143,63 @@ api.controller = function ($scope, $element, $timeout) {
   };
 
   c.toggleLegend = function () { c.legendOpen = !c.legendOpen; };
+
+  // ───── Pay estimate ───────────────────────────────────────────────────────
+  // data.pay exists only when show_pay_amounts is on:
+  //   { month: [{currency, amount}], weeks: [{periodStart, amounts: [...]}] }
+  var CURRENCY = { INR: '₹', USD: '$', GBP: '£', EUR: '€' };
+
+  function groupDigits(n) {
+    var neg = n < 0;
+    var s = Math.abs(n).toString();
+    if (s.length <= 3) return (neg ? '-' : '') + s;
+    var rest = s.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+    return (neg ? '-' : '') + rest + ',' + s.slice(-3);
+  }
+
+  /**
+   * One amount in its own currency. A code with no symbol here is printed as
+   * the code, and a missing one as a bare number, never as another currency.
+   */
+  c.money = function (amount, currency) {
+    if (amount === null || amount === undefined) return '';
+    var n = groupDigits(Math.round(Number(amount) || 0));
+    if (!currency) return n;
+    return CURRENCY[currency] ? CURRENCY[currency] + n : currency + ' ' + n;
+  };
+
+  /** A total: one subtotal per currency, side by side and never added. */
+  c.moneyList = function (list) {
+    if (!list) return '';
+    return list.map(function (t) {
+      var text = c.money(t.amount, t.currency);
+      return (!t.currency && list.length > 1) ? text + ' (no currency)' : text;
+    }).join(' + ');
+  };
+
+  /** Legend tooltip text; empty (so no tooltip) when the rate was withheld. */
+  c.rateText = function (t) {
+    if (!t || t.rate === null || t.rate === undefined) return '';
+    return t.rate > 0 ? c.money(t.rate, t.currency) + ' per shift' : 'Unpaid';
+  };
+
+  function buildPay() {
+    var p = c.data && c.data.pay;
+    c.pay = null;
+    if (!p) return;
+    c.pay = {
+      month: p.month,
+      weeks: (p.weeks || []).map(function (w) {
+        var t = w.periodStart.split('-');
+        return {
+          label:   'Week of ' + (+t[2]) + ' ' + SHORT_MONTHS[+t[1] - 1],
+          amounts: w.amounts
+        };
+      })
+    };
+  }
+  c.payWeeksOpen = false;
+  c.togglePayWeeks = function () { c.payWeeksOpen = !c.payWeeksOpen; };
 
   // ───── CO entitlement panel ───────────────────────────────────────────────
   // data.entitlements: [{earningDate, windowEnd, daysLeft, consumed, consumedOn}],
@@ -294,6 +352,7 @@ api.controller = function ($scope, $element, $timeout) {
     c.data.allowedShifts = d.allowedShifts || c.data.allowedShifts;
     c.data.entries       = d.entries       || c.data.entries;
     c.data.comments      = d.comments      || c.data.comments;
+    c.data.pay           = d.pay;
     patchMapsFromData();
     c.refresh();
   }
@@ -378,6 +437,7 @@ api.controller = function ($scope, $element, $timeout) {
     c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
     c.data.entries       = r.data.entries       || c.data.entries;
     c.data.comments      = r.data.comments      || c.data.comments;
+    c.data.pay           = r.data.pay;
     patchMapsFromData();
   }
 
@@ -668,6 +728,7 @@ api.controller = function ($scope, $element, $timeout) {
 
   c.refresh = function () {
     buildEntitlements();
+    buildPay();
     buildCells();
     buildLastMonth();
     c.monthLabel     = monthLabel(c.year, c.month);

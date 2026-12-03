@@ -37,6 +37,12 @@
                    : (options.enable_co_entitlement === true ||
                       options.enable_co_entitlement === 'true');
 
+  // Pay estimate for the signed-in user. Off by default. When off, nothing
+  // monetary goes into `data` at all: not the month/week totals, and not the
+  // catalogue rate or currency either. Stripped here, never hidden in the template.
+  var SHOW_PAY = options.show_pay_amounts === true || options.show_pay_amounts === 'true';
+  var MONEY    = new ShiftPayMoney();
+
   // Every shift rule this widget applies now lives in Script Includes, so the
   // manager approval widget can apply the identical rules to a *reportee*:
   //   ShiftPayCalendarRules   catalogue, holidays, weekend/holiday role,
@@ -56,7 +62,7 @@
   var ENTITLEMENTS = RULES.entitlements();
 
   // ── Catalogue for client rendering + its configuration check ─────────────
-  data.shiftCatalogue = RULES.catalogue();
+  data.shiftCatalogue = catalogueForClient(RULES.catalogue());
   // Fail loudly, not silently: a catalogue that cannot drive the rules says so.
   data.configError    = RULES.configError();
 
@@ -201,12 +207,72 @@
     out.approver       = ts.approver;
     out.actionedOn     = ts.actionedOn;
     out.allowedShifts  = RULES.allowedForMonth(y, m);
+    // Read after any write above, so every action returns fresh figures.
+    if (SHOW_PAY) out.pay = readPay(y, m);
     // Empty when CO entitlement is off (the Script Include short-circuits).
     out.entitlements   = CO_ENABLED
       ? ENTITLEMENTS.listForDisplay(y + '-' + pad(m + 1) + '-01',
                                     y + '-' + pad(m + 1) + '-' + pad(daysInMonth(y, m)),
                                     data.todayKey)
       : [];
+  }
+
+  /**
+   * Catalogue rows as sent to the browser. Rate and currency are copied only
+   * when pay is shown; the Script Include's own rows are left untouched.
+   */
+  function catalogueForClient(rows) {
+    var out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = {};
+      for (var k in rows[i]) {
+        if (!SHOW_PAY && (k === 'rate' || k === 'currency')) continue;
+        row[k] = rows[i][k];
+      }
+      out.push(row);
+    }
+    return out;
+  }
+
+  /**
+   * The user's frozen summary rows for the month, as per-currency totals
+   * (lists of {currency, amount}, never added across currencies). Weeks are
+   * keyed by Monday and clipped to the month by the aggregator; every week
+   * touching the month is listed, a week with no rows totalling nothing.
+   */
+  function readPay(y, m) {
+    var zero = MONEY.sharedCurrency(RULES.catalogue());
+    var monthBag = {}, weekBags = {}, weekOrder = [];
+
+    var dim = daysInMonth(y, m);
+    for (var d = 1; d <= dim; d++) {
+      var offset = (new Date(y, m, d).getDay() + 6) % 7;   // Monday = 0
+      var mon = new Date(y, m, d - offset);
+      var key = mon.getFullYear() + '-' + pad(mon.getMonth() + 1) + '-' + pad(mon.getDate());
+      if (!weekBags[key]) { weekBags[key] = {}; weekOrder.push(key); }
+    }
+
+    var gr = new GlideRecord(TABLE_SUM);
+    gr.addQuery('u_user',  USER_ID);
+    gr.addQuery('u_year',  y);
+    gr.addQuery('u_month', m + 1);
+    gr.addQuery('u_period_type', 'IN', 'month,week');
+    gr.query();
+    while (gr.next()) {
+      var cur = gr.getValue('u_currency'), amt = gr.getValue('u_amount');
+      if (gr.getValue('u_period_type') === 'month') {
+        MONEY.add(monthBag, cur, amt);
+      } else {
+        var ps = gr.getValue('u_period_start');
+        if (weekBags[ps]) MONEY.add(weekBags[ps], cur, amt);
+      }
+    }
+
+    var weeks = [];
+    for (var i = 0; i < weekOrder.length; i++) {
+      weeks.push({ periodStart: weekOrder[i], amounts: MONEY.toList(weekBags[weekOrder[i]], zero) });
+    }
+    return { month: MONEY.toList(monthBag, zero), weeks: weeks };
   }
 
   function readMonthEntries(y, m) {
