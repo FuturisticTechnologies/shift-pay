@@ -1,0 +1,7 @@
+reportee,manager_total,report_total,oracle_total,manager_shifts,report_shifts,oracle_shifts,verdict
+Asha,INR 10500,INR 10500,INR 10500,15,15,15,agrees
+Ben,INR 5000,INR 5000,INR 5000,10,10,10,agrees
+Chen,INR 13100,INR 13100,INR 13100,15,15,15,agrees
+Dara,INR 1500,INR 1500,INR 1500,1,1,1,agrees
+TEAM,INR 30100,INR 30100,INR 30100,41,41,41,agrees
+"NAIVE all periods (wrong, shown for contrast)",,,INR 60200,,,82,double-counts
