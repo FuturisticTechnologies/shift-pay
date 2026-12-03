@@ -10,7 +10,7 @@ Usage:
 
     python analytics/SP-134-variance-report/variance_check.py summary.csv
     python analytics/SP-134-variance-report/variance_check.py summary.csv --report report.csv
-    python analytics/SP-134-variance-report/variance_check.py summary.csv --threshold 0.25 --baseline-months 3
+    python analytics/SP-134-variance-report/variance_check.py summary.csv --threshold 0.20 --baseline-months 3
 
 Summary export columns (field names as in the table; the u_ prefix is kept
 because these are pre-existing fields): u_user, u_period_type, u_year, u_month,
@@ -31,7 +31,7 @@ import sys
 from collections import Counter, defaultdict
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
-DEFAULT_THRESHOLD = Decimal("0.25")
+DEFAULT_THRESHOLD = Decimal("0.20")
 DEFAULT_BASELINE_MONTHS = 3
 DEFAULT_MIN_BASELINE_MONTHS = 1
 
