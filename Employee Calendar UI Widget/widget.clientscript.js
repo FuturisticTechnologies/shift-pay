@@ -123,6 +123,7 @@ api.controller = function ($scope, $element, $timeout) {
   c.saveError           = '';
   c.bulkError           = '';
   c.copyError           = '';
+  c.submitError         = '';
   c.legendOpen          = false;
   c.dropdownOpen        = false;
   c.groupedDropdownList = [];
@@ -166,6 +167,9 @@ api.controller = function ($scope, $element, $timeout) {
     c.selected = {};
     c.bulkMode = false;
     c.saving = true;
+    c.copyError = '';
+    c.bulkError = '';
+    c.submitError = '';
     c.server.get({ action: 'loadMonth', year: y, month: m }).then(function (r) {
       c.saving       = false;
       c.data         = r.data;
@@ -219,6 +223,23 @@ api.controller = function ($scope, $element, $timeout) {
     $timeout(function () { positionPopover($event.currentTarget); });
   };
 
+  /**
+   * A refused action: show the server's message where the user is looking and
+   * stop. Nothing is closed, cleared or repainted as though the write landed.
+   * The entries/comments/allowed lists are re-synced from the response because
+   * a refusal returns the current stored state, and the screen may be stale
+   * (that is often why the server refused).
+   */
+  function fail(field, d) {
+    c[field] = d.error;
+    c.saving = false;
+    c.data.allowedShifts = d.allowedShifts || c.data.allowedShifts;
+    c.data.entries       = d.entries       || c.data.entries;
+    c.data.comments      = d.comments      || c.data.comments;
+    patchMapsFromData();
+    c.refresh();
+  }
+
   c.closePopover = function () {
     c.openCellKey  = null;
     c.draftShift   = null;
@@ -237,8 +258,7 @@ api.controller = function ($scope, $element, $timeout) {
       comment: c.draftComment || ''
     }).then(function (r) {
       if (r.data.error) {
-        c.saving   = false;
-        c.saveError = r.data.error;
+        fail('saveError', r.data);
         return;
       }
       c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
@@ -257,8 +277,7 @@ api.controller = function ($scope, $element, $timeout) {
     c.saving = true;
     c.server.get({ action: 'clearDay', date: c.openCellKey }).then(function (r) {
       if (r.data.error) {
-        c.saving    = false;
-        c.saveError = r.data.error;
+        fail('saveError', r.data);
         return;
       }
       c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
@@ -293,11 +312,11 @@ api.controller = function ($scope, $element, $timeout) {
     c.saving = true;
     c.copyError = '';
     c.server.get({ action: 'copyPreviousMonth', year: c.year, month: c.month }).then(function (r) {
-      c.saving = false;
       if (r.data.error) {
-        c.copyError = r.data.error;
+        fail('copyError', r.data);
         return;
       }
+      c.saving = false;
       c.data          = r.data;
       patchMapsFromData();
       c.refresh();
@@ -311,8 +330,7 @@ api.controller = function ($scope, $element, $timeout) {
     c.saving = true;
     c.server.get({ action: 'bulkSave', dates: dates, shift: shiftKey }).then(function (r) {
       if (r.data.error) {
-        c.saving    = false;
-        c.bulkError = r.data.error;
+        fail('bulkError', r.data);
         return;
       }
       c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
@@ -330,7 +348,13 @@ api.controller = function ($scope, $element, $timeout) {
   c.submitMonth = function () {
     if (!c.canSubmit) return;
     c.saving = true;
+    c.submitError = '';
     c.server.get({ action: 'submitMonth', year: c.year, month: c.month }).then(function (r) {
+      // A refusal leaves the calendar exactly as it was: no lock, no repaint.
+      if (r.data.error) {
+        fail('submitError', r.data);
+        return;
+      }
       // Trust the server's own view of the lock rather than assuming success —
       // a rejected submission (e.g. a weekday went missing between render and
       // click) must not leave the calendar locked on screen.
