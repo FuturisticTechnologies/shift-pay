@@ -388,7 +388,7 @@
     </div>
     <div class="shift-widget__submitwrap">
       <button type="button" class="btn btn-primary shift-widget__submit"
-              ng-click="c.submitMonth()"
+              ng-click="c.startSubmit()"
               ng-disabled="!c.canSubmit || c.saving">
         <span ng-bind="c.submitLabel"></span>
       </button>
@@ -401,6 +401,53 @@
         <span ng-bind="c.submitError"></span>
         <button type="button" class="btn btn-link btn-sm shift-retry" ng-if="c.retries.submitError"
                 ng-click="c.retry('submitError')">Retry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Submit confirmation ========================================= -->
+  <div class="shift-confirm" ng-if="c.confirmOpen" ng-click="c.closeConfirm()">
+    <div class="shift-confirm__dialog" role="dialog" aria-modal="true"
+         aria-labelledby="shift-confirm-title" tabindex="-1"
+         ng-click="$event.stopPropagation()" ng-keydown="c.onConfirmKeydown($event)">
+      <h3 class="shift-confirm__title" id="shift-confirm-title">Submit this month?</h3>
+
+      <h4 class="shift-confirm__heading">Shifts logged</h4>
+      <ul class="shift-confirm__list">
+        <li ng-repeat="x in c.confirm.counts track by x.type.key">
+          <span ng-bind="x.type.label"></span>: <strong ng-bind="x.count"></strong>
+        </li>
+        <li ng-if="!c.confirm.counts.length">No shifts logged.</li>
+      </ul>
+
+      <div ng-if="c.confirm.comments.length">
+        <h4 class="shift-confirm__heading">Days with comments</h4>
+        <ul class="shift-confirm__list">
+          <li ng-repeat="d in c.confirm.comments track by d.date">
+            <strong ng-bind="d.date"></strong> <span ng-bind="d.text"></span>
+          </li>
+        </ul>
+      </div>
+
+      <div ng-if="c.confirm.showCo">
+        <h4 class="shift-confirm__heading">Compensatory-off</h4>
+        <ul class="shift-confirm__list">
+          <li ng-repeat="g in c.confirm.grants track by g.date">
+            Creates a CO entitlement: <strong ng-bind="g.date"></strong> (<span ng-bind="g.label"></span>)
+          </li>
+          <li ng-repeat="u in c.confirm.consumes track by u.date">
+            Uses a CO entitlement: <strong ng-bind="u.date"></strong> (<span ng-bind="u.label"></span>)
+          </li>
+        </ul>
+      </div>
+
+      <p class="shift-confirm__warning">
+        Once submitted, you cannot edit this month until your manager approves or rejects it.
+      </p>
+
+      <div class="shift-confirm__actions">
+        <button type="button" class="btn btn-default" ng-click="c.closeConfirm()">Review</button>
+        <button type="button" class="btn btn-primary" ng-click="c.confirmSubmit()">Submit</button>
       </div>
     </div>
   </div>

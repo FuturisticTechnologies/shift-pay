@@ -29,6 +29,14 @@
     "section": "Behaviour"
   },
   {
+    "name": "confirm_submit",
+    "label": "Confirm before submitting a month",
+    "type": "boolean",
+    "default": true,
+    "hint": "When on, Submit month opens a summary dialog (shift counts, comments, CO entitlements) to confirm. When off, the button submits in one click.",
+    "section": "Behaviour"
+  },
+  {
     "name": "request_timeout_seconds",
     "label": "Server call timeout (seconds)",
     "type": "integer",
