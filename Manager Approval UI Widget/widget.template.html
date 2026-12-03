@@ -284,7 +284,7 @@
     </div>
 
     <!-- Pager =================================================== -->
-    <div class="shift-mgr__pager" ng-if="c.visible.length > 10">
+    <div class="shift-mgr__pager" ng-if="c.visible.length > 25 || c.pageCount > 1">
       <label class="shift-mgr__pagesize">
         Rows per page
         <select class="shift-mgr__select" ng-model="c.pageSize"
