@@ -1,0 +1,30 @@
+{
+  "key": "SP-108",
+  "summary": "Payroll and HR export",
+  "type": "Epic",
+  "status": "To Do",
+  "labels": ["backlog", "role-payroll-hr"],
+  "created": "2026-11-01",
+  "description": "BRD module 3: the hands-off monthly export from approved timesheets to a file payroll can consume. Nothing is built yet. SP-86 (the file) and SP-116 (the attachment) are the existing first steps.",
+  "children": [
+    {"key": "SP-116", "summary": "Delegate approval authority during absence", "status": "To Do", "brd": "FR-M15", "labels": ["role-manager"]},
+    {"key": "SP-124", "summary": "Scheduled export on the configured working day", "status": "Done", "brd": "FR-X1, BR-X7, BR-X8", "labels": ["role-system"]},
+    {"key": "SP-125", "summary": "Re-running an export never double-counts", "status": "Test", "brd": "FR-X5, AC-7", "labels": ["role-payroll-hr"]},
+    {"key": "SP-126", "summary": "Export run log table", "status": "To Do", "brd": "FR-X6, FR-X8, section 12", "labels": ["role-admin"]},
+    {"key": "SP-127", "summary": "Exported status in the timesheet lifecycle", "status": "To Do", "brd": "section 11", "labels": ["role-payroll-hr"]},
+    {"key": "SP-128", "summary": "Notify on export success and failure", "status": "Done", "brd": "NF-5, NF-6, FR-X7", "labels": ["role-admin"]},
+    {"key": "SP-129", "summary": "Restrict the Payroll and HR role to the exported file", "status": "To Do", "brd": "NFR-1", "labels": ["role-payroll-hr"]},
+    {"key": "SP-130", "summary": "Configurable CSV headers, delimiter and encoding", "status": "To Do", "brd": "FR-X9, section 9.4", "labels": ["role-admin"]},
+    {"key": "SP-131", "summary": "Optional export split by manager or cost centre", "status": "Test", "brd": "BR-X9, DD-8", "labels": ["role-payroll-hr"]},
+    {"key": "SP-133", "summary": "Direct integration with a payroll system", "status": "To Do", "brd": "BRD 5.2 (out of scope)", "labels": ["future"]},
+    {"key": "SP-134", "summary": "Month-on-month payroll variance report", "status": "In Progress", "brd": "analyst extension", "labels": ["future"]}
+  ],
+  "referenced_tickets": {
+    "SP-82": {"claimed_as": "ACLs (in SP-129)", "actual_summary": "Half-day and partial shift support", "status": "To Do"},
+    "SP-60": {"claimed_as": "working-day count fix (in SP-124)", "actual_summary": "Repeatable deployment path for widgets and script includes", "status": "Done"},
+    "SP-46": {"claimed_as": "period-filter guard (in SP-86 closing comment)", "actual_summary": "Rebuild runbook for the report", "status": "Done"},
+    "SP-116": {"claimed_as": "attachment (in SP-108 description)", "actual_summary": "Delegate approval authority during absence", "status": "To Do"},
+    "SP-86": {"claimed_as": "the file", "actual_summary": "Reconcile report totals against the widget for August", "status": "Done"}
+  },
+  "snapshot_note": "Recorded from Jira on 2026-12-03. The epic's children and referenced tickets were read in one search and one lookup; the repo cannot re-read Jira offline."
+}
