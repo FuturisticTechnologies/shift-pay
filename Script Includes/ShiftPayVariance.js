@@ -39,7 +39,7 @@ var ShiftPayVariance = Class.create();
  * the summary table. Periods are ordered by year * 12 + (month - 1).
  *
  * Usage:
- *   var variance = new ShiftPayVariance({ baselineMonths: 3, threshold: 0.25 });
+ *   var variance = new ShiftPayVariance({ baselineMonths: 3, threshold: 0.20 });
  *   var result = variance.compute(summaryRows);
  *   // result.rows: one entry per employee x currency x month
  *   // result.skippedNonMonth: count of week rows that were ignored
@@ -54,7 +54,7 @@ ShiftPayVariance.prototype = {
     this.baselineMonths    = config.baselineMonths    || 3;
     this.minBaselineMonths = config.minBaselineMonths || 1;
     this.threshold         = (config.threshold === undefined || config.threshold === null)
-                               ? 0.25 : config.threshold;
+                               ? 0.20 : config.threshold;
     this.money = new ShiftPayMoney();
   },
 
