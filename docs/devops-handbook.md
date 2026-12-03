@@ -148,3 +148,15 @@ a failure rather than a pass.
 
 Only the Node tests need nothing from the instance. The acceptance cases need the
 instance and a signed-in account, and they write to the signed-in user's own calendar.
+
+## When something fails
+
+| Symptom | First check | Likely cause | Where to go next |
+|---|---|---|---|
+| `house-rules` fails on a PR | the file and line the output names | `gs.log`, `gs.print` or a sys_id was added | fix it, or add a reasoned allowlist entry |
+| `pipeline-infra` plan fails with an access error | the plan role's trust condition | the PR is from a fork, or the repo name changed | `infra/pipeline/README.md` |
+| `pipeline-infra` apply waits | the environment's reviewers | approval is pending | approve in the environment, not by re-running |
+| Uptime run fails on one page | the page name in the run log | a 400+ status, a missing marker, or an expired session cookie | `docs/runbooks/portal-down.md` |
+| Two uptime failures, no incident | `SHIFTPAY_INCIDENT_USER` secret | the incident account is missing or locked | `tools/incidents/README.md` |
+| Rollback did not run after a failed check | the `checks` job result | the rollback job depends on `checks` and runs only on failure | `tools/rollback/README.md` |
+| Demo reset refuses to run | the host and the demo flag | `SHIFTPAY_DEMO_HOST` does not match, or the flag is off | `demo/README.md` |
