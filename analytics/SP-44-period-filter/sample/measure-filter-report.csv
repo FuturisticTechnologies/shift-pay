@@ -1,0 +1,22 @@
+measure,status,money,period_filter,raw_fact_columns,uses_measures
+Avg Approval Days,not money,False,False,,
+Avg Days To Submit,not money,False,False,,
+Avg Days To Take CO,not money,False,False,,
+CO Consumed,not money,False,False,,
+CO Consumption Rate,not money,False,False,,CO Consumed CO Granted
+CO Expiring Soon,not money,False,False,,
+CO Granted,not money,False,False,,
+CO Lapsed,not money,False,False,,
+CO Outstanding,not money,False,False,,
+Never Submitted,not money,False,False,,
+On Call Shifts,filtered,True,True,u_count,
+Rate Drift Rows,filtered,True,True,u_rate_snapshot,
+Shift Colour,not money,False,False,,
+Shifts At Zero Rate,filtered,True,True,u_count u_rate_snapshot,
+Shifts Paid,filtered,True,True,u_count,
+Snapshot Gap,"derived, inherits filter",True,False,,Total Pay Value At Current Rates
+Submitted After Window,not money,False,False,,
+Total Pay,filtered,True,True,u_amount,
+Value At Current Rates,filtered,True,True,u_count,
+Weekend Share,"derived, inherits filter",True,False,,Shifts Paid Weekend Shifts
+Weekend Shifts,filtered,True,True,u_count,
