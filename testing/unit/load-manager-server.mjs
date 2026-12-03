@@ -29,7 +29,7 @@ class GlideDateTimeStub {
   toString() { return '2026-10-01 00:00:00'; }
 }
 
-export function runManagerServer({ input = {}, user = 'manager-1', seed = {} } = {}) {
+export function runManagerServer({ input = {}, user = 'manager-1', seed = {}, options = {} } = {}) {
   const tables = {
     [TABLES.lock]: clone(seed.lock || []),
     [TABLES.sum]:  clone(seed.sum  || []),
@@ -54,7 +54,7 @@ export function runManagerServer({ input = {}, user = 'manager-1', seed = {} } =
     ['ShiftPayEntitlements', 'ShiftPayCalendarRules', 'ShiftPayAggregator', 'ShiftPayMoney'],
     { gs, GlideRecord: fakeGlide(tables), GlideDateTime: GlideDateTimeStub }
   );
-  sandbox.options = {};
+  sandbox.options = options;
   sandbox.input = input;
   sandbox.data = {};
   vm.runInContext(fs.readFileSync(WIDGET, 'utf8'), sandbox, { filename: WIDGET });
