@@ -1,0 +1,6 @@
+u_user,u_period_type,u_year,u_month,u_shift_type,u_count,u_rate_snapshot,u_amount,u_currency
+u-asha,month,2026,8,UK,20,1000,20000,INR
+u-asha,month,2026,8,OC,4,1500,6000,INR
+u-ravi,month,2026,8,UK,10,1000,10000,INR
+u-meera,month,2026,8,L,5,1200,6000,INR
+u-leela,month,2026,8,UK,8,1000,8000,INR

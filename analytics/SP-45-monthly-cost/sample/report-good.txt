@@ -1,0 +1,15 @@
+2026-08 INR: total 50000 over 5 rows
+  by shift type:
+    UK                          38000
+    OC                           6000
+    L                            6000
+  by manager:
+    Leela Rao                   36000
+    Unassigned                  14000
+note: 2026-08 INR: Meera Iyer has no manager, so 6000 is shown under Unassigned
+note: 2026-08 INR: Leela Rao has no manager, so 8000 is shown under Unassigned
+page-missing             Monthly cost by shift type   the template has no page with this name
+page-missing             Monthly cost by manager      the template has no page with this name
+page-missing             Employee month detail        the template has no page with this name
+manager-not-modelled     DimUser[manager]             DimUser[manager] is fetched but no relationship or manager table uses it, so cost cannot be grouped by manager
+findings: 4
