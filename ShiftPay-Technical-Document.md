@@ -243,6 +243,10 @@ Bulk approve and reject iterate the per-row action rather than issuing a single 
 ### 7.5 Queue counts
 
 The stat strip and the status filter are two renderings of one object. The server counts every reportee for the displayed month once, into `data.counts` (`all`, `submitted`, `approved`, `rejected`, `notSubmitted`). The lead tile, *Awaiting action*, reads `counts.submitted` — the number of timesheets a manager can act on — and each status-filter option shows the matching count, so the tile, the filter and the actionable rows in the table reconcile at a glance. The lead tile was once bound to `counts.all`, which reports the size of the team instead; `counts` is display-only, so the fault could never touch data, which is exactly why a unit test (`testing/unit/manager-stat-tiles.test.mjs`) now pins the bindings.
+
+### 7.6 Sorting and paging the queue
+
+Sorting and paging are display concerns and run in `c.recalc`, in this order: filter by status and search, sort, cut into pages, then prune the selection. Sorting reorders every matching row before paging, so page 1 is the top of the whole result; ties keep the server's order. The pay column orders by currency code and then amount and never adds across currencies. The submitted column sorts on the stored GMT timestamp (`submittedRaw`), because the display value follows the user's date format and does not sort. The page size starts from the `default_page_size` option, which the server validates against 10, 25, 50 and 100. Selection is pruned against every matching row, not just the current page, so a pick made on page 1 survives page 2 but never outlives the filter or search that made it visible; *select all on this page* and *select all matching* both draw only from that set.
 ---
 
 ## 8. Pay computation
