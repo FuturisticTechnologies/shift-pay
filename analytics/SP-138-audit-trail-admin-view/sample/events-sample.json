@@ -1,0 +1,17 @@
+{
+  "approvals": [
+    {"id": "APR-001", "kind": "approval", "when": "2026-09-02 10:15:00", "who": "Priya Nair", "user": "Asha Rao", "month": "2026-08", "approver": "Priya Nair"},
+    {"id": "APR-002", "kind": "approval", "when": "2026-09-03 09:40:00", "who": "Priya Nair", "user": "Ben Lee", "month": "2026-08", "approver": "Priya Nair"}
+  ],
+  "rejections": [
+    {"id": "REJ-001", "kind": "rejection", "when": "2026-09-01 16:05:00", "who": "Priya Nair", "user": "Chen Wu", "month": "2026-08", "approver": "Priya Nair", "comment": "Two On call days are missing their approval reference"}
+  ],
+  "corrections": [
+    {"id": "COR-001", "kind": "correction", "when": "2026-09-02 11:30:00", "who": "Priya Nair", "user": "Asha Rao", "date": "2026-08-05", "previous_shift": "Day shift", "new_shift": "On call", "reason": "Covered the on-call rota that day"},
+    {"id": "COR-002", "kind": "correction", "when": "2026-09-02 11:32:00", "who": "Priya Nair", "user": "Asha Rao", "date": "2026-08-06", "previous_shift": "On call", "new_shift": "", "reason": ""}
+  ],
+  "exports": [
+    {"id": "RUN-2026-08", "kind": "export", "when": "2026-09-03 09:00:42", "who": "system", "month": "2026-08", "outcome": "completed_with_exclusions", "target_record": "RITM0010001"},
+    {"id": "RUN-2026-07", "kind": "export", "when": "2026-08-03 09:00:31", "who": "system", "month": "2026-07", "outcome": "failed"}
+  ]
+}
