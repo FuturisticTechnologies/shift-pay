@@ -220,7 +220,7 @@
                   'shift-cell--has-shift':!!cell.shift
                 }"
                 ng-style="cell.shift && {'background-color': c.shiftTypes[cell.shift].colorSoft}"
-                title="{{cell.holiday || ''}}"
+                title="{{cell.corrected ? 'Corrected by your manager' : (cell.holiday || '')}}"
                 ng-disabled="c.locked || (!cell.inMonth)"
                 ng-click="c.onCellClick(cell, $event)"
                 ng-keydown="c.onCellKeydown($event, cell)">
@@ -237,6 +237,14 @@
             <span class="shift-cell__dot"
                   ng-if="!c.bulkMode && cell.hasComment"
                   uib-tooltip="{{cell.comment}}"></span>
+            <!-- manager correction marker -->
+            <span class="shift-cell__corrected"
+                  ng-if="cell.corrected"
+                  role="img"
+                  aria-label="Corrected by your manager"
+                  title="Corrected by your manager">
+              <i class="fa fa-pencil" aria-hidden="true"></i>
+            </span>
           </span>
 
           <span class="shift-cell__holiday" ng-if="cell.holiday">
@@ -277,6 +285,15 @@
                     ng-click="c.closePopover()" aria-label="Close">
               <i class="fa fa-times"></i>
             </button>
+          </div>
+
+          <div class="shift-popover__correction" ng-if="c.correctionByDate[c.openCellKey] as corr">
+            <div class="shift-popover__correction-title">
+              <i class="fa fa-pencil" aria-hidden="true"></i> Corrected by your manager
+            </div>
+            <div><span ng-bind="corr.fromLabel"></span> <i class="fa fa-long-arrow-right" aria-hidden="true"></i> <span ng-bind="corr.toLabel"></span></div>
+            <div ng-if="corr.reason">Reason: <span ng-bind="corr.reason"></span></div>
+            <div class="shift-popover__correction-meta">{{corr.changedBy}}<span ng-if="corr.changedOn"> &middot; {{corr.changedOn}}</span></div>
           </div>
 
           <div class="shift-popover__label">Shift worked</div>
@@ -349,6 +366,25 @@
             </button>
           </div>
         </div>
+      </div>
+
+      <!-- Changes made by the manager this month -->
+      <div class="shift-corrections" ng-if="c.corrections.length">
+        <button type="button" class="shift-corrections__toggle"
+                ng-click="c.correctionsOpen = !c.correctionsOpen"
+                aria-expanded="{{c.correctionsOpen}}"
+                aria-controls="shift-corrections-list">
+          <i class="fa" ng-class="c.correctionsOpen ? 'fa-chevron-down' : 'fa-chevron-right'" aria-hidden="true"></i>
+          Changes by your manager ({{c.corrections.length}})
+        </button>
+        <ul class="shift-corrections__list" id="shift-corrections-list" ng-if="c.correctionsOpen">
+          <li ng-repeat="item in c.corrections track by $index">
+            <strong>{{item.date | date:'d MMM'}}</strong>:
+            {{item.fromLabel}} <i class="fa fa-long-arrow-right" aria-hidden="true"></i> {{item.toLabel}}
+            <div ng-if="item.reason">Reason: {{item.reason}}</div>
+            <div class="shift-corrections__meta">{{item.changedBy}}<span ng-if="item.changedOn"> &middot; {{item.changedOn}}</span></div>
+          </li>
+        </ul>
       </div>
 
       <!-- Bulk action bar -->

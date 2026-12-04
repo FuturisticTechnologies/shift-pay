@@ -24,6 +24,7 @@
   var TABLE_CAT  = options.catalog_table     || 'x_1995110_shift_0_shift_type';
   var TABLE_SUM  = options.summary_table     || 'x_1995110_shift_0_shift_submission_summary';
   var TABLE_ENT  = options.entitlement_table || 'x_1995110_shift_0_shift_co_entitlement';
+  var TABLE_CHG  = options.change_table      || 'x_1995110_shift_0_shift_day_change';
   var HOLIDAY_PROP = 'x_shiftpay.holiday_schedule';
   var USER_ID    = gs.getUserID();
 
@@ -207,6 +208,7 @@
     out.approver       = ts.approver;
     out.actionedOn     = ts.actionedOn;
     out.allowedShifts  = RULES.allowedForMonth(y, m);
+    out.corrections    = readCorrections(y, m);
     out.holidayNames   = RULES.holidayNamesForMonth(y, m);
     // Admin-facing notice only; it never changes what is allowed.
     out.holidayConfigError = RULES.holidayConfigError();
@@ -276,6 +278,38 @@
       weeks.push({ periodStart: weekOrder[i], amounts: MONEY.toList(weekBags[weekOrder[i]], zero) });
     }
     return { month: MONEY.toList(monthBag, zero), weeks: weeks };
+  }
+
+  /**
+   * Corrections a manager made to the signed-in user's own days in the month,
+   * newest first. Read-only; any failure yields an empty list so the calendar
+   * itself still loads.
+   */
+  function readCorrections(y, m) {
+    var list = [];
+    try {
+      var gr = new GlideRecord(TABLE_CHG);
+      if (!gr.isValid()) return list;
+      gr.addQuery('user', USER_ID);
+      gr.addQuery('date', '>=', y + '-' + pad(m + 1) + '-01');
+      gr.addQuery('date', '<=', y + '-' + pad(m + 1) + '-' + pad(daysInMonth(y, m)));
+      gr.orderByDesc('changed_on');
+      gr.query();
+      while (gr.next()) {
+        list.push({
+          date:          gr.getValue('date'),
+          previousShift: gr.getValue('previous_shift') || '',
+          newShift:      gr.getValue('new_shift') || '',
+          reason:        gr.getValue('reason') || '',
+          changedBy:     gr.getDisplayValue('changed_by') || '',
+          changedOn:     gr.getDisplayValue('changed_on') || ''
+        });
+      }
+    } catch (e) {
+      gs.warn('ShiftPay calendar: could not read corrections: ' + e);
+      return [];
+    }
+    return list;
   }
 
   function readMonthEntries(y, m) {
