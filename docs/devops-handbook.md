@@ -96,8 +96,8 @@ a failure rather than a pass.
   `git config core.hooksPath .githooks`. Exceptions go in `tools/lint/allowlist.json`,
   each with a reason.
 - **Unit tests.** `node --test "testing/unit/*.test.mjs"`. Run them after any Script
-  Include change. Some older tests need a stub that is not yet written, so a small known
-  set fails on `main`. Do not add to that set.
+  Include change. On `main` today, 15 tests fail: 13 with `ShiftPayMoney is not defined`
+  and 2 on `cmn_schedule_span`. Do not add to that set.
 - **Acceptance tests.** `testing/run-case.ps1`, described in `testing/README.md`.
 - **Infrastructure.** `terraform fmt`, `validate` and `plan` run on every PR that touches
   `infra/pipeline/`.
