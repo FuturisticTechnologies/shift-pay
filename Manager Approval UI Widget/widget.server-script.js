@@ -75,6 +75,18 @@
     return out;
   })(options.rejection_reasons === undefined ? DEFAULT_REASONS : options.rejection_reasons);
 
+  // Thresholds for the advisory review flags. Each is clamped to a sane range and
+  // falls back to its default when absent or junk, so a bad option can neither
+  // disable the flags by accident nor flag every month.
+  function intOption(name, fallback, min, max) {
+    var n = parseInt(options[name], 10);
+    return (isNaN(n) || n < min || n > max) ? fallback : n;
+  }
+  var FLAG_ONCALL_DAYS    = intOption('variance_oncall_days', 6, 1, 31);
+  var FLAG_COST_PCT       = intOption('variance_cost_pct', 20, 1, 500);
+  var FLAG_BASELINE_MONTHS = intOption('variance_baseline_months', 3, 1, 12);
+  var FLAG_MAX_RUN_DAYS   = intOption('variance_max_run_days', 10, 3, 31);
+
   var USER_ID = gs.getUserID();
 
   // Must match the employee calendar's option of the same name: a correction
@@ -724,6 +736,127 @@
     return map;
   }
 
+  // ───── Review flags (advisory) ────────────────────────────────────────────
+  // Things a manager would otherwise have to spot by eye, each with the evidence
+  // that raised it. They are information only: nothing here is read by approve,
+  // reject or any other write, and a flagged month can be approved as it stands.
+  //
+  // What counts as on-call, and as a day off, comes from the catalogue columns
+  // (allow_weekday / allow_weekend_holiday / day_category), never from a name.
+
+  function shortDate(key) {
+    var MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return parseInt(key.substring(8, 10), 10) + ' ' + MONTH_SHORT[parseInt(key.substring(5, 7), 10) - 1];
+  }
+
+  function dayAfter(key) {
+    var d = new Date(Date.UTC(parseInt(key.substring(0, 4), 10),
+                              parseInt(key.substring(5, 7), 10) - 1,
+                              parseInt(key.substring(8, 10), 10) + 1));
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+
+  // Allowed at weekends/holidays but not on weekdays: that is what makes a shift on-call.
+  function isOnCall(cat) { return !!cat && cat.allow_weekend_holiday && !cat.allow_weekday; }
+
+  // A shift of a type that has since been removed is not known to be a day off,
+  // so it counts as worked rather than quietly breaking a run.
+  function isWorked(cat) { return !cat || cat.day_category !== 'off'; }
+
+  function onCallFlag(keys, days) {
+    var hits = [];
+    for (var i = 0; i < keys.length; i++) {
+      if (isOnCall(catalogById[days[keys[i]].shiftId])) hits.push(keys[i]);
+    }
+    if (hits.length < FLAG_ONCALL_DAYS) return null;
+    var shown = [];
+    for (var j = 0; j < hits.length && j < 8; j++) shown.push(parseInt(hits[j].substring(8, 10), 10));
+    return {
+      kind: 'oncall',
+      title: 'Many on-call days',
+      evidence: hits.length + ' on-call days this month (' + shown.join(', ') +
+                (hits.length > 8 ? ', …' : '') + '). Flagged at ' + FLAG_ONCALL_DAYS + ' or more.'
+    };
+  }
+
+  // The longest unbroken stretch of worked calendar days inside the month. It does
+  // not look across the month boundary: the detail only holds this month's days.
+  function longRunFlag(keys, days) {
+    var best = 0, bestStart = '', bestEnd = '';
+    var len = 0, start = '', prev = '';
+    for (var i = 0; i < keys.length; i++) {
+      var key = keys[i];
+      if (!isWorked(catalogById[days[key].shiftId])) { prev = ''; len = 0; continue; }
+      if (prev && dayAfter(prev) === key) len++;
+      else { len = 1; start = key; }
+      prev = key;
+      if (len > best) { best = len; bestStart = start; bestEnd = key; }
+    }
+    if (best < FLAG_MAX_RUN_DAYS) return null;
+    return {
+      kind: 'run',
+      title: 'Long run without a day off',
+      evidence: best + ' days in a row, ' + shortDate(bestStart) + ' to ' + shortDate(bestEnd) +
+                '. Flagged at ' + FLAG_MAX_RUN_DAYS + ' or more, counted within this month.'
+    };
+  }
+
+  // Cost against the trailing average, by ShiftPayVariance: the same comparison
+  // the payroll variance report makes, on the same snapshotted month rows, with
+  // week rows left out and currencies never added. Pay is withheld from the
+  // browser when show_pay_amounts is off, so this flag does not exist then.
+  function costFlag(userId, y, m) {
+    var curIdx = y * 12 + m;
+    var rows = [];
+    var gr = new GlideRecord(TABLE_SUM);
+    gr.addQuery('u_user', userId);
+    gr.addQuery('u_period_type', 'month');
+    gr.addQuery('u_year', '>=', y - 1);
+    gr.query();
+    while (gr.next()) {
+      var ry = parseInt(gr.getValue('u_year'), 10);
+      var rm = parseInt(gr.getValue('u_month'), 10);          // stored 1-indexed
+      var idx = ry * 12 + (rm - 1);
+      if (idx > curIdx) continue;                              // nothing after the month under review
+      rows.push({ userId: userId, periodType: 'month', year: ry, month: rm,
+                  currency: gr.getValue('u_currency') || '',
+                  amount: parseFloat(gr.getValue('u_amount')) || 0 });
+    }
+    var result = new ShiftPayVariance({
+      baselineMonths: FLAG_BASELINE_MONTHS,
+      threshold:      FLAG_COST_PCT / 100
+    }).compute(rows);
+
+    var parts = [];
+    for (var i = 0; i < result.rows.length; i++) {
+      var r = result.rows[i];
+      if (r.year !== y || r.month !== m + 1 || r.status !== 'increase') continue;
+      parts.push((r.currency ? r.currency + ' ' : '') + Math.round(r.current) + ' against an average of ' +
+                 (r.currency ? r.currency + ' ' : '') + Math.round(r.baseline) +
+                 (r.variancePct === null ? '' : ' (+' + Math.round(r.variancePct * 100) + '%)') +
+                 ' over the ' + r.baselineMonths + ' prior month' + (r.baselineMonths === 1 ? '' : 's'));
+    }
+    if (!parts.length) return null;
+    return {
+      kind: 'cost',
+      title: 'Cost well above the usual',
+      evidence: parts.join('; ') + '. Flagged at +' + FLAG_COST_PCT + '% or more.'
+    };
+  }
+
+  function reviewFlags(userId, y, m, detail) {
+    var days = detail.days || {};
+    var keys = Object.keys(days).sort();
+    var flags = [];
+    var cost = SHOW_PAY ? costFlag(userId, y, m) : null;
+    var oc   = onCallFlag(keys, days);
+    var run  = longRunFlag(keys, days);
+    if (cost) flags.push(cost);
+    if (oc)   flags.push(oc);
+    if (run)  flags.push(run);
+    return flags;
+  }
+
   /**
    * Everything behind the Review button for one reportee-month.
    *
@@ -852,6 +985,9 @@
         changedOn: au.getDisplayValue('changed_on') || ''
       });
     }
+
+    // Advisory only: computed for display and read by nothing that writes.
+    detail.flags = reviewFlags(userId, y, m, detail);
 
     return detail;
   }

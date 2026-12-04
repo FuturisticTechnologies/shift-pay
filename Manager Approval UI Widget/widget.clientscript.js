@@ -532,6 +532,14 @@ api.controller = function ($scope, $element, $timeout) {
     return '○';                              // hollow circle — nothing yet
   };
 
+  // Review flags are advisory. The glyph is decoration; the title and evidence carry the meaning.
+  c.flagGlyph = function (kind) {
+    if (kind === 'cost')   return '₹';
+    if (kind === 'oncall') return '☾';
+    if (kind === 'run')    return '↔';
+    return '!';
+  };
+
   /**
    * One amount in its own currency. A code with no symbol here is printed as
    * the code, and a missing one as a bare number — never as some other currency.
