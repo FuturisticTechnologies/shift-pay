@@ -287,6 +287,8 @@
              ng-if="c.openCellKey && !c.bulkMode"
              ng-style="c.popoverStyle"
              ng-keydown="c.onPopoverKeydown($event)">
+          <!-- Drag handle: shown only in the mobile bottom-sheet layout -->
+          <div class="shift-popover__handle" aria-hidden="true"></div>
           <div class="shift-popover__header">
             <div>
               <div class="shift-popover__weekday">{{c.openDate | date:'EEEE'}}</div>
@@ -461,7 +463,16 @@
     </div>
 
     <!-- Right: this-month + last-month summary -------------------->
-    <aside class="shift-summary">
+    <aside class="shift-summary" ng-class="{'shift-summary--open': c.summaryOpen}">
+      <!-- Phone only: folds the summary and last-month grid away -->
+      <button type="button" class="shift-summary__toggle"
+              aria-controls="shift-summary-body"
+              aria-expanded="{{c.summaryOpen ? 'true' : 'false'}}"
+              ng-click="c.toggleSummary()">
+        <span>Summary &middot; {{c.loggedCount}}/{{c.workingDayCount}} days logged</span>
+        <i class="fa" ng-class="c.summaryOpen ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></i>
+      </button>
+      <div class="shift-summary__body" id="shift-summary-body">
       <div class="shift-summary__kicker">This month</div>
       <div class="shift-summary__month" ng-bind="c.monthLabel"></div>
       <div class="shift-summary__counts">
@@ -541,6 +552,7 @@
         <span ng-bind="c.copyError"></span>
         <button type="button" class="btn btn-link btn-sm shift-retry" ng-if="c.retries.copyError"
                 ng-click="c.retry('copyError')">Retry</button>
+      </div>
       </div>
     </aside>
   </div>

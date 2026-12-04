@@ -16,7 +16,7 @@ them, so a document cannot claim an expected result this file does not contain.
 | Instance | `dev227442.service-now.com` |
 | Portal | `/shiftpay` |
 | Baseline captured | 2026-08-20, direct from instance metadata (re-pointed from `dev307042` that day) |
-| Cases | 40 — **9 automated**, 31 pending |
+| Cases | 41 — **9 automated**, 32 pending |
 
 ---
 
@@ -920,11 +920,28 @@ holds — the snapshot, not today's catalogue rate.
 - `_deriveSemantics` keeps the **last** `consumes_co` row it sees, ordered by name. A second one would silently change which shift the CO rules apply to.
 - Since SP-118, `configError()` names both rows in the calendar banner. This case still asserts the data itself, because a banner only helps once somebody opens the calendar.
 
+### TC-SP-041 — At phone width the day editor is a bottom sheet and the summary folds away
+
+| | |
+|---|---|
+| **Priority** | P3 |
+| **Type** | Positive |
+| **Component** | `.shift-popover`, `.shift-summary__toggle`, `c.changeMonth` swipe, `(max-width: 760px)` |
+| **Evidence** | UI |
+| **Status** | PENDING |
+
+**Expected**
+- At a 375 x 667 viewport, opening a day shows the editor pinned to the bottom edge with a drag handle, and the Save button stays visible when the content is taller than the sheet.
+- Dragging the handle down more than 90px closes the sheet and returns focus to the cell.
+- The summary and last-month grid are collapsed behind a one-line "Summary" header (`aria-expanded="false"`) and open when it is tapped.
+- Every day cell is at least 44px wide and 44px tall; a horizontal swipe over the grid changes the month, a vertical scroll does not.
+- At 1280px none of this applies: the popover is anchored to its cell and the summary is always open.
+
 ---
 
 ## Pending, and why
 
-31 of the 40 cases are written but not executed. None is blocked on tooling:
+32 of the 41 cases are written but not executed. None is blocked on tooling:
 
 | Reason | Cases |
 |---|---|
@@ -932,7 +949,7 @@ holds — the snapshot, not today's catalogue rate.
 | **Mutates the shared catalogue**, which every other case reads | TC-SP-010, 011, 012, 027, 039, 040 |
 | **Writes approval state** that the demo data depends on | TC-SP-022, 023, 028, 032, 034, 036 |
 | **Needs a second login** | TC-SP-038 |
-| **Straightforward, simply not yet written** | TC-SP-013, 014, 015, 017, 019, 021, 024, 026, 033 |
+| **Straightforward, simply not yet written** | TC-SP-013, 014, 015, 017, 019, 021, 024, 026, 033, 041 |
 | **Real finding, no screenshot** — verified, kept out of the automated set because the brief was UI-visible failures | TC-SP-030, 031 |
 
 The nine automated cases were chosen to be read-only or self-reversing, so a
