@@ -16,7 +16,7 @@ them, so a document cannot claim an expected result this file does not contain.
 | Instance | `dev227442.service-now.com` |
 | Portal | `/shiftpay` |
 | Baseline captured | 2026-08-20, direct from instance metadata (re-pointed from `dev307042` that day) |
-| Cases | 44 — **9 automated**, 35 pending |
+| Cases | 45 — **9 automated**, 36 pending |
 
 ---
 
@@ -988,11 +988,28 @@ holds — the snapshot, not today's catalogue rate.
 - The header checkbox selects only the awaiting rows on the current page; *Select all N matching* selects every awaiting row the filter and search match, across pages. A selection made on page 1 survives a visit to page 2 and the bulk bar says how many are on other pages.
 - Narrowing the filter or search drops any selected row that is no longer matching, so a bulk action can never include a row the manager cannot see.
 
+### TC-SP-045 — The manager's view survives a reload and can be shared by link
+
+| | |
+|---|---|
+| **Priority** | P2 |
+| **Type** | Positive |
+| **Component** | `restoreView`, `saveView`, `?month=` `?status=` `?q=` `?review=`, `remember_view` |
+| **Evidence** | UI |
+| **Status** | PENDING |
+
+**Expected**
+- Choosing a month, a status filter and a search term puts `month=YYYY-MM`, `status=` and `q=` in the URL without adding history entries; reloading, or opening the copied URL, shows the same screen. The month in the URL is 1-indexed (`2026-10` is October).
+- Opening a reportee's review adds `review=<sys_id>`; closing it removes it. Opening a link with `review=` shows that drill-in. A `review=` for someone who is not the manager's direct reportee is refused by the server, shows no drill-in and leaves the queue usable.
+- With nothing in the URL, the last month, status and search come back from `localStorage` for that manager only; the open review is never restored from storage. With `remember_view` off nothing is written to or read from `localStorage`, but URL links still work.
+- A malformed value (`month=2026-13`, `status=bogus`, a `review` that is not 32 hex characters) is ignored, not applied.
+- *Reset view* appears only when the view differs from the default, and returns to the current month with no filter, search, sort or review, and clears the saved copy.
+
 ---
 
 ## Pending, and why
 
-35 of the 44 cases are written but not executed. None is blocked on tooling:
+36 of the 45 cases are written but not executed. None is blocked on tooling:
 
 | Reason | Cases |
 |---|---|
@@ -1000,7 +1017,7 @@ holds — the snapshot, not today's catalogue rate.
 | **Mutates the shared catalogue**, which every other case reads | TC-SP-010, 011, 012, 027, 039, 040 |
 | **Writes approval state** that the demo data depends on | TC-SP-022, 023, 028, 032, 034, 036 |
 | **Needs a second login** | TC-SP-038 |
-| **Straightforward, simply not yet written** | TC-SP-013, 014, 015, 017, 019, 021, 024, 026, 033, 041, 042, 043, 044 |
+| **Straightforward, simply not yet written** | TC-SP-013, 014, 015, 017, 019, 021, 024, 026, 033, 041, 042, 043, 044, 045 |
 | **Real finding, no screenshot** — verified, kept out of the automated set because the brief was UI-visible failures | TC-SP-030, 031 |
 
 The nine automated cases were chosen to be read-only or self-reversing, so a

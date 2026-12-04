@@ -103,6 +103,13 @@
         <input type="text" ng-model="c.search" ng-change="c.onFilterChange()"
                placeholder="Search reportee…" aria-label="Search reportee">
       </div>
+      <!-- Only offered when the view differs from the default, so a fresh screen
+           carries no dead control. Clears filters, search, sort, the open review and
+           the saved copy, and returns to the current month. -->
+      <button type="button" class="shift-mgr__resetview"
+              ng-if="c.viewIsCustom()" ng-click="c.resetView()" ng-disabled="c.saving">
+        <i class="fa fa-undo" aria-hidden="true"></i> Reset view
+      </button>
       <span class="shift-mgr__paynote" ng-if="!c.data.showPay">
         <i class="fa fa-eye-slash" aria-hidden="true"></i> Pay amounts hidden
       </span>

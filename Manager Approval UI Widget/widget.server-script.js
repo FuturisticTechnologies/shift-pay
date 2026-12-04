@@ -78,6 +78,9 @@
 
   data.showPay = SHOW_PAY;
   data.pageSizes = PAGE_SIZES;
+  // The signed-in manager's own id: the client keys their saved view on it, so two
+  // managers sharing a browser never inherit each other's filters.
+  data.userId = USER_ID;
   data.defaultPageSize = PAGE_SIZE;
 
   // ── Which month are we showing ───────────────────────────────────────────
