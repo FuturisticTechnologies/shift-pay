@@ -189,7 +189,7 @@ the test pack in track C exists to evidence them. Read before presenting.
 
 | What you'll see | Why |
 |---|---|
-| Manager "Awaiting action" tile shows a count that disagrees with the queue | **Deliberate demo defect.** The tile is bound to the total row count instead of the submitted count. It is display-only and affects no data. This is `TC-SP-009`, and the test pack is built to catch it. |
+| Manager "Awaiting action" tile shows a count that disagrees with the queue | **Fixed in source (`TC-SP-009`, SP-57); still true on an instance running the old Manager Approval widget until it is redeployed.** The tile was bound to the total row count instead of the submitted count. It was display-only and affected no data. |
 | A blocked action appears to succeed on the calendar | **Fixed in source (`TC-SP-004`, SP-164); still true on an instance running the old calendar widget until it is redeployed.** The old widget repainted refusals as success. The stored record was always correct — reload to see it. |
 | A Saturday dropdown offers `L` and `Not Eligible` | **Real bug (`TC-SP-005`)**, a data problem: those two catalogue rows carry `allow_weekend_holiday = true` against the documented rules. Harmless today because both rates are ₹0. |
 
@@ -325,15 +325,15 @@ deliverable.
 
 ### Read this before reacting to a red result
 
-**Two of the nine cases are expected to FAIL. A green run is the broken one.**
-They are `TC-SP-005` and `TC-SP-009`. `TC-SP-004` was a third until SP-164 fixed
-it in source; it passes only once the calendar widget is redeployed, so against
-an instance still on the old widget it fails too.
+**One of the nine cases is expected to FAIL. A green run is the broken one.**
+It is `TC-SP-005`. `TC-SP-004` and `TC-SP-009` were failures too until SP-164 and
+SP-57 fixed them in source; each passes only once its widget is redeployed, so
+against an instance still on the old widgets they fail as well.
 
 A non-zero Playwright exit is therefore a **normal** outcome, and the runner
 carries on by design. Do not "fix" a red case before reading
-`testing/README.md` — `TC-SP-009` in particular exists so the pack can
-demonstrate a failing case, and fixing it silently makes the demo pointless.
+`testing/README.md` — `TC-SP-005` in particular is a real defect, and a
+green run means an assertion has stopped asserting.
 
 Nothing in the pack approves, rejects or corrects a timesheet. Every write goes
 to the signed-in account's own calendar two months ahead and reverses itself, so

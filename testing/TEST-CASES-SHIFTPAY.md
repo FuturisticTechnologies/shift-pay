@@ -119,8 +119,9 @@ that relative assertion with a fixed number.
 > **2026-07 is the demo month, and its mix is load-bearing.** Five reportees
 > submitted against one approved is what keeps `counts.all` (6) different from
 > `counts.submitted` (5). If every reportee were submitted the two would agree,
-> the TC-SP-009 tile would look correct, and that case would pass for the wrong
-> reason. Do not "tidy" July into a uniform state.
+> the TC-SP-009 tile would look correct whichever count it was bound to, and
+> that case could no longer catch the binding going wrong again. Do not "tidy"
+> July into a uniform state.
 
 ### Configuration
 
@@ -629,34 +630,36 @@ control is right.
 **Expected**
 - The rendered names equal `sys_user` where `manager = <me>` and `active = true` — no more, no fewer, and nobody who is not a reportee.
 - A reportee with no timesheet appears as *Not submitted* rather than being dropped from the queue.
-- Each row's status matches that reportee's `monthly_timesheet` row for the displayed month, and the **tab badges** reconcile against the same records.
+- Each row's status matches that reportee's `monthly_timesheet` row for the displayed month, and the **status filter's counts** reconcile against the same records.
 
 **Verify**
 - `cnit get sys_user -Query "manager=<me>^active=true" -Fields user_name,name`
 - `cnit get x_1995110_shift_0_monthly_timesheet -Query "u_year=<y>^u_month=<m+1>" -Fields u_user,status`
 
 **Note**
-- This case asserts the tab badges, not the stat strip. The strip's *Awaiting action* tile is TC-SP-009's subject and is known to be wrong; asserting it here would make two cases fail for one defect.
+- This case asserts the status filter's counts, not the stat strip. The strip's *Awaiting action* tile is TC-SP-009's subject; asserting it here would make one defect fail two cases.
 
-### TC-SP-009 — The "Awaiting action" count contradicts the queue beneath it
+### TC-SP-009 — The "Awaiting action" count agrees with the queue beneath it
 
 | | |
 |---|---|
 | **Priority** | P2 |
-| **Type** | Negative |
+| **Type** | Positive |
 | **Component** | `.shift-mgr__stat--lead` binding in `widget.template.html` |
 | **Evidence** | UI+record |
 | **Status** | AUTOMATED |
 
 **Steps**
 - Open the manager queue on a month where the reportees' statuses differ.
-- Read the *Awaiting action* stat tile, the *Awaiting me* tab badge, and the rows.
+- Read the *Awaiting action* stat tile, the *Awaiting action* count in the status filter, and the rows.
 
 **Expected**
-- *Awaiting action* equals the number of reportees whose timesheet status is `submitted` for the displayed month — the same number the *Awaiting me* tab badge shows.
+- *Awaiting action* equals the number of reportees whose timesheet status is `submitted` for the displayed month — the same number the status filter shows beside *Awaiting action*, and the number of actionable rows in the table below.
+- The *Approved* and *Rejected* tiles equal the number of reportees with that status, and each matches its status-filter option.
 
-**Actual**
-- The tile shows the count of `submitted` timesheets, matching the *Awaiting me* tab badge and the number of actionable rows in the table below.
+**Fix status**
+- Was a defect: the tile was bound to `c.data.counts.all`, so it reported the size of the team rather than the size of the queue. Fixed in source by SP-57; SP-177 added the counts to the status filter and `testing/unit/manager-stat-tiles.test.mjs`, which pins the bindings offline.
+- An instance still running the widget from before SP-57 fails this case, correctly, until the Manager Approval widget is redeployed. Against a redeployed widget it is an expected **pass**.
 
 **Why it matters**
 - The manager's queue must reconcile at a glance. The stat strip must reflect the action items in the table below, not the total number of reportees in the team.

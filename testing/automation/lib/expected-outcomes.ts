@@ -1,11 +1,11 @@
 /**
  * What each automated case is *supposed* to do.
  *
- * Six of the nine pass. Three fail, and they are meant to: two are real
- * defects the client has not asked us to fix yet, one is a deliberate demo
- * defect. A fully green run is therefore not good news — it means an
- * assertion stopped asserting, which is the failure mode a test pack cannot
- * detect about itself.
+ * Seven of the nine pass. The two recorded as failing are meant to: TC-SP-005 is
+ * a real defect the client has not asked us to fix yet, and TC-SP-004 is still
+ * listed as failing below. A fully green run is therefore not good news — it
+ * means an assertion stopped asserting, which is the failure mode a test pack
+ * cannot detect about itself.
  *
  * This module is the machine-readable half of the table in testing/README.md.
  * The prose there explains *why* each of the three fails; this exists so a run
@@ -44,11 +44,10 @@ export const EXPECTED: Record<string, Expectation> = {
   'TC-SP-006': { outcome: 'pass' },
   'TC-SP-007': { outcome: 'pass' },
   'TC-SP-008': { outcome: 'pass' },
-  'TC-SP-009': {
-    outcome: 'fail',
-    because: 'the "Awaiting action" tile contradicts the queue — a deliberate demo defect',
-    ticket: 'SP-59',
-  },
+  // Was a deliberate demo defect (tile bound to counts.all). Fixed in source by
+  // SP-57; SP-177 reconciled the pack. Passes against a redeployed Manager
+  // Approval widget, fails against one still carrying the old binding.
+  'TC-SP-009': { outcome: 'pass' },
 };
 
 export interface Deviation {

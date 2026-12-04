@@ -31,11 +31,13 @@
 
     <div class="shift-mgr__headeractions" ng-if="c.data.canManage">
       <select class="shift-mgr__select" ng-model="c.statusFilter" ng-change="c.recalc()">
-        <option value="all">All statuses</option>
-        <option value="submitted">Awaiting action</option>
-        <option value="approved">Approved</option>
-        <option value="rejected">Rejected</option>
-        <option value="notSubmitted">Not submitted</option>
+        <!-- Each count is the same data.counts value the stat strip shows, so the
+             filter and the tile beside it cannot disagree. -->
+        <option value="all">All statuses ({{c.data.counts.all}})</option>
+        <option value="submitted">Awaiting action ({{c.data.counts.submitted}})</option>
+        <option value="approved">Approved ({{c.data.counts.approved}})</option>
+        <option value="rejected">Rejected ({{c.data.counts.rejected}})</option>
+        <option value="notSubmitted">Not submitted ({{c.data.counts.notSubmitted}})</option>
       </select>
     </div>
   </div>
