@@ -16,7 +16,7 @@ them, so a document cannot claim an expected result this file does not contain.
 | Instance | `dev227442.service-now.com` |
 | Portal | `/shiftpay` |
 | Baseline captured | 2026-08-20, direct from instance metadata (re-pointed from `dev307042` that day) |
-| Cases | 45 — **9 automated**, 36 pending |
+| Cases | 46 — **9 automated**, 37 pending |
 
 ---
 
@@ -1005,11 +1005,27 @@ holds — the snapshot, not today's catalogue rate.
 - A malformed value (`month=2026-13`, `status=bogus`, a `review` that is not 32 hex characters) is ignored, not applied.
 - *Reset view* appears only when the view differs from the default, and returns to the current month with no filter, search, sort or review, and clears the saved copy.
 
+### TC-SP-046 — Manager dialogs trap focus, close on Escape and return focus; list shortcuts work
+
+| | |
+|---|---|
+| **Priority** | P2 |
+| **Type** | Positive |
+| **Component** | `c.onKeydown`, `trapTab`, `closeTopDialog`, `restoreFocus`, `role="dialog"` |
+| **Evidence** | UI |
+| **Status** | PENDING |
+
+**Expected**
+- Opening the review panel, single reject, bulk reject or a day correction moves focus inside it (a reason box first where there is one). Tab and Shift+Tab wrap inside the dialog and never reach the queue behind it.
+- Escape closes only the topmost dialog — a correction over the review panel closes the correction and leaves the panel — and does nothing while a request is in flight.
+- Closing returns focus to the control that opened it; if that control has gone (the list reloaded), focus lands on the same person's row.
+- With a row focused, J and K move down and up the list, A approves it and R opens the reject dialog; / focuses search; ? opens and closes the shortcut list. None of these fire while typing in a box, with Ctrl/Alt/Cmd held, or with a dialog open, and A and R do nothing until a row has been moved to.
+
 ---
 
 ## Pending, and why
 
-36 of the 45 cases are written but not executed. None is blocked on tooling:
+37 of the 46 cases are written but not executed. None is blocked on tooling:
 
 | Reason | Cases |
 |---|---|
@@ -1017,7 +1033,7 @@ holds — the snapshot, not today's catalogue rate.
 | **Mutates the shared catalogue**, which every other case reads | TC-SP-010, 011, 012, 027, 039, 040 |
 | **Writes approval state** that the demo data depends on | TC-SP-022, 023, 028, 032, 034, 036 |
 | **Needs a second login** | TC-SP-038 |
-| **Straightforward, simply not yet written** | TC-SP-013, 014, 015, 017, 019, 021, 024, 026, 033, 041, 042, 043, 044, 045 |
+| **Straightforward, simply not yet written** | TC-SP-013, 014, 015, 017, 019, 021, 024, 026, 033, 041, 042, 043, 044, 045, 046 |
 | **Real finding, no screenshot** — verified, kept out of the automated set because the brief was UI-visible failures | TC-SP-030, 031 |
 
 The nine automated cases were chosen to be read-only or self-reversing, so a

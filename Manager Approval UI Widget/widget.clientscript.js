@@ -1,4 +1,4 @@
-api.controller = function ($scope) {
+api.controller = function ($scope, $element, $timeout) {
   /**
    * Team Timesheet Approvals — Client Script
    * ========================================
@@ -624,6 +624,173 @@ api.controller = function ($scope) {
     return (neg ? '-' : '') + rest + ',' + last3;
   }
 
+
+  // ───── Dialogs: focus trap, Escape, focus return ──────────────────────────
+  // The review panel, single reject, bulk reject and correction dialogs are all
+  // ng-if'd elements with role="dialog", appended in that order, so the last one
+  // in the DOM is the one on top. One helper serves all four, rather than four
+  // copies that drift.
+  var rootEl = $element[0];
+  var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), ' +
+                  'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  function topDialog() {
+    var all = rootEl.querySelectorAll('[role="dialog"]');
+    return all.length ? all[all.length - 1] : null;
+  }
+
+  function focusablesIn(el) {
+    return Array.prototype.filter.call(el.querySelectorAll(FOCUSABLE), function (n) {
+      return n.offsetParent !== null;
+    });
+  }
+
+  // Tab wraps inside the dialog instead of walking out into the page behind it.
+  function trapTab(e, dlg) {
+    var list = focusablesIn(dlg);
+    if (!list.length) { e.preventDefault(); dlg.focus(); return; }
+    var first = list[0], last = list[list.length - 1], active = document.activeElement;
+    if (!dlg.contains(active)) { e.preventDefault(); first.focus(); }
+    else if (e.shiftKey && (active === first || active === dlg)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+  }
+
+  // Closes only the dialog on top. Priority mirrors the DOM order above.
+  function closeTopDialog() {
+    if (c.correcting)          { c.cancelCorrect(); return true; }
+    if (c.bulkRejecting)       { c.cancelBulkReject(); return true; }
+    if (c.rejecting)           { c.cancelReject(); return true; }
+    if (c.data && c.data.detail) { c.closeDetail(); return true; }
+    return false;
+  }
+
+  // ───── List shortcuts ─────────────────────────────────────────────────────
+  // J / K move between rows, A approves and R rejects the focused row, / jumps
+  // to search, ? shows the list. They are plain letters, so they are ignored
+  // while typing, with a modifier held, and whenever a dialog is open. A and R
+  // act only on a row the manager has deliberately moved to: there is no
+  // "current row" to approve by accident from a fresh page.
+  c.helpOpen = false;
+  c.toggleHelp = function () { c.helpOpen = !c.helpOpen; };
+
+  function isTyping(t) {
+    if (!t) return false;
+    var tag = (t.tagName || '').toLowerCase();
+    return tag === 'input' || tag === 'textarea' || tag === 'select' || !!t.isContentEditable;
+  }
+
+  function focusedRowEl() {
+    var a = document.activeElement;
+    return a && a.closest ? a.closest('tbody tr[data-user]') : null;
+  }
+
+  function moveRow(delta) {
+    var list = rootEl.querySelectorAll('tbody tr[data-user]');
+    if (!list.length) return;
+    var cur = focusedRowEl(), idx = -1;
+    for (var i = 0; i < list.length; i++) if (list[i] === cur) idx = i;
+    var next = idx === -1 ? (delta > 0 ? 0 : list.length - 1)
+                          : Math.max(0, Math.min(list.length - 1, idx + delta));
+    list[next].focus();
+    if (list[next].scrollIntoView) list[next].scrollIntoView({ block: 'nearest' });
+  }
+
+  function focusedRow() {
+    var el = focusedRowEl();
+    if (!el) return null;
+    var id = el.getAttribute('data-user'), rows = c.pageRows || [];
+    for (var i = 0; i < rows.length; i++) if (rows[i].userId === id) return rows[i];
+    return null;
+  }
+
+  c.onKeydown = function (e) {
+    var dlg = topDialog();
+    if (dlg) {
+      if (e.key === 'Escape') {
+        // Esc closes the dialog, never the page behind it, and never while a write
+        // is in flight (the dialog would vanish under a request still deciding).
+        e.preventDefault();
+        if (!c.saving) closeTopDialog();
+      } else if (e.key === 'Tab') {
+        trapTab(e, dlg);
+      }
+      return;
+    }
+    if (e.key === 'Escape' && c.helpOpen) { c.helpOpen = false; return; }
+    if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
+
+    var row;
+    switch (e.key) {
+      case 'j': e.preventDefault(); moveRow(1);  break;
+      case 'k': e.preventDefault(); moveRow(-1); break;
+      case 'a':
+        row = focusedRow();
+        if (row && row.canAction && !c.saving) { e.preventDefault(); c.approve(row); }
+        break;
+      case 'r':
+        row = focusedRow();
+        if (row && row.canAction && !c.saving) { e.preventDefault(); c.openReject(row); }
+        break;
+      case '/':
+        var box = rootEl.querySelector('.shift-mgr__search input');
+        if (box) { e.preventDefault(); box.focus(); }
+        break;
+      case '?':
+        e.preventDefault();
+        c.helpOpen = !c.helpOpen;
+        break;
+    }
+  };
+
+  // Focus goes into a dialog when it opens and back to what opened it when it
+  // closes. The invoker is remembered as it was at the moment of the click: a
+  // Review button is disabled while its request runs, and the row itself can be
+  // re-rendered by the reload, so the row id is kept as a fallback target.
+  var lastFocused = null;
+  var returnStack = [];
+
+  rootEl.addEventListener('focusin', function (e) { lastFocused = e.target; });
+  $scope.$on('$destroy', function () { returnStack = []; lastFocused = null; });
+
+  function rowIdOf(el) {
+    var tr = el && el.closest ? el.closest('tr[data-user]') : null;
+    return tr ? tr.getAttribute('data-user') : '';
+  }
+
+  function openDialogCount() {
+    return (c.data && c.data.detail ? 1 : 0) + (c.rejecting ? 1 : 0) +
+           (c.bulkRejecting ? 1 : 0) + (c.correcting ? 1 : 0);
+  }
+
+  function focusIntoDialog() {
+    var dlg = topDialog();
+    if (!dlg) return;
+    // a text box first (reject / correct reasons), otherwise the first control
+    var target = dlg.querySelector('textarea, input:not([type="checkbox"])') || focusablesIn(dlg)[0];
+    if (!target) { dlg.setAttribute('tabindex', '-1'); target = dlg; }
+    target.focus();
+  }
+
+  function restoreFocus(entry) {
+    if (!entry) return;
+    var el = entry.el;
+    if (el && document.body.contains(el) && !el.disabled) { el.focus(); return; }
+    var row = entry.rowId ? rootEl.querySelector('tr[data-user="' + entry.rowId + '"]') : null;
+    if (row) { row.focus(); return; }
+    rootEl.focus();
+  }
+
+  $scope.$watch(openDialogCount, function (now, before) {
+    if (now === before) return;
+    var popped = null, i;
+    for (i = before; i < now; i++) returnStack.push({ el: lastFocused, rowId: rowIdOf(lastFocused) });
+    for (i = now; i < before; i++) popped = returnStack.pop();
+    // wait a tick so the dialog (or the row) is in the DOM before focusing
+    $timeout(function () {
+      if (now > before) focusIntoDialog();
+      else restoreFocus(popped);
+    }, 0);
+  });
 
   // ───── Saved and shareable view ───────────────────────────────────────────
   // The month, status filter, search text and open review live in the URL query

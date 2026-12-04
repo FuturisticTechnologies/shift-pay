@@ -253,6 +253,12 @@ Sorting and paging are display concerns and run in `c.recalc`, in this order: fi
 The manager's month, status filter, search text and open review are written to the URL query string (`month=YYYY-MM`, 1-indexed; `status=`; `q=`; `review=<reportee sys_id>`) with `replaceState`, so stepping through the queue does not fill the back button. On load the URL wins; if it names no part of the view, the month, status and search come back from `localStorage`, keyed on the manager's own id so two managers on one browser never share a view. The `remember_view` option switches the `localStorage` half off for shared machines; URL links always work. The open review is deliberately never stored, because reopening last week's drill-in on every visit would be a surprise, whereas a link that points at one is intent.
 
 Everything read back is validated before use. A `review` link is only a request: it goes through `loadDetail`, where `assertReportee` re-checks the target against the manager hierarchy, so a hand-edited link to someone else's reportee is refused with no detail returned (`testing/unit/manager-review-link.test.mjs`).
+
+### 7.8 Dialogs and keyboard shortcuts
+
+The review panel, single reject, bulk reject and day-correction dialogs share one helper rather than four copies. Each is a `role="dialog"` with `aria-modal` and a label, appended in that order, so the last in the DOM is the one on top (`testing/unit/manager-dialog-semantics.test.mjs` pins this, and keeps the shortcut list from claiming the role). The helper traps Tab inside the top dialog, closes only that dialog on Escape (and not while a request is in flight), moves focus in when one opens, and restores it when one closes. The invoker is remembered at the moment of the click, because a Review button is disabled while its request runs and the reload can re-render the row; the row's id is kept as a fallback target.
+
+List shortcuts are plain letters — J/K move, A approves and R rejects the focused row, / jumps to search, ? lists them. They stand down while typing, with a modifier held and whenever a dialog is open, and A and R act only on a row the manager has deliberately moved to, so there is no "current row" to approve by accident from a fresh page.
 ---
 
 ## 8. Pay computation
