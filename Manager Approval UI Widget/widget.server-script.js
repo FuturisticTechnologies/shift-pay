@@ -54,6 +54,27 @@
   var PAGE_SIZE  = parseInt(options.default_page_size, 10);
   if (PAGE_SIZES.indexOf(PAGE_SIZE) === -1) PAGE_SIZE = 25;
 
+  // manager_comment is String(1000). The platform truncates silently past that, so
+  // the limit is stated and enforced here; the dialogs' counters read the same
+  // number from data.commentMax rather than repeating it.
+  var COMMENT_MAX = 1000;
+
+  // Quick reasons for the reject dialogs, from a '|'-separated option. Cleaned
+  // here, not trusted: blanks and duplicates dropped, each capped, at most ten.
+  // Same default as option-schema.json: an option never saved reads as undefined,
+  // and an empty string is a deliberate "no quick reasons".
+  var DEFAULT_REASONS = 'Missing on-call dates|Wrong shift on holiday|Weekdays not fully logged|Leave days need a comment';
+  var REASON_MAX_LEN = 200, REASON_MAX_COUNT = 10;
+  var REJECTION_REASONS = (function (raw) {
+    var out = [], seen = {};
+    var parts = ('' + (raw === undefined || raw === null ? '' : raw)).split('|');
+    for (var i = 0; i < parts.length && out.length < REASON_MAX_COUNT; i++) {
+      var t = parts[i].replace(/^\s+|\s+$/g, '').substring(0, REASON_MAX_LEN);
+      if (t && !seen[t.toLowerCase()]) { seen[t.toLowerCase()] = true; out.push(t); }
+    }
+    return out;
+  })(options.rejection_reasons === undefined ? DEFAULT_REASONS : options.rejection_reasons);
+
   var USER_ID = gs.getUserID();
 
   // Must match the employee calendar's option of the same name: a correction
@@ -78,6 +99,8 @@
 
   data.showPay = SHOW_PAY;
   data.pageSizes = PAGE_SIZES;
+  data.commentMax = COMMENT_MAX;
+  data.rejectionReasons = REJECTION_REASONS;
   // The signed-in manager's own id: the client keys their saved view on it, so two
   // managers sharing a browser never inherit each other's filters.
   data.userId = USER_ID;
@@ -170,8 +193,9 @@
     else if (action === 'reject') {
       // A reason is the entire point of a rejection — the employee has to know
       // what to fix. Enforced here, not only in the dialog.
-      if (!trim(inp.comment)) {
-        fail('A reason is required to reject a timesheet.');
+      var rReasonErr = reasonError(inp.comment);
+      if (rReasonErr) {
+        fail(rReasonErr);
         return;
       }
       var rErr = actionOne(inp.userId, data.year, data.month, 'rejected', trim(inp.comment));
@@ -182,8 +206,9 @@
       var isReject = action === 'bulkReject';
       var bComment = trim(inp.comment);
       // One comment, applied to every rejected timesheet — FR-M7.
-      if (isReject && !bComment) {
-        fail('A reason is required to reject a timesheet.');
+      var bReasonErr = isReject ? reasonError(inp.comment) : '';
+      if (bReasonErr) {
+        fail(bReasonErr);
         return;
       }
       var ids = inp.userIds || [];
@@ -1013,6 +1038,20 @@
     var names = ['January', 'February', 'March', 'April', 'May', 'June',
                  'July', 'August', 'September', 'October', 'November', 'December'];
     return names[m] + ' ' + y;
+  }
+
+  /**
+   * Why a rejection reason is not acceptable, or '' when it is. Blank and
+   * whitespace-only are refused, and so is anything past the column's length,
+   * which the platform would otherwise truncate without a word.
+   */
+  function reasonError(raw) {
+    var t = trim(raw);
+    if (!t) return 'A reason is required to reject a timesheet.';
+    if (t.length > COMMENT_MAX) {
+      return 'The reason is too long (' + t.length + ' of ' + COMMENT_MAX + ' characters).';
+    }
+    return '';
   }
 
   function trim(s) {

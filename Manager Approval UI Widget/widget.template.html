@@ -537,15 +537,29 @@
       <label class="shift-mgr__label" for="shift-mgr-reason">
         Reason <span class="shift-mgr__req">required</span>
       </label>
+      <div class="shift-mgr__quick" ng-if="c.data.rejectionReasons.length" role="group" aria-label="Quick reasons">
+        <span class="shift-mgr__quicklabel">Quick reasons</span>
+        <button type="button" class="shift-mgr__quickbtn"
+                ng-repeat="r in c.data.rejectionReasons track by $index"
+                ng-click="c.useReason('single', r)" ng-bind="r"></button>
+      </div>
       <textarea id="shift-mgr-reason" class="shift-mgr__textarea"
                 ng-class="{'shift-mgr__textarea--err': c.rejectError}"
                 ng-model="c.rejectComment"
                 ng-change="c.rejectError = ''"
+                maxlength="{{c.reasonMax()}}"
+                aria-describedby="shift-mgr-reason-help shift-mgr-reason-count"
                 rows="3"
                 placeholder="Tell them what to fix…"></textarea>
-      <div class="shift-mgr__helper" ng-class="{'shift-mgr__helper--err': c.rejectError}">
-        <span ng-if="!c.rejectError">Sent to the employee and stored on the record.</span>
-        <span ng-if="c.rejectError">{{c.rejectError}}</span>
+      <div class="shift-mgr__helper shift-mgr__helper--count" ng-class="{'shift-mgr__helper--err': c.rejectError}">
+        <span id="shift-mgr-reason-help" role="alert">
+          <span ng-if="!c.rejectError">Sent to the employee and stored on the record.</span>
+          <span ng-if="c.rejectError">{{c.rejectError}}</span>
+        </span>
+        <span id="shift-mgr-reason-count" class="shift-mgr__count"
+              ng-class="{'shift-mgr__count--near': c.reasonNearLimit(c.rejectComment)}">
+          {{c.reasonLength(c.rejectComment)}} / {{c.reasonMax()}}
+        </span>
       </div>
       <div class="shift-mgr__note">
         <i class="fa fa-reply" aria-hidden="true"></i>
@@ -556,7 +570,7 @@
       <button type="button" class="shift-mgr__btn" ng-click="c.cancelReject()">Cancel</button>
       <button type="button" class="shift-mgr__btn shift-mgr__btn--danger"
               ng-click="c.confirmReject()"
-              ng-disabled="c.saving || !c.rejectComment.trim()">
+              ng-disabled="c.saving">
         Reject timesheet
       </button>
     </div>
@@ -582,15 +596,29 @@
       <label class="shift-mgr__label" for="shift-mgr-bulkreason">
         Reason <span class="shift-mgr__req">required</span>
       </label>
+      <div class="shift-mgr__quick" ng-if="c.data.rejectionReasons.length" role="group" aria-label="Quick reasons">
+        <span class="shift-mgr__quicklabel">Quick reasons</span>
+        <button type="button" class="shift-mgr__quickbtn"
+                ng-repeat="r in c.data.rejectionReasons track by $index"
+                ng-click="c.useReason('bulk', r)" ng-bind="r"></button>
+      </div>
       <textarea id="shift-mgr-bulkreason" class="shift-mgr__textarea"
                 ng-class="{'shift-mgr__textarea--err': c.bulkError}"
                 ng-model="c.bulkComment"
                 ng-change="c.bulkError = ''"
+                maxlength="{{c.reasonMax()}}"
+                aria-describedby="shift-mgr-bulkreason-help shift-mgr-bulkreason-count"
                 rows="3"
                 placeholder="Tell them what to fix…"></textarea>
-      <div class="shift-mgr__helper" ng-class="{'shift-mgr__helper--err': c.bulkError}">
-        <span ng-if="!c.bulkError">Written to each rejected timesheet.</span>
-        <span ng-if="c.bulkError">{{c.bulkError}}</span>
+      <div class="shift-mgr__helper shift-mgr__helper--count" ng-class="{'shift-mgr__helper--err': c.bulkError}">
+        <span id="shift-mgr-bulkreason-help" role="alert">
+          <span ng-if="!c.bulkError">Written to each rejected timesheet.</span>
+          <span ng-if="c.bulkError">{{c.bulkError}}</span>
+        </span>
+        <span id="shift-mgr-bulkreason-count" class="shift-mgr__count"
+              ng-class="{'shift-mgr__count--near': c.reasonNearLimit(c.bulkComment)}">
+          {{c.reasonLength(c.bulkComment)}} / {{c.reasonMax()}}
+        </span>
       </div>
       <div class="shift-mgr__note">
         <i class="fa fa-reply" aria-hidden="true"></i>
@@ -602,7 +630,7 @@
       <button type="button" class="shift-mgr__btn" ng-click="c.cancelBulkReject()">Cancel</button>
       <button type="button" class="shift-mgr__btn shift-mgr__btn--danger"
               ng-click="c.confirmBulkReject()"
-              ng-disabled="c.saving || !c.bulkComment.trim()">
+              ng-disabled="c.saving">
         Reject {{c.selectedCount()}} timesheet<span ng-if="c.selectedCount() !== 1">s</span>
       </button>
     </div>

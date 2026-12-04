@@ -30,6 +30,14 @@
     "section": "Behaviour"
   },
   {
+    "name": "rejection_reasons",
+    "label": "Quick rejection reasons",
+    "type": "string",
+    "default": "Missing on-call dates|Wrong shift on holiday|Weekdays not fully logged|Leave days need a comment",
+    "hint": "Separate reasons with a vertical bar (|). Each appears as a button in the reject dialogs and fills the reason box, where the manager can still edit it before sending. At most 10 reasons of up to 200 characters; blanks and duplicates are dropped. Leave empty for no quick reasons.",
+    "section": "Behaviour"
+  },
+  {
     "name": "remember_view",
     "label": "Remember each manager's view",
     "type": "boolean",
