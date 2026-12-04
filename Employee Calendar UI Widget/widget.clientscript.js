@@ -96,10 +96,13 @@ api.controller = function ($scope, $element, $timeout) {
   //                            oc_role, allow_weekday, allow_weekend_holiday, day_category}]
   //   data.allowedShifts    { 'YYYY-MM-DD': [sys_id, ...] }
   //   data.configError      string — non-empty when the catalogue is misconfigured
+  //   data.holidayNames     { 'YYYY-MM-DD': 'Diwali' } for the displayed month
+  //   data.holidayConfigError string — why no holidays are known ('' when fine)
   //   data.lastMonthYear, data.lastMonthMonth, data.lastMonthEntries, data.lastMonthSubmitted
   function patchMapsFromData() {
     c.entries       = c.data.entries       || {};
     c.allowedShifts = c.data.allowedShifts || {};
+    c.holidayNames  = c.data.holidayNames  || {};
     c.comments      = c.data.comments      || {};
   }
 
@@ -110,6 +113,7 @@ api.controller = function ($scope, $element, $timeout) {
   c.year          = c.data.year;
   c.month         = c.data.month;
   c.allowedShifts = c.data.allowedShifts || {};
+  c.holidayNames  = c.data.holidayNames  || {};
   applyApprovalState(c.data);
 
   // ───── UI state ───────────────────────────────────────────────────────────
@@ -303,8 +307,8 @@ api.controller = function ($scope, $element, $timeout) {
   c.onCellClick = function (cell, $event) {
     if (!cell.inMonth || c.locked) return;
     if (c.bulkMode) {
-      // weekends excluded from bulk selection
-      if (cell.weekend) return;
+      // days with no bulk-applicable shift are excluded from bulk selection
+      if (!cell.bulkOk) return;
       if ($event.shiftKey && c.lastSelectedKey) {
         var startKey = c.lastSelectedKey;
         var endKey = cell.key;
@@ -313,7 +317,7 @@ api.controller = function ($scope, $element, $timeout) {
           startKey = endKey;
           endKey = tmp;
         }
-        c.workingDayKeys.forEach(function (k) {
+        c.bulkDayKeys.forEach(function (k) {
           if (k >= startKey && k <= endKey) {
             c.selected[k] = true;
           }
@@ -563,11 +567,8 @@ api.controller = function ($scope, $element, $timeout) {
     });
   };
 
-  c.selectAllWeekdays = function () {
-    c.workingDayKeys.forEach(function (k) {
-      var cell = c.cellByKey[k];
-      if (cell) c.selected[k] = true;
-    });
+  c.selectAllEligible = function () {
+    c.bulkDayKeys.forEach(function (k) { c.selected[k] = true; });
     c.recalc();
   };
 
@@ -855,9 +856,25 @@ api.controller = function ($scope, $element, $timeout) {
     // lookup helpers
     c.cellByKey = {};
     c.workingDayKeys = [];
+    c.bulkDayKeys = [];
     cells.forEach(function (cell) {
       c.cellByKey[cell.key] = cell;
       if (cell.inMonth && !cell.weekend) c.workingDayKeys.push(cell.key);
+      if (cell.bulkOk) c.bulkDayKeys.push(cell.key);
+    });
+  }
+
+  // A day may join a bulk selection only when the server allows it at least one
+  // shift that bulk can apply. grants_co / consumes_co are refused by bulkSave
+  // while CO entitlement is on, so they do not count. Mirrors the server rule;
+  // the server still enforces it.
+  function bulkEligible(key) {
+    var allowed = c.allowedShifts[key];
+    if (!allowed) return false;
+    var coOn = optionOn('enable_co_entitlement');
+    return allowed.some(function (id) {
+      var t = c.shiftTypes[id];
+      return !!t && !(coOn && t.ocRole !== 'none');
     });
   }
 
@@ -872,6 +889,8 @@ api.controller = function ($scope, $element, $timeout) {
       day:        date.getDate(),
       inMonth:    inMonth,
       weekend:    weekend,
+      holiday:    inMonth ? (c.holidayNames[key] || null) : null,
+      bulkOk:     inMonth && bulkEligible(key),
       isToday:    key === c.data.todayKey,
       future:     inMonth && key > c.data.todayKey,
       shift:      c.entries[key]  || null,

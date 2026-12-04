@@ -72,6 +72,12 @@
     <span>Shift catalogue is misconfigured — contact an administrator. ({{c.data.configError}})</span>
   </div>
 
+  <!-- Holiday schedule misconfiguration (admin-facing, never blocks) -->
+  <div class="shift-widget__configerror" ng-if="c.data.holidayConfigError" role="alert">
+    <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>
+    <span>Holiday schedule is not configured — no date is treated as a holiday. ({{c.data.holidayConfigError}})</span>
+  </div>
+
   <!-- Approval outcome banner ==================================== -->
   <!-- Rejected: the month is editable again and the reason is the whole point,
        so it is announced assertively and carries the manager's words verbatim. -->
@@ -128,6 +134,17 @@
                   uib-tooltip="{{c.rateText(t)}}"
                   tooltip-placement="right"
                   tooltip-append-to-body="true"></span>
+          </div>
+        </div>
+        <div>
+          <div class="shift-legend-panel__heading">Days</div>
+          <div class="shift-legend-panel__row">
+            <span class="shift-legend-panel__chip shift-legend-panel__chip--holiday" aria-hidden="true"><i class="fa fa-star"></i></span>
+            <span>Holiday (name shown on the day)</span>
+          </div>
+          <div class="shift-legend-panel__row">
+            <span class="shift-legend-panel__chip shift-legend-panel__chip--weekend" aria-hidden="true"></span>
+            <span>Weekend</span>
           </div>
         </div>
       </div>
@@ -195,6 +212,7 @@
                 ng-class="{
                   'shift-cell--outside':  !cell.inMonth,
                   'shift-cell--weekend':  cell.weekend,
+                  'shift-cell--holiday':  !!cell.holiday,
                   'shift-cell--future':   cell.future,
                   'shift-cell--today':    cell.isToday,
                   'shift-cell--selected': c.selected[cell.key],
@@ -202,6 +220,7 @@
                   'shift-cell--has-shift':!!cell.shift
                 }"
                 ng-style="cell.shift && {'background-color': c.shiftTypes[cell.shift].colorSoft}"
+                title="{{cell.holiday || ''}}"
                 ng-disabled="c.locked || (!cell.inMonth)"
                 ng-click="c.onCellClick(cell, $event)"
                 ng-keydown="c.onCellKeydown($event, cell)">
@@ -210,7 +229,7 @@
             <span class="shift-cell__date" ng-bind="cell.day"></span>
             <!-- checkbox in bulk mode -->
             <span class="shift-cell__check"
-                  ng-if="c.bulkMode && cell.inMonth && !cell.weekend"
+                  ng-if="c.bulkMode && cell.bulkOk"
                   ng-class="{'shift-cell__check--on': c.selected[cell.key]}">
               <i class="fa fa-check" ng-if="c.selected[cell.key]"></i>
             </span>
@@ -218,6 +237,11 @@
             <span class="shift-cell__dot"
                   ng-if="!c.bulkMode && cell.hasComment"
                   uib-tooltip="{{cell.comment}}"></span>
+          </span>
+
+          <span class="shift-cell__holiday" ng-if="cell.holiday">
+            <i class="fa fa-star" aria-hidden="true"></i>
+            <span class="shift-cell__holiday-name" ng-bind="cell.holiday"></span>
           </span>
 
           <span class="shift-cell__chip"
@@ -245,6 +269,9 @@
             <div>
               <div class="shift-popover__weekday">{{c.openDate | date:'EEEE'}}</div>
               <div class="shift-popover__date">{{c.openDate | date:'d MMMM yyyy'}}</div>
+              <div class="shift-popover__holiday" ng-if="c.holidayNames[c.openCellKey]">
+                <i class="fa fa-star" aria-hidden="true"></i> {{c.holidayNames[c.openCellKey]}}
+              </div>
             </div>
             <button type="button" class="shift-popover__close"
                     ng-click="c.closePopover()" aria-label="Close">
@@ -330,9 +357,9 @@
           <span class="shift-bulkbar__badge" ng-bind="c.selectionCount"></span>
           <span ng-bind="c.selectionCount === 1 ? 'day selected' : 'days selected'"></span>
           <button type="button" class="shift-bulkbar__link"
-                  ng-click="c.selectAllWeekdays()"
-                  ng-disabled="c.selectionCount === c.workingDayCount">
-            Select all weekdays
+                  ng-click="c.selectAllEligible()"
+                  ng-disabled="c.selectionCount === c.bulkDayKeys.length">
+            Select all eligible days
           </button>
         </div>
         <div class="shift-bulkbar__right">

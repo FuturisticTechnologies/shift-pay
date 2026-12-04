@@ -408,6 +408,43 @@
 .shift-cell--weekend:not(.shift-cell--has-shift) {
   opacity: 0.55;
 }
+/* Holiday: a dashed amber edge plus a star and the name, so it never relies on colour alone. */
+.shift-cell--holiday:not(.shift-cell--outside) {
+  border: 1.5px dashed #B45309;
+}
+.shift-cell--holiday .shift-cell__date {
+  color: #B45309;
+}
+.shift-cell--holiday.shift-cell--weekend:not(.shift-cell--has-shift) {
+  opacity: 1;
+}
+.shift-cell__holiday {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  font-size: 10px;
+  line-height: 1.2;
+  color: #92400E;
+}
+.shift-cell__holiday-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shift-popover__holiday {
+  font-size: 12px;
+  font-weight: 600;
+  color: #92400E;
+}
+.shift-legend-panel__chip--holiday {
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1.5px dashed #B45309;
+}
+.shift-legend-panel__chip--weekend {
+  background: #E5E7EB;
+}
 .shift-cell--today {
   border: 1.5px solid var(--shift-text);
 }
