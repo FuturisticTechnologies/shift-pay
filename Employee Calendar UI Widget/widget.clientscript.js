@@ -1316,6 +1316,69 @@ api.controller = function ($scope, $element, $timeout) {
     c.popoverStyle = { left: left + 'px', top: top + 'px' };
   }
 
+  // ───── Print and download "my month" ───────────────────────────────────────
+  // Everything here is built from data already in the client, so a copy of what
+  // was submitted costs no extra server round trip.
+
+  c.printMonth = function () { window.print(); };
+
+  // Pay appears in the copy only when the server sent it (show_pay_amounts) AND
+  // export_show_pay is not switched off. The second flag can only hide more.
+  c.exportShowsPay = function () {
+    return optionOn('export_show_pay') && !!c.pay;
+  };
+
+  var STATUS_LABELS = { submitted: 'Submitted - awaiting approval', approved: 'Approved', rejected: 'Sent back' };
+
+  function csvStatus() {
+    if (c.status) return STATUS_LABELS[c.status] || c.status;
+    return c.locked ? 'Submitted - awaiting approval' : 'Not submitted';
+  }
+
+  // Quote every field. A value that begins with = + - @ would be run as a formula
+  // by a spreadsheet, and the comment column is free text the employee typed, so
+  // those get a leading apostrophe.
+  function csvField(v) {
+    var s = v === null || v === undefined ? '' : String(v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+
+  c.buildCsv = function () {
+    var withPay = c.exportShowsPay();
+    var head = ['Date', 'Day', 'Shift', 'Comment', 'Month status', 'Approver', 'Actioned on'];
+    if (withPay) head.push('Rate', 'Currency');
+    var rows = [head];
+    c.cells.filter(function (x) { return x.inMonth; })
+      .map(function (x) { return x.key; })
+      .forEach(function (key) {
+        var cell = c.cellByKey[key];
+        var t = c.entries[key] && c.shiftTypes[c.entries[key]];
+        if (!t && !c.comments[key]) return;   // only days that have something to report
+        var row = [key, WEEKDAY_NAMES[cell.date.getDay()], t ? t.label : '', c.comments[key] || '',
+                   csvStatus(), c.wasApproved ? c.approver : '', c.wasApproved ? c.actionedOn : ''];
+        if (withPay) row.push(t && t.rate !== null ? t.rate : '', t ? t.currency : '');
+        rows.push(row);
+      });
+    // CRLF line ends and a BOM so Excel opens the file as UTF-8
+    return '\ufeff' + rows.map(function (r) { return r.map(csvField).join(','); }).join('\r\n') + '\r\n';
+  };
+
+  c.downloadCsv = function () {
+    var name = 'my-shifts-' + c.year + '-' + (c.month < 9 ? '0' : '') + (c.month + 1) + '.csv';
+    var blob = new Blob([c.buildCsv()], { type: 'text/csv;charset=utf-8' });
+    if (window.navigator.msSaveOrOpenBlob) { window.navigator.msSaveOrOpenBlob(blob, name); return; }
+    var url = window.URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    // revoke after the click has been handled
+    $timeout(function () { window.URL.revokeObjectURL(url); }, 1000);
+  };
+
   // ───── Mobile: collapsible summary, swipe between months ────────────────────
   // On a phone the summary and last-month grid sit under the calendar and make
   // the page long, so they fold away behind a one-line header.

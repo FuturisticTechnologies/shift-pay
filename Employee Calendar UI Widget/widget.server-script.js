@@ -67,6 +67,9 @@
   // Fail loudly, not silently: a catalogue that cannot drive the rules says so.
   data.configError    = RULES.configError();
 
+  // Shown on the printed copy of the month; display name only, nothing else about the user.
+  data.userName       = (typeof gs.getUserDisplayName === 'function') ? (gs.getUserDisplayName() || '') : '';
+
   // ── Determine which month we are showing ─────────────────────────────────
   var now = new GlideDateTime();
   var nowYear  = parseInt(now.getYearLocalTime(),  10);

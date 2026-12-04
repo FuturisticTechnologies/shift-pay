@@ -1319,6 +1319,84 @@
 }
 
 /* =========================================================
+   Print — one page: who, month, status, the grid and the counts
+   Top-level @media, like the others. Screen-only chrome is hidden; chip and tint
+   colours are forced on because browsers drop backgrounds when printing, and the
+   shift chips are the only thing in the grid that says what was worked.
+   ========================================================= */
+.shift-print-head {
+  display: none;
+}
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+
+  .shift-print-head {
+    display: block;
+    padding: 0 0 8px;
+    font-size: 12px;
+  }
+  .shift-print-head__title {
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .shift-print-head__status {
+    font-weight: 600;
+  }
+
+  .shift-noprint,
+  .shift-widget__header,
+  .shift-widget__legend,
+  .shift-widget__busy,
+  .shift-widget__sessionerror,
+  .shift-banner,
+  .shift-co,
+  .shift-bulkbar,
+  .shift-popover,
+  .shift-popover-backdrop,
+  .shift-monthpicker,
+  .shift-toast-region,
+  .shift-confirm,
+  .shift-widget__footer,
+  .shift-summary__toggle,
+  .shift-summary__copy,
+  .shift-summary__copyerror,
+  .shift-corrections {
+    display: none !important;
+  }
+
+  .shift-widget {
+    border: 0;
+    max-width: none;
+  }
+  .shift-widget__body {
+    display: block;
+    padding: 0;
+  }
+  /* the folded-away mobile summary must still print */
+  .shift-summary__body {
+    display: block !important;
+  }
+  .shift-cal__grid {
+    gap: 3px;
+  }
+  .shift-cell {
+    height: 64px;
+    break-inside: avoid;
+  }
+  .shift-cell,
+  .shift-cell__chip,
+  .shift-mini-cell,
+  .shift-legend-panel__chip {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .shift-summary {
+    margin-top: 10px;
+    break-inside: avoid;
+  }
+}
+
+/* =========================================================
    Animations (top-level — never nested)
    Prefixed with `shift` to avoid colliding with portal-wide keyframes.
    ========================================================= */

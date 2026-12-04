@@ -16,7 +16,7 @@ them, so a document cannot claim an expected result this file does not contain.
 | Instance | `dev227442.service-now.com` |
 | Portal | `/shiftpay` |
 | Baseline captured | 2026-08-20, direct from instance metadata (re-pointed from `dev307042` that day) |
-| Cases | 42 — **9 automated**, 33 pending |
+| Cases | 43 — **9 automated**, 34 pending |
 
 ---
 
@@ -953,11 +953,27 @@ holds — the snapshot, not today's catalogue rate.
 - Opening the page with `?month=2026-09` shows September 2026, and the URL follows every month change without adding browser history entries. A `?month` outside the bounds, or malformed, is ignored.
 - With both options blank navigation is unbounded.
 
+### TC-SP-043 — Print and download a copy of the month
+
+| | |
+|---|---|
+| **Priority** | P3 |
+| **Type** | Positive |
+| **Component** | `c.buildCsv`, `c.downloadCsv`, `@media print`, `export_show_pay` |
+| **Evidence** | UI |
+| **Status** | PENDING |
+
+**Expected**
+- *CSV* downloads `my-shifts-YYYY-MM.csv` with one row per day that has a shift or a comment, showing date, weekday, shift name, comment and the month's status; once approved it also carries the approver and actioned date.
+- A comment that starts with `=`, `+`, `-` or `@` is written with a leading apostrophe so a spreadsheet does not run it.
+- The print preview is one page: a header with the user, month and approval status, the grid with its chip colours, and the counts. Buttons, legend, bulk bar, popover and footer are absent.
+- With `show_pay_amounts` off neither copy contains any money; with it on, setting `export_show_pay` to false removes pay from both copies but not from the screen.
+
 ---
 
 ## Pending, and why
 
-33 of the 42 cases are written but not executed. None is blocked on tooling:
+34 of the 43 cases are written but not executed. None is blocked on tooling:
 
 | Reason | Cases |
 |---|---|
@@ -965,7 +981,7 @@ holds — the snapshot, not today's catalogue rate.
 | **Mutates the shared catalogue**, which every other case reads | TC-SP-010, 011, 012, 027, 039, 040 |
 | **Writes approval state** that the demo data depends on | TC-SP-022, 023, 028, 032, 034, 036 |
 | **Needs a second login** | TC-SP-038 |
-| **Straightforward, simply not yet written** | TC-SP-013, 014, 015, 017, 019, 021, 024, 026, 033, 041, 042 |
+| **Straightforward, simply not yet written** | TC-SP-013, 014, 015, 017, 019, 021, 024, 026, 033, 041, 042, 043 |
 | **Real finding, no screenshot** — verified, kept out of the automated set because the brief was UI-visible failures | TC-SP-030, 031 |
 
 The nine automated cases were chosen to be read-only or self-reversing, so a
