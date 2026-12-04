@@ -865,6 +865,45 @@
   font-size: 11px;
   color: rgba(255, 255, 255, 0.6);
 }
+.shift-bulkbar { flex-wrap: wrap; }
+.shift-bulkbar__days {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.shift-bulkbar__chip {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #fff;
+  border-radius: var(--shift-radius-pill);
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  &:hover:not(:disabled) { background: rgba(255, 255, 255, 0.22); }
+  &:disabled { opacity: 0.35; cursor: not-allowed; }
+}
+.shift-bulkbar__link:focus-visible,
+.shift-bulkbar__chip:focus-visible,
+.shift-bulkbar__pill:focus-visible,
+.shift-bulkbar__cancel:focus-visible {
+  outline: 2px solid #93C5FD;
+  outline-offset: 2px;
+}
+/* Visually hidden, still read by assistive tech */
+.shift-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 .shift-bulkbar__pill {
   padding: 5px 9px;
   border-radius: var(--shift-radius-pill);

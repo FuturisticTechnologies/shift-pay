@@ -304,28 +304,36 @@ api.controller = function ($scope, $element, $timeout) {
     });
   }
 
+  // ───── Bulk selection helpers ─────────────────────────────────────────────
+  // Every helper works only on c.bulkDayKeys, so a day the server would refuse
+  // can never be swept in by a range, a weekday chip or an invert.
+
+  function toggleKey(key) {
+    if (c.selected[key]) delete c.selected[key];
+    else c.selected[key] = true;
+    c.lastSelectedKey = key;
+  }
+
+  // Adds every eligible day between two keys (either order). Lexical compare is
+  // safe on YYYY-MM-DD.
+  function selectRange(fromKey, toKey) {
+    var lo = fromKey < toKey ? fromKey : toKey;
+    var hi = fromKey < toKey ? toKey : fromKey;
+    c.bulkDayKeys.forEach(function (k) {
+      if (k >= lo && k <= hi) c.selected[k] = true;
+    });
+    c.lastSelectedKey = toKey;
+  }
+
   c.onCellClick = function (cell, $event) {
     if (!cell.inMonth || c.locked) return;
     if (c.bulkMode) {
       // days with no bulk-applicable shift are excluded from bulk selection
       if (!cell.bulkOk) return;
       if ($event.shiftKey && c.lastSelectedKey) {
-        var startKey = c.lastSelectedKey;
-        var endKey = cell.key;
-        if (startKey > endKey) {
-          var tmp = startKey;
-          startKey = endKey;
-          endKey = tmp;
-        }
-        c.bulkDayKeys.forEach(function (k) {
-          if (k >= startKey && k <= endKey) {
-            c.selected[k] = true;
-          }
-        });
+        selectRange(c.lastSelectedKey, cell.key);
       } else {
-        c.selected[cell.key] = !c.selected[cell.key];
-        if (!c.selected[cell.key]) delete c.selected[cell.key];
-        c.lastSelectedKey = cell.key;
+        toggleKey(cell.key);
       }
       c.recalc();
       return;
@@ -572,6 +580,45 @@ api.controller = function ($scope, $element, $timeout) {
     c.recalc();
   };
 
+  // Weekday chips: Mon-Fri. Weekend/holiday on-call days are still reachable
+  // through click or range, they just have no chip of their own.
+  c.weekdayChips = [
+    { dow: 1, label: 'Mon' }, { dow: 2, label: 'Tue' }, { dow: 3, label: 'Wed' },
+    { dow: 4, label: 'Thu' }, { dow: 5, label: 'Fri' }
+  ];
+
+  // Adds every eligible day that falls on the given weekday ("every Monday").
+  c.selectWeekday = function (dow) {
+    c.bulkDayKeys.forEach(function (k) {
+      if (c.cellByKey[k].date.getDay() === dow) c.selected[k] = true;
+    });
+    c.recalc();
+  };
+
+  c.weekdayAvailable = function (dow) {
+    return c.bulkDayKeys.some(function (k) { return c.cellByKey[k].date.getDay() === dow; });
+  };
+
+  // Replaces the selection with eligible days that have nothing logged yet.
+  c.selectUnlogged = function () {
+    c.selected = {};
+    c.bulkDayKeys.forEach(function (k) { if (!c.entries[k]) c.selected[k] = true; });
+    c.recalc();
+  };
+
+  c.invertSelection = function () {
+    var next = {};
+    c.bulkDayKeys.forEach(function (k) { if (!c.selected[k]) next[k] = true; });
+    c.selected = next;
+    c.recalc();
+  };
+
+  c.clearSelection = function () {
+    c.selected = {};
+    c.lastSelectedKey = null;
+    c.recalc();
+  };
+
   /**
    * Offer last month's pattern as a starting point.
    *
@@ -711,6 +758,15 @@ api.controller = function ($scope, $element, $timeout) {
           if (nextCell.inMonth) {
               var el = $element[0].querySelector('.shift-cell[data-idx="' + newIdx + '"]');
               if (el) el.focus();
+              // Shift+Arrow extends the selection from the anchor, the same as
+              // shift-click. The anchor stays put so the range can keep growing.
+              if (c.bulkMode && $event.shiftKey && !c.locked) {
+                var anchor = c.lastSelectedKey || cell.key;
+                if (cell.bulkOk) c.selected[cell.key] = true;
+                selectRange(anchor, nextCell.key);
+                c.lastSelectedKey = anchor;
+                c.recalc();
+              }
           }
       }
     }
@@ -749,6 +805,10 @@ api.controller = function ($scope, $element, $timeout) {
     // 2. selection count
     c.selectionCount = 0;
     for (var k in c.selected) if (c.selected[k]) c.selectionCount++;
+    // read out by the aria-live region in the bulk bar
+    c.selectionAnnounce = c.selectionCount === 0
+      ? 'No days selected'
+      : c.selectionCount + (c.selectionCount === 1 ? ' day' : ' days') + ' selected of ' + c.bulkDayKeys.length + ' eligible';
 
     // 3. summary counts — current month (in-month weekdays only)
     c.currentMonthCounts = {};
@@ -767,12 +827,18 @@ api.controller = function ($scope, $element, $timeout) {
     }
 
     // 5. bulk allowed list — intersection of allowed shifts across all selected days
+    //    grants_co / consumes_co never appear here while CO entitlement is on —
+    //    bulkSave refuses them (blocksBulk), so offering them only invites an error.
     var selectedDates = [];
     for (var sk in c.selected) if (c.selected[sk]) selectedDates.push(sk);
+    var coOn = optionOn('enable_co_entitlement');
+    var bulkable = c.shiftTypeList.filter(function (t) {
+      return !(coOn && t.ocRole !== 'none');
+    });
     if (selectedDates.length === 0) {
-      c.bulkAllowedList = c.shiftTypeList;
+      c.bulkAllowedList = bulkable;
     } else {
-      c.bulkAllowedList = c.shiftTypeList.filter(function (t) {
+      c.bulkAllowedList = bulkable.filter(function (t) {
         return selectedDates.every(function (d) { return c.isAllowed(t.key, d); });
       });
     }
