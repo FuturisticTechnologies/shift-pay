@@ -293,10 +293,42 @@ api.controller = function ($scope, $element, $timeout) {
     c.recalc();
   };
 
+  // ───── Month navigation ────────────────────────────────────────────────────
+  // A month is compared as year*12+month so the bounds are one number each.
+  // earliest_month / latest_month are 'YYYY-MM' strings; blank means no limit.
+  function monthIdx(y, m) { return y * 12 + m; }
+
+  function parseMonthOption(name) {
+    var m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String((c.options && c.options[name]) || '').trim());
+    return m ? monthIdx(Number(m[1]), Number(m[2]) - 1) : null;
+  }
+
+  c.minMonthIdx = parseMonthOption('earliest_month');
+  c.maxMonthIdx = parseMonthOption('latest_month');
+
+  c.monthInRange = function (y, m) {
+    var i = monthIdx(y, m);
+    return (c.minMonthIdx === null || i >= c.minMonthIdx) &&
+           (c.maxMonthIdx === null || i <= c.maxMonthIdx);
+  };
+
+  // Navigation is off while any request is in flight: a second click would fire a
+  // second loadMonth, and the two responses could land in either order.
+  c.navBusy = function () { return !!c.saving; };
+
+  c.canStep = function (delta) {
+    var i = monthIdx(c.year, c.month) + delta;
+    return !c.navBusy() && c.monthInRange(Math.floor(i / 12), ((i % 12) + 12) % 12);
+  };
+
   c.changeMonth = function (delta) {
-    var y = c.year, m = c.month + delta;
-    if (m < 0)  { m = 11; y--; }
-    if (m > 11) { m = 0;  y++; }
+    var i = monthIdx(c.year, c.month) + delta;
+    c.goToMonth(Math.floor(i / 12), ((i % 12) + 12) % 12);
+  };
+
+  c.goToMonth = function (y, m) {
+    if (c.navBusy() || !c.monthInRange(y, m)) return;
+    if (y === c.year && m === c.month) return;
     c.dismissToast();
     c.openCellKey = null;
     c.selected = {};
@@ -307,7 +339,37 @@ api.controller = function ($scope, $element, $timeout) {
     loadMonth(y, m);
   };
 
+  // True from the moment a month is requested until its response (or failure)
+  // lands; drives the skeleton grid. Cleared by the watch below because call()
+  // already clears c.saving on every outcome.
+  c.loadingMonth = false;
+  $scope.$watch(function () { return c.saving; }, function (busy) {
+    if (!busy) c.loadingMonth = false;
+  });
+
+  // ?month=YYYY-MM is read once at boot and rewritten after every successful
+  // load, so a copied URL opens the same month. replaceState, not pushState:
+  // stepping through months should not fill the back button.
+  var MONTH_PARAM = 'month';
+
+  function monthFromUrl() {
+    try {
+      var v = new URLSearchParams(window.location.search).get(MONTH_PARAM);
+      var m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(v || '');
+      return m ? { y: Number(m[1]), m: Number(m[2]) - 1 } : null;
+    } catch (e) { return null; }
+  }
+
+  function syncUrl() {
+    try {
+      var p = new URLSearchParams(window.location.search);
+      p.set(MONTH_PARAM, c.year + '-' + (c.month < 9 ? '0' : '') + (c.month + 1));
+      window.history.replaceState(null, '', window.location.pathname + '?' + p.toString() + window.location.hash);
+    } catch (e) { /* history API blocked (sandboxed frame): the URL just stays as it was */ }
+  }
+
   function loadMonth(y, m) {
+    c.loadingMonth = true;
     call('loadError', { action: 'loadMonth', year: y, month: m }, function () { loadMonth(y, m); }, function (r) {
       c.saving       = false;
       c.data         = r.data;
@@ -320,8 +382,47 @@ api.controller = function ($scope, $element, $timeout) {
       buildShiftTypes(r.data.shiftCatalogue);
       patchMapsFromData();
       c.refresh();
+      syncUrl();
     });
   }
+
+  c.isCurrentMonth = function () {
+    var t = c.data && c.data.todayKey;
+    return !!t && Number(t.slice(0, 4)) === c.year && Number(t.slice(5, 7)) - 1 === c.month;
+  };
+
+  // "Today" uses the server's date, not the browser clock, so it agrees with the
+  // submission window and the highlighted cell.
+  c.goToday = function () {
+    var t = c.data.todayKey;
+    c.pickerOpen = false;
+    c.goToMonth(Number(t.slice(0, 4)), Number(t.slice(5, 7)) - 1);
+  };
+
+  // Month / year picker: a year stepper over twelve month buttons.
+  c.pickerOpen = false;
+  c.pickerYear = c.year;
+  c.shortMonths = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  c.togglePicker = function () {
+    if (c.navBusy()) return;
+    c.pickerOpen = !c.pickerOpen;
+    c.pickerYear = c.year;
+  };
+
+  c.stepPickerYear = function (delta) {
+    var y = c.pickerYear + delta;
+    // allow the step only if some month of that year is reachable
+    var any = false;
+    for (var m = 0; m < 12; m++) if (c.monthInRange(y, m)) any = true;
+    if (any) c.pickerYear = y;
+  };
+
+  c.pickMonth = function (m) {
+    if (!c.monthInRange(c.pickerYear, m)) return;
+    c.pickerOpen = false;
+    c.goToMonth(c.pickerYear, m);
+  };
 
   // ───── Bulk selection helpers ─────────────────────────────────────────────
   // Every helper works only on c.bulkDayKeys, so a day the server would refuse
@@ -849,6 +950,7 @@ api.controller = function ($scope, $element, $timeout) {
   c.onKeydown = function ($event) {
     if ($event.key === 'Escape') {
       if (c.dropdownOpen)      { c.dropdownOpen = false; }
+      else if (c.pickerOpen)   { c.pickerOpen = false; }
       else if (c.legendOpen)   { c.legendOpen = false; }
       else if (c.bulkMode)     { c.exitBulk(); }
       else if (c.openCellKey)  { c.closePopover(); }
@@ -1296,6 +1398,15 @@ api.controller = function ($scope, $element, $timeout) {
 
   // ───── Boot ───────────────────────────────────────────────────────────────
   c.refresh();
+
+  // A deep link asks for a month other than the one the server rendered. Bounds
+  // still apply, so a link cannot reach past earliest_month / latest_month.
+  var linked = monthFromUrl();
+  if (linked && c.monthInRange(linked.y, linked.m) && (linked.y !== c.year || linked.m !== c.month)) {
+    $timeout(function () { c.goToMonth(linked.y, linked.m); });
+  } else {
+    syncUrl();
+  }
 
   // Focus the widget root so Esc keybinding works without an extra click
   $timeout(function () { $element[0].focus(); });
