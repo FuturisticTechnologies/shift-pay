@@ -128,7 +128,7 @@
           <div class="shift-legend-panel__row"
                ng-repeat="t in group.items track by t.key">
             <span class="shift-legend-panel__chip"
-                  ng-style="{'background-color': t.color, 'color': '#fff'}"
+                  ng-style="{'background-color': t.color, 'color': t.textColor}"
                   ng-bind="t.short"></span>
             <span ng-bind="t.label"
                   uib-tooltip="{{c.rateText(t)}}"
@@ -198,17 +198,25 @@
     <!-- Calendar --------------------------------------------------->
     <div class="shift-widget__cal">
 
-      <div class="shift-cal__weekheader">
+      <div class="shift-cal__weekheader" aria-hidden="true">
         <div ng-repeat="d in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']"
              ng-class="{'shift-cal__weekheader--weekend': $index >= 5}"
              ng-bind="d"></div>
       </div>
 
-      <div class="shift-cal__grid">
+      <div class="shift-cal__gridwrap">
+      <div class="shift-cal__grid" role="grid"
+           aria-label="{{c.monthLabel}} shift calendar"
+           ng-attr-aria-multiselectable="{{c.bulkMode ? 'true' : undefined}}">
+       <div class="shift-cal__row" role="row"
+            ng-repeat="week in c.weeks track by $index">
         <button type="button"
                 class="shift-cell"
+                role="gridcell"
                 data-idx="{{cell.idx}}"
-                ng-repeat="cell in c.cells track by cell.idx"
+                aria-label="{{c.cellLabel(cell)}}"
+                tabindex="{{c.focusIdx === cell.idx ? 0 : -1}}"
+                ng-repeat="cell in week track by cell.idx"
                 ng-class="{
                   'shift-cell--outside':  !cell.inMonth,
                   'shift-cell--weekend':  cell.weekend,
@@ -221,7 +229,7 @@
                 }"
                 ng-style="cell.shift && {'background-color': c.shiftTypes[cell.shift].colorSoft}"
                 title="{{cell.corrected ? 'Corrected by your manager' : (cell.holiday || '')}}"
-                ng-attr-aria-pressed="{{c.bulkMode && cell.bulkOk ? (c.selected[cell.key] ? 'true' : 'false') : undefined}}"
+                ng-attr-aria-selected="{{c.bulkMode && cell.bulkOk ? (c.selected[cell.key] ? 'true' : 'false') : undefined}}"
                 ng-disabled="c.locked || (!cell.inMonth)"
                 ng-click="c.onCellClick(cell, $event)"
                 ng-keydown="c.onCellKeydown($event, cell)">
@@ -255,7 +263,7 @@
 
           <span class="shift-cell__chip"
                 ng-if="cell.shift"
-                ng-style="{'background-color': c.shiftTypes[cell.shift].color}">
+                ng-style="{'background-color': c.shiftTypes[cell.shift].color, 'color': c.shiftTypes[cell.shift].textColor}">
             <span ng-bind="c.shiftTypes[cell.shift].short"></span>
           </span>
 
@@ -264,6 +272,8 @@
             Tap to log
           </span>
         </button>
+       </div>
+      </div>
 
         <!-- Mobile backdrop — tapping it closes the popover (CSS hides it on desktop) -->
         <div class="shift-popover-backdrop"
@@ -272,19 +282,22 @@
 
         <!-- Popover (positioned by client script) -->
         <div class="shift-popover"
+             role="dialog" aria-modal="true"
+             aria-labelledby="shift-popover-title"
              ng-if="c.openCellKey && !c.bulkMode"
-             ng-style="c.popoverStyle">
+             ng-style="c.popoverStyle"
+             ng-keydown="c.onPopoverKeydown($event)">
           <div class="shift-popover__header">
             <div>
               <div class="shift-popover__weekday">{{c.openDate | date:'EEEE'}}</div>
-              <div class="shift-popover__date">{{c.openDate | date:'d MMMM yyyy'}}</div>
+              <div class="shift-popover__date" id="shift-popover-title">{{c.openDate | date:'d MMMM yyyy'}}</div>
               <div class="shift-popover__holiday" ng-if="c.holidayNames[c.openCellKey]">
                 <i class="fa fa-star" aria-hidden="true"></i> {{c.holidayNames[c.openCellKey]}}
               </div>
             </div>
             <button type="button" class="shift-popover__close"
-                    ng-click="c.closePopover()" aria-label="Close">
-              <i class="fa fa-times"></i>
+                    ng-click="c.closePopover()" aria-label="Close shift editor">
+              <i class="fa fa-times" aria-hidden="true"></i>
             </button>
           </div>
 
@@ -305,7 +318,7 @@
                     ng-click="c.dropdownOpen = !c.dropdownOpen">
               <span ng-if="c.draftShift" class="shift-dropdown__selected">
                 <span class="shift-dropdown__chip"
-                      ng-style="{'background-color': c.shiftTypes[c.draftShift].color}"
+                      ng-style="{'background-color': c.shiftTypes[c.draftShift].color, 'color': c.shiftTypes[c.draftShift].textColor}"
                       ng-bind="c.shiftTypes[c.draftShift].short"></span>
                 <span class="shift-dropdown__selected-label"
                       ng-bind="c.shiftTypes[c.draftShift].label"></span>
@@ -325,7 +338,7 @@
                                   ? {'background-color': t.colorSoft} : null"
                         ng-click="c.selectDropdownShift(t.key)">
                   <span class="shift-dropdown__item-chip"
-                        ng-style="{'background-color': t.color}"
+                        ng-style="{'background-color': t.color, 'color': t.textColor}"
                         ng-bind="t.short"></span>
                   <span class="shift-dropdown__item-label" ng-bind="t.label"></span>
                 </button>
@@ -337,7 +350,7 @@
             <span ng-if="ent.consumedOn">Uses the CO earned on {{ent.earningDate}}.</span>
             <span ng-if="!ent.consumedOn">Will use the CO earned on {{ent.earningDate}} (use by {{ent.windowEnd}}).</span>
           </div>
-          <div class="shift-popover__error" ng-if="c.saveError">
+          <div class="shift-popover__error" role="alert" ng-if="c.saveError">
             <span ng-bind="c.saveError"></span>
             <button type="button" class="btn btn-link btn-sm shift-retry" ng-if="c.retries.saveError"
                     ng-click="c.retry('saveError')">Retry</button>
@@ -429,7 +442,7 @@
           <button type="button"
                   class="shift-bulkbar__pill"
                   ng-repeat="t in c.bulkAllowedList track by t.key"
-                  ng-style="{'background-color': t.color}"
+                  ng-style="{'background-color': t.color, 'color': t.textColor}"
                   ng-disabled="c.selectionCount === 0 || c.saving"
                   ng-click="c.bulkApply(t.key)"
                   ng-bind="t.short"></button>
@@ -439,7 +452,7 @@
           <button type="button" class="shift-bulkbar__cancel"
                   ng-click="c.exitBulk()">Cancel</button>
         </div>
-        <div class="shift-bulkbar__error" ng-if="c.bulkError">
+        <div class="shift-bulkbar__error" role="alert" ng-if="c.bulkError">
           <span ng-bind="c.bulkError"></span>
           <button type="button" class="btn btn-link btn-sm shift-retry" ng-if="c.retries.bulkError"
                   ng-click="c.retry('bulkError')">Retry</button>
@@ -497,7 +510,7 @@
           <div ng-repeat="cell in c.lastMonthCells track by $index"
                class="shift-mini-cell"
                ng-class="{'shift-mini-cell--empty': !cell.inMonth}"
-               ng-style="cell.shift && {'background-color': c.shiftTypes[cell.shift].color, color: '#fff'}"
+               ng-style="cell.shift && {'background-color': c.shiftTypes[cell.shift].color, color: c.shiftTypes[cell.shift].textColor}"
                ng-bind="cell.inMonth ? cell.day : ''"></div>
         </div>
       </div>
@@ -607,6 +620,9 @@
   </div>
 
   <!-- Toast with undo ============================================= -->
+  <!-- Result announcements (save, clear, submit, errors) for screen readers -->
+  <div class="shift-sr-only" role="status" aria-live="polite" aria-atomic="true" ng-bind="c.announcement"></div>
+
   <div class="shift-toast-region" aria-live="polite" aria-atomic="true">
     <div class="shift-toast" ng-if="c.toast">
       <span class="shift-toast__msg" ng-bind="c.toastError || c.toast.message"></span>

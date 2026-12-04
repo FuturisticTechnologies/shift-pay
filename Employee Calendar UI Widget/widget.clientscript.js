@@ -29,6 +29,24 @@ api.controller = function ($scope, $element, $timeout) {
     return 'rgb(' + r + ',' + g + ',' + b + ')';
   }
 
+  // WCAG relative luminance of a #rrggbb colour (0 black – 1 white).
+  function luminance(hex) {
+    var m = /^#?([0-9a-fA-F]{6})$/.exec(hex || '');
+    if (!m) return 0;
+    var n = parseInt(m[1], 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(function (v) {
+      v = v / 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    }).reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+  }
+
+  // White text, unless the chip colour is light enough that dark text reads
+  // better. 0.179 is the point where white and near-black have equal contrast.
+  // color_hex is free data, so a pale catalogue colour must not give unreadable chips.
+  function chipTextColor(hex) {
+    return luminance(hex) > 0.179 ? '#111827' : '#FFFFFF';
+  }
+
   function buildShiftTypes(catalogue) {
     if (!catalogue || !catalogue.length) return;
     c.shiftTypes    = {};
@@ -45,6 +63,7 @@ api.controller = function ($scope, $element, $timeout) {
         currency:  row.currency || '',
         color:     color,
         colorSoft: softTint(color, 0.88),
+        textColor: chipTextColor(color),
         group:     row.day_category || 'other',
         ocRole:    row.oc_role || 'none'
       };
@@ -346,8 +365,13 @@ api.controller = function ($scope, $element, $timeout) {
     c.saveError    = '';
     c.dropdownOpen = false;
     buildGroupedDropdownList(cell.key);
-    // wait for popover to be inserted, then measure
-    $timeout(function () { positionPopover($event.currentTarget); });
+    c.focusIdx     = cell.idx;
+    c.returnIdx    = cell.idx;
+    // wait for popover to be inserted, then measure and move focus inside it
+    $timeout(function () {
+      positionPopover($event.currentTarget);
+      focusInPopover();
+    });
   };
 
   /**
@@ -357,7 +381,17 @@ api.controller = function ($scope, $element, $timeout) {
    * a refusal returns the current stored state, and the screen may be stale
    * (that is often why the server refused).
    */
+  // Text for the polite live region. Saves, refusals and lock changes happen
+  // while focus is elsewhere, so sighted-only feedback would be silent to a
+  // screen reader. Clearing first makes an identical message announce again.
+  c.announcement = '';
+  function announce(msg) {
+    c.announcement = '';
+    $timeout(function () { c.announcement = msg; });
+  }
+
   function fail(field, d) {
+    announce('Error: ' + d.error);
     c[field] = d.error;
     c.saving = false;
     c.data.entitlements  = d.entitlements  || c.data.entitlements;
@@ -390,6 +424,7 @@ api.controller = function ($scope, $element, $timeout) {
   // locked; the error is shown where the action was started, with a Retry.
   function transportFail(field, retry, status) {
     c.saving = false;
+    announce('Error: ' + (status === 401 || status === 403 ? SESSION_MSG : NETWORK_MSG));
     if (status === 401 || status === 403) {
       c.sessionExpired = true;
       c[field] = SESSION_MSG;
@@ -436,7 +471,42 @@ api.controller = function ($scope, $element, $timeout) {
     if (fn) fn();
   };
 
+  // Where focus goes back to when the popover closes. Set when it opens; the
+  // cells are rebuilt on save, so it is an index, never an element reference.
+  c.returnIdx = null;
+
+  function popoverEl() { return $element[0].querySelector('.shift-popover'); }
+
+  function popoverFocusables() {
+    var pop = popoverEl();
+    if (!pop) return [];
+    var all = pop.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+    return Array.prototype.filter.call(all, function (n) { return !n.disabled && n.offsetParent !== null; });
+  }
+
+  function focusInPopover() {
+    var list = popoverFocusables();
+    // first stop after the close button is the shift dropdown, which is what the user came to change
+    var target = $element[0].querySelector('.shift-dropdown__trigger') || list[0];
+    if (target) target.focus();
+  }
+
+  // Keeps Tab inside the open dialog.
+  c.onPopoverKeydown = function ($event) {
+    if ($event.key !== 'Tab') return;
+    var list = popoverFocusables();
+    if (!list.length) return;
+    var first = list[0], last = list[list.length - 1];
+    if ($event.shiftKey && document.activeElement === first) { $event.preventDefault(); last.focus(); }
+    else if (!$event.shiftKey && document.activeElement === last) { $event.preventDefault(); first.focus(); }
+  };
+
   c.closePopover = function () {
+    var back = c.returnIdx;
+    c.returnIdx = null;
+    if (back !== null && back !== undefined) {
+      $timeout(function () { focusCellByIdx(back); });
+    }
     c.openCellKey  = null;
     c.draftShift   = null;
     c.draftComment = '';
@@ -554,10 +624,12 @@ api.controller = function ($scope, $element, $timeout) {
       shift:   c.draftShift,
       comment: c.draftComment || ''
     }, c.saveCell, function (r) {
+      var savedKey = c.openCellKey, savedShift = c.shiftTypes[c.draftShift];
       applyDayResponse(r);
       c.closePopover();
       c.refresh();
       c.saving = false;
+      announce('Saved ' + dayLabel(savedKey) + (savedShift ? ': ' + savedShift.label : ''));
     });
   };
 
@@ -571,6 +643,7 @@ api.controller = function ($scope, $element, $timeout) {
       c.refresh();
       c.saving = false;
       var items = changedSince(snap);
+      announce('Cleared ' + dayLabel(key));
       if (items.length) showToast('Cleared ' + dayLabel(key), undoFor(items));
     });
   };
@@ -738,6 +811,7 @@ api.controller = function ($scope, $element, $timeout) {
       applyApprovalState(r.data);
       c.recalc();
       c.saving      = false;
+      announce(c.locked ? 'Month submitted and locked' : 'Month was not submitted');
     });
   };
 
@@ -756,8 +830,8 @@ api.controller = function ($scope, $element, $timeout) {
       if (newIdx >= 0 && newIdx < c.cells.length) {
           var nextCell = c.cells[newIdx];
           if (nextCell.inMonth) {
-              var el = $element[0].querySelector('.shift-cell[data-idx="' + newIdx + '"]');
-              if (el) el.focus();
+              c.focusIdx = newIdx;
+              focusCellByIdx(newIdx);
               // Shift+Arrow extends the selection from the anchor, the same as
               // shift-click. The anchor stays put so the range can keep growing.
               if (c.bulkMode && $event.shiftKey && !c.locked) {
@@ -920,6 +994,11 @@ api.controller = function ($scope, $element, $timeout) {
       cells.push(makeCell(d, false, idx++));
     }
     c.cells = cells;
+    ensureFocusIdx();
+    // Same cell objects in rows of seven, so the template can emit role="row"
+    // wrappers. c.cells stays flat: arrow-key movement and data-idx rely on it.
+    c.weeks = [];
+    for (i = 0; i < cells.length; i += 7) c.weeks.push(cells.slice(i, i + 7));
 
     // lookup helpers
     c.cellByKey = {};
@@ -946,11 +1025,55 @@ api.controller = function ($scope, $element, $timeout) {
     });
   }
 
+  // Evaluated at render time, not stored on the cell: locked and bulk mode change
+  // without the cells being rebuilt.
+  c.cellLabel = function (cell) { return cellAriaLabel(cell); };
+
+  var WEEKDAY_NAMES = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+  // The spoken name of a cell: full date, what is logged, and anything that
+  // changes what the user can do with it. The visible text is only a day number
+  // and a short chip, which a screen reader cannot turn into a sentence.
+  function cellAriaLabel(cell) {
+    var d = cell.date;
+    var parts = [WEEKDAY_NAMES[d.getDay()] + ' ' + d.getDate() + ' ' + LONG_MONTHS[d.getMonth()] + ' ' + d.getFullYear()];
+    if (!cell.inMonth) { parts.push('not in this month'); return parts.join(', '); }
+    var t = cell.shift && c.shiftTypes[cell.shift];
+    parts.push(t ? t.label : (cell.weekend ? 'no shift' : 'no shift logged'));
+    if (cell.holiday)    parts.push('holiday: ' + cell.holiday);
+    if (cell.hasComment) parts.push('has comment');
+    if (cell.corrected)  parts.push('corrected by your manager');
+    if (c.locked)        parts.push('locked, submitted');
+    else if (c.bulkMode && !cell.bulkOk) parts.push('unavailable for bulk edit');
+    return parts.join(', ');
+  }
+
+  // Roving tabindex: exactly one cell is in the tab order, so Tab enters and
+  // leaves the grid in one stop and the arrow keys move within it.
+  c.focusIdx = -1;
+  function ensureFocusIdx() {
+    var cur = c.cells[c.focusIdx];
+    if (cur && cur.inMonth) return;
+    var pick = null;
+    c.cells.forEach(function (cell) {
+      if (!pick && cell.inMonth && cell.isToday) pick = cell;
+    });
+    c.cells.forEach(function (cell) {
+      if (!pick && cell.inMonth) pick = cell;
+    });
+    c.focusIdx = pick ? pick.idx : -1;
+  }
+
+  function focusCellByIdx(idx) {
+    var el = $element[0].querySelector('.shift-cell[data-idx="' + idx + '"]');
+    if (el) el.focus();
+  }
+
   function makeCell(date, inMonth, idx) {
     var key = dateKey(date);
     var dow = date.getDay();
     var weekend = dow === 0 || dow === 6;
-    return {
+    var cell = {
       idx:        idx,
       date:       date,
       key:        key,
@@ -966,6 +1089,7 @@ api.controller = function ($scope, $element, $timeout) {
       hasComment: !!c.comments[key],
       corrected:  inMonth && !!c.correctionByDate[key]
     };
+    return cell;
   }
 
   // Manager corrections for the month, newest first (server order). The newest
@@ -1050,7 +1174,8 @@ api.controller = function ($scope, $element, $timeout) {
     if (!cellEl) return;
     // On mobile the popover is a fixed bottom sheet; CSS handles placement
     if (window.innerWidth <= 760) { c.popoverStyle = {}; return; }
-    var grid = cellEl.parentNode;
+    // cells sit inside row wrappers, so walk up to the wrapper the popover lives in
+    var grid = cellEl.closest ? cellEl.closest('.shift-cal__gridwrap') : null;
     if (!grid) return;
     var gr = grid.getBoundingClientRect();
     var cr = cellEl.getBoundingClientRect();

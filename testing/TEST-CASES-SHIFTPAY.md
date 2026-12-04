@@ -357,6 +357,10 @@ instance still fails this case, correctly, with the old behaviour.
 | **Evidence** | UI+record |
 | **Status** | PENDING |
 
+**Expected**
+- A saved comment shows as a dot on the cell, and the cell's accessible name (`aria-label`) names the full date, the shift and *has comment*, so the dot is not the only signal.
+- Opening a day moves focus into the dialog (`role="dialog"`, `aria-modal`), Tab stays inside it, and closing it returns focus to the same cell.
+
 ### TC-SP-014 — Changing a day's shift updates rather than duplicating
 
 | | |

@@ -80,6 +80,7 @@ Each widget folder is one Service Portal widget, split into its component fields
 - Colour-coded shift pills driven by the catalogue's `color_hex`
 - Click-to-edit single-day popovers with shift type and comment
 - **Bulk Edit Mode** — multi-select weekdays and apply one shift type
+- **Accessible calendar** — the grid is `role="grid"` with one tab stop and arrow-key movement; each cell's accessible name carries the full date, shift, comment and lock state; the day editor is a focus-trapped dialog that returns focus to its cell; save, error and lock results are announced through a live region; chip text turns dark when a `color_hex` is too light for white
 - Weekly and monthly totals recomputed live beside the grid
 - Last-month mini-calendar with per-shift counts and lock state
 - Responsive: bottom-sheet popovers on mobile, Escape to close/exit modes
