@@ -587,6 +587,7 @@
     var timesheets = readTimesheets(idList, y, m);
     var summaries  = readSummaries(idList, y, m);
     var coverage   = readCoverage(idList, y, m);
+    var corrected  = readCorrectionCounts(idList, y, m);
 
     for (var r = 0; r < reportees.length; r++) {
       var rep = reportees[r];
@@ -610,6 +611,7 @@
         mix:            sum.mix,
         totalShifts:    sum.totalShifts,
         weekdaysLogged: cov.weekdaysLogged,
+        correctionCount: corrected[rep.userId] || 0,
         // Only a submitted timesheet is actionable — BR-M1.
         canAction:      status === 'submitted'
       };
@@ -736,6 +738,23 @@
     return map;
   }
 
+  /** How many manager corrections touch each reportee's month, one grouped read. */
+  function readCorrectionCounts(idList, y, m) {
+    var map = {};
+    var from = y + '-' + pad(m + 1) + '-01';
+    var to   = y + '-' + pad(m + 1) + '-' + pad(daysInMonth(y, m));
+    var gr = new GlideRecord(TABLE_AUDIT);
+    gr.addQuery('user', 'IN', idList);
+    gr.addQuery('date', '>=', from);
+    gr.addQuery('date', '<=', to);
+    gr.query();
+    while (gr.next()) {
+      var uid = gr.getValue('user');
+      map[uid] = (map[uid] || 0) + 1;
+    }
+    return map;
+  }
+
   // ───── Review flags (advisory) ────────────────────────────────────────────
   // Things a manager would otherwise have to spot by eye, each with the evidence
   // that raised it. They are information only: nothing here is read by approve,
@@ -743,6 +762,15 @@
   //
   // What counts as on-call, and as a day off, comes from the catalogue columns
   // (allow_weekday / allow_weekend_holiday / day_category), never from a name.
+
+  /** "Fri 14" for a YYYY-MM-DD key. */
+  function dayLabel(key) {
+    var DOW_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    var d = new Date(Date.UTC(parseInt(key.substring(0, 4), 10),
+                              parseInt(key.substring(5, 7), 10) - 1,
+                              parseInt(key.substring(8, 10), 10)));
+    return DOW_SHORT[d.getUTCDay()] + ' ' + parseInt(key.substring(8, 10), 10);
+  }
 
   function shortDate(key) {
     var MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -898,6 +926,7 @@
       ledger:   [],
       weeks:    [],
       changes:  [],
+      corrected: {},
       // What this employee could legally log on each day of the month — the
       // reportee's own entitlement windows, not the manager's. The correction
       // dropdown filters on this; the server re-checks it on the write.
@@ -974,8 +1003,10 @@
     while (au.next()) {
       var pv = catalogById[au.getValue('previous_shift')] || {};
       var nv = catalogById[au.getValue('new_shift')]      || {};
-      detail.changes.push({
-        date:      au.getValue('date'),
+      var cd = au.getValue('date');
+      var change = {
+        date:      cd,
+        label:     dayLabel(cd),
         fromName:  pv.name || '(empty)',
         fromColor: pv.color_hex || '',
         toName:    nv.name || '(cleared)',
@@ -983,7 +1014,10 @@
         reason:    au.getValue('reason') || '',
         changedBy: au.getDisplayValue('changed_by') || '',
         changedOn: au.getDisplayValue('changed_on') || ''
-      });
+      };
+      detail.changes.push(change);
+      // changes run newest first, so the first one seen for a day is its latest
+      if (!detail.corrected[cd]) detail.corrected[cd] = change;
     }
 
     // Advisory only: computed for display and read by nothing that writes.
