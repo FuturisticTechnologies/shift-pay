@@ -16,7 +16,7 @@ them, so a document cannot claim an expected result this file does not contain.
 | Instance | `dev227442.service-now.com` |
 | Portal | `/shiftpay` |
 | Baseline captured | 2026-08-20, direct from instance metadata (re-pointed from `dev307042` that day) |
-| Cases | 43 — **9 automated**, 34 pending |
+| Cases | 44 — **9 automated**, 35 pending |
 
 ---
 
@@ -972,11 +972,27 @@ holds — the snapshot, not today's catalogue rate.
 - The print preview is one page: a header with the user, month and approval status, the grid with its chip colours, and the counts. Buttons, legend, bulk bar, popover and footer are absent.
 - With `show_pay_amounts` off neither copy contains any money; with it on, setting `export_show_pay` to false removes pay from both copies but not from the screen.
 
+### TC-SP-044 — The approval queue sorts and pages without breaking selection
+
+| | |
+|---|---|
+| **Priority** | P2 |
+| **Type** | Boundary |
+| **Component** | `c.sortBy`, `c.recalc` paging, `c.togglePage` / `c.toggleAll`, `default_page_size` |
+| **Evidence** | UI |
+| **Status** | PENDING |
+
+**Expected**
+- Clicking Employee, Weekdays, Total pay, Status or Submitted sorts ascending, then descending, then back to the server's order; the active header carries `aria-sort`, the others `none`. Total pay orders by currency code and then amount, and never adds across currencies. Equal rows keep the server's order.
+- With more than 25 reportees the queue shows `default_page_size` rows, a pager and a rows-per-page selector (10, 25, 50, 100); an invalid option value gives 25. Changing filter, search, sort, page size or month returns to page 1.
+- The header checkbox selects only the awaiting rows on the current page; *Select all N matching* selects every awaiting row the filter and search match, across pages. A selection made on page 1 survives a visit to page 2 and the bulk bar says how many are on other pages.
+- Narrowing the filter or search drops any selected row that is no longer matching, so a bulk action can never include a row the manager cannot see.
+
 ---
 
 ## Pending, and why
 
-34 of the 43 cases are written but not executed. None is blocked on tooling:
+35 of the 44 cases are written but not executed. None is blocked on tooling:
 
 | Reason | Cases |
 |---|---|
@@ -984,7 +1000,7 @@ holds — the snapshot, not today's catalogue rate.
 | **Mutates the shared catalogue**, which every other case reads | TC-SP-010, 011, 012, 027, 039, 040 |
 | **Writes approval state** that the demo data depends on | TC-SP-022, 023, 028, 032, 034, 036 |
 | **Needs a second login** | TC-SP-038 |
-| **Straightforward, simply not yet written** | TC-SP-013, 014, 015, 017, 019, 021, 024, 026, 033, 041, 042, 043 |
+| **Straightforward, simply not yet written** | TC-SP-013, 014, 015, 017, 019, 021, 024, 026, 033, 041, 042, 043, 044 |
 | **Real finding, no screenshot** — verified, kept out of the automated set because the brief was UI-visible failures | TC-SP-030, 031 |
 
 The nine automated cases were chosen to be read-only or self-reversing, so a

@@ -30,6 +30,14 @@
     "section": "Behaviour"
   },
   {
+    "name": "default_page_size",
+    "label": "Default queue page size",
+    "type": "integer",
+    "default": 25,
+    "hint": "Rows per page in the approval queue before the manager changes it. One of 10, 25, 50 or 100; any other value falls back to 25. Paging is display-only: filters, search and bulk actions always work on every matching row, not just the current page.",
+    "section": "Behaviour"
+  },
+  {
     "name": "history_limit",
     "label": "Decisions shown in History",
     "type": "integer",

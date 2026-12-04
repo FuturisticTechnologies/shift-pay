@@ -332,6 +332,37 @@
   background: var(--shift-bg-subtle);
   white-space: nowrap;
 }
+/* Sortable header: a real button inside the th so it is focusable and Enter/Space
+   work, styled to read as the header text. aria-sort on the th carries the state. */
+.shift-mgr__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.shift-mgr__sort:hover {
+  color: var(--shift-text);
+}
+.shift-mgr__sort:focus-visible {
+  outline: 2px solid var(--shift-text);
+  outline-offset: 2px;
+}
+/* The sorted column is the one place a header takes the ink colour */
+.shift-mgr__table th[aria-sort="ascending"] .shift-mgr__sort,
+.shift-mgr__table th[aria-sort="descending"] .shift-mgr__sort {
+  color: var(--shift-text);
+}
+.shift-mgr__num .shift-mgr__sort {
+  flex-direction: row-reverse;
+}
+
 .shift-mgr__table td {
   padding: 12px;
   border-bottom: 1px solid var(--shift-border);
@@ -943,7 +974,40 @@
 /* =========================================================
    Responsive
    ========================================================= */
+/* Pager under the table */
+.shift-mgr__pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--shift-border);
+  font-size: 12px;
+  color: var(--shift-text-mute);
+}
+.shift-mgr__pagesize {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 400;
+}
+.shift-mgr__pagenav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.shift-mgr__pagenum {
+  min-width: 90px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 767px) {
+  .shift-mgr__pager {
+    justify-content: center;
+  }
   .shift-mgr__header {
     flex-direction: column;
     gap: 12px;

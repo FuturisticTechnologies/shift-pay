@@ -47,6 +47,13 @@
   // recent-activity log, not an export.
   var HISTORY_LIMIT = parseInt(options.history_limit, 10) || 100;
 
+  // Queue page sizes the manager can pick from, and which one a fresh load
+  // starts on. Anything not in the list falls back to 25 rather than being
+  // trusted, so a typo in the option cannot produce a one-row or unbounded page.
+  var PAGE_SIZES = [10, 25, 50, 100];
+  var PAGE_SIZE  = parseInt(options.default_page_size, 10);
+  if (PAGE_SIZES.indexOf(PAGE_SIZE) === -1) PAGE_SIZE = 25;
+
   var USER_ID = gs.getUserID();
 
   // Must match the employee calendar's option of the same name: a correction
@@ -70,6 +77,8 @@
                     options.show_pay_amounts === 'true');
 
   data.showPay = SHOW_PAY;
+  data.pageSizes = PAGE_SIZES;
+  data.defaultPageSize = PAGE_SIZE;
 
   // ── Which month are we showing ───────────────────────────────────────────
   var now = new GlideDateTime();
@@ -554,6 +563,7 @@
         status:         status,
         statusLabel:    statusLabel(status),
         submittedOn:    ts ? ts.submittedOn : '',
+        submittedRaw:   ts ? ts.submittedRaw : '',
         approver:       ts ? ts.approver : '',
         actionedOn:     ts ? ts.actionedOn : '',
         managerComment: ts ? ts.managerComment : '',
@@ -606,6 +616,9 @@
         // presence used to mean "submitted", so that is what they become.
         status:         gr.getValue('status') || 'submitted',
         submittedOn:    gr.getDisplayValue('u_submitted_on') || '',
+        // Stored GMT 'YYYY-MM-DD hh:mm:ss': the display value follows the user's
+        // date format and does not sort, this does. Used only to order the queue.
+        submittedRaw:   gr.getValue('u_submitted_on') || '',
         approver:       gr.getDisplayValue('approver') || '',
         actionedOn:     gr.getDisplayValue('actioned_on') || '',
         managerComment: gr.getValue('manager_comment') || ''
