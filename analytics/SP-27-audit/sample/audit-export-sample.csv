@@ -1,0 +1,5 @@
+sys_id,user,date,previous_shift,new_shift,reason,changed_by,changed_on
+a1,emp-1,2026-10-05,day,leave,Entered on the wrong day,manager-1,2026-10-08 09:14:00
+a2,emp-1,2026-10-12,,day,Missed entry on a worked day,manager-1,2026-10-13 10:02:00
+a3,emp-2,2026-10-07,leave,,Day was logged in error,manager-1,2026-10-14 16:45:00
+a4,emp-3,2026-10-24,day,oncall,Shift agreed with the employee,manager-2,2026-10-21 11:30:00

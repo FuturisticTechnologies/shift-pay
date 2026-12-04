@@ -119,8 +119,9 @@ options. It is a rules engine reading a catalogue.
 > complete, so the click would be refused.
 >
 > That refusal is also **invisible**: it goes through `gs.addErrorMessage()`,
-> which is the TC-SP-004 defect, so the screen can repaint as though the submit
-> landed. A step that appears to succeed while doing nothing is the one failure
+> which the old calendar widget (TC-SP-004, fixed in source by SP-164) did not
+> show, so on an un-redeployed instance the screen can repaint as though the
+> submit landed. A step that appears to succeed while doing nothing is the one failure
 > mode worth engineering out of a demo.
 >
 > The submitted state is shown from the manager side instead, in A2, where July
@@ -189,7 +190,7 @@ the test pack in track C exists to evidence them. Read before presenting.
 | What you'll see | Why |
 |---|---|
 | Manager "Awaiting action" tile shows a count that disagrees with the queue | **Deliberate demo defect.** The tile is bound to the total row count instead of the submitted count. It is display-only and affects no data. This is `TC-SP-009`, and the test pack is built to catch it. |
-| A blocked action appears to succeed on the calendar | **Real bug (`TC-SP-004`).** Every server-side refusal in the calendar is invisible, *and* the screen repaints as though the write landed. The stored record is correct — only the display lies. Reload the page and the true state returns. |
+| A blocked action appears to succeed on the calendar | **Fixed in source (`TC-SP-004`, SP-164); still true on an instance running the old calendar widget until it is redeployed.** The old widget repainted refusals as success. The stored record was always correct — reload to see it. |
 | A Saturday dropdown offers `L` and `Not Eligible` | **Real bug (`TC-SP-005`)**, a data problem: those two catalogue rows carry `allow_weekend_holiday = true` against the documented rules. Harmless today because both rates are ₹0. |
 
 **Do not demo holiday behaviour.** No holiday schedule is configured on this
@@ -324,9 +325,10 @@ deliverable.
 
 ### Read this before reacting to a red result
 
-**Three of the nine cases are expected to FAIL. A green run is the broken one.**
-They are the same three described in track A — `TC-SP-004`, `TC-SP-005` and
-`TC-SP-009`.
+**Two of the nine cases are expected to FAIL. A green run is the broken one.**
+They are `TC-SP-005` and `TC-SP-009`. `TC-SP-004` was a third until SP-164 fixed
+it in source; it passes only once the calendar widget is redeployed, so against
+an instance still on the old widget it fails too.
 
 A non-zero Playwright exit is therefore a **normal** outcome, and the runner
 carries on by design. Do not "fix" a red case before reading
@@ -354,7 +356,7 @@ Order matters here, because each step assumes the one above it.
 From the working instance — dev227442 as of 2026-08-20 — capture the scoped app:
 the five tables plus `x_1995110_shift_0_shift_day_change`, every column added
 since (`oc_role`, `allow_weekday`, `allow_weekend_holiday`, `day_category`,
-`color_hex`), the four widgets, the three Script Includes, and the four portal
+`color_hex`), the four widgets, the four Script Includes, and the four portal
 pages (`shiftpay_home`, `fill_shift`, `manager_approval`, `shift_reports`).
 
 Two things update sets are known for dropping:

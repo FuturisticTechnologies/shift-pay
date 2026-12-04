@@ -7,10 +7,12 @@ import * as SP from '../lib/shiftpay';
 /**
  * The executable ShiftPay test cases.
  *
- * Nine of the thirty-five in TEST-CASES-SHIFTPAY.md. **Three of them are
- * expected to fail** — TC-SP-004 and TC-SP-005 on real defects, TC-SP-009 on a
- * deliberately introduced one. A red run here is a correct run; see the pack
- * README before "fixing" anything.
+ * Nine of the thirty-five in TEST-CASES-SHIFTPAY.md. **Two of them are
+ * expected to fail** — TC-SP-005 on a real defect, TC-SP-009 on a deliberately
+ * introduced one. TC-SP-004 was a third until SP-164 fixed it in source; it now
+ * passes against a redeployed widget and fails against one that has not been
+ * redeployed. A red run here is a correct run; see the pack README before
+ * "fixing" anything.
  *
  * Every case is read-only or self-reversing. Writes go only to the signed-in
  * account's own calendar, in a future unsubmitted month, and are undone in the
@@ -432,7 +434,8 @@ test('TC-SP-003 — The CO entitlement lifecycle, end to end', async ({ page }) 
 
   ev.step('Attempt to clear the OC shift the CO depends on — the server must refuse.');
   await SP.openDay(page, saturday);
-  await SP.clearDay(page);
+  const refusalText = await SP.clearDayExpectingRefusal(page);
+  ev.actual(`The popover reported: "${refusalText || '(nothing)'}".`);
   const afterRefusal = await tableApi(page, TABLES.day, {
     query: `u_user=${me}^u_date=${saturday}`,
     fields: ['sys_id', 'u_date', 'u_shift_type'],
@@ -473,7 +476,7 @@ test('TC-SP-003 — The CO entitlement lifecycle, end to end', async ({ page }) 
   ev.observe(
     'The refusal in step 5 is the ordering guard in ShiftPayEntitlements.releasePrevious: removing ' +
       'the OC would leave a CO nobody had earned. It is asserted here at record level. That the ' +
-      'SCREEN does not report the refusal is a separate defect — see TC-SP-004.'
+      'SCREEN reports the refusal is TC-SP-004\'s concern, not this case\'s.'
   );
 
   ev.pass(
@@ -494,13 +497,13 @@ test('TC-SP-003 — The CO entitlement lifecycle, end to end', async ({ page }) 
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// TC-SP-004 — expected to FAIL
+// TC-SP-004 — fixed by SP-164 (passes once the widget is redeployed)
 // ─────────────────────────────────────────────────────────────────────────────
 
-test('TC-SP-004 — A refused write is painted on screen as though it succeeded', async ({ page }) => {
+test('TC-SP-004 — A refused write is shown to the user, not painted as success', async ({ page }) => {
   const ev = new CaseEvidence(
     'TC-SP-004',
-    'A refused write is painted on screen as though it succeeded'
+    'A refused write is shown to the user, not painted as success'
   );
   ev.expect('When the server refuses to clear a day, the refusal is shown to the user — "Cannot clear — CO on ... depends on this entry." in .shift-popover__error.');
   ev.expect('The day keeps its shift chip, because nothing was removed.');
@@ -529,20 +532,19 @@ test('TC-SP-004 — A refused write is painted on screen as though it succeeded'
   await SP.saveDay(page);
   await expect.poll(() => SP.chipOn(page, coDay), { timeout: 30_000 }).toBe(consuming.name);
 
-  ev.step(`Press Clear on ${saturday}. The server will refuse — watch what the screen does.`);
+  ev.step(`Press Clear on ${saturday}. The server will refuse — the refusal must be shown.`);
   await SP.openDay(page, saturday);
-  const errorShownDuring = await page
-    .locator(SP.CAL.popoverError)
-    .isVisible()
-    .catch(() => false);
-  await SP.clearDay(page);
-
-  const chipAfterRefusal = await SP.chipOn(page, saturday);
+  const refusalText = await SP.clearDayExpectingRefusal(page);
   const errorVisible = await page
     .locator(SP.CAL.popoverError)
     .isVisible()
     .catch(() => false);
-  await ev.shot(page, 'after-refused-clear-cell-is-empty');
+  const popoverStillOpen = await page
+    .locator(SP.CAL.popover)
+    .isVisible()
+    .catch(() => false);
+  const chipAfterRefusal = await SP.chipOn(page, saturday);
+  await ev.shot(page, 'after-refused-clear-error-shown');
 
   ev.step('Read the record. The server refused, so nothing should have moved.');
   const dayAfter = await tableApi(page, TABLES.day, {
@@ -560,12 +562,12 @@ test('TC-SP-004 — A refused write is painted on screen as though it succeeded'
   await SP.openCalendar(page);
   await SP.gotoMonth(page, y, m0);
   const chipAfterReload = await SP.chipOn(page, saturday);
-  await ev.shot(page, 'after-reload-chip-is-back');
+  await ev.shot(page, 'after-reload-same-state');
 
   ev.record('Screen versus record', '(derived)', 'the same day, three readings', [
     {
       reading: 'popover error shown',
-      value: errorVisible || errorShownDuring ? 'yes' : 'NO',
+      value: errorVisible ? `yes: "${refusalText}"` : 'NO',
       expected: 'yes',
     },
     { reading: 'chip immediately after the refused clear', value: chipAfterRefusal || '(empty)', expected: granting.name },
@@ -574,16 +576,18 @@ test('TC-SP-004 — A refused write is painted on screen as though it succeeded'
   ]);
 
   ev.actual(
-    `The server refused correctly: ${dayAfter.length} submission row(s) still present and the entitlement is untouched.`
+    `The server refused: ${dayAfter.length} submission row(s) still present and the entitlement is untouched.`
   );
   ev.actual(
-    `The screen did not say so. No error rendered, and the cell went to "${chipAfterRefusal || '(empty)'}" ` +
-      `immediately after the refusal — then back to "${chipAfterReload}" after a reload.`
+    `The screen ${errorVisible ? `said so ("${refusalText}")` : 'did NOT say so'}; the popover is ` +
+      `${popoverStillOpen ? 'still open' : 'closed'} and the cell shows "${chipAfterRefusal || '(empty)'}", ` +
+      `then "${chipAfterReload}" after a reload.`
   );
 
-  // ── Teardown BEFORE the failing assertion, so a red verdict still leaves a
+  // ── Teardown BEFORE the assertions, so a red verdict still leaves a
   //    clean instance. The two screenshots and every record dump are already
   //    captured above.
+  await SP.closePopover(page);
   await tearDownDay(page, coDay);
   await tearDownDay(page, saturday);
   const leftover = await tableApi(page, TABLES.day, {
@@ -596,35 +600,24 @@ test('TC-SP-004 — A refused write is painted on screen as though it succeeded'
   ]);
 
   ev.observe(
-    'ROOT CAUSE: c.saveCell, c.clearCell and c.bulkApply all branch on r.data.error. The calendar ' +
-      'server script never sets data.error — all six refusal paths call gs.addErrorMessage() instead. ' +
-      'r.data.error is therefore always undefined, the client takes its success branch, deletes the ' +
-      'entry from c.entries, closes the popover and repaints.'
+    'HISTORY: before SP-164 the calendar reported refusals only through gs.addErrorMessage() and the ' +
+      'client branched on r.data.error, so every refusal repainted as success. The server now sets ' +
+      'data.error on every refusal path (and still raises the growl); the client shows it in ' +
+      'c.saveError / c.bulkError / c.copyError / c.submitError and never takes the success branch ' +
+      'when it is set.'
   );
   ev.observe(
-    'SCOPE: this is not one refusal. Every server-side refusal in the calendar is invisible the same ' +
-      'way — month locked, CO dependency, CO unavailable, a bulk-blocked shift type, and the ' +
-      'incomplete-month submit refusal.'
-  );
-  ev.observe(
-    'SEVERITY: the user believes a change landed that did not. They will not find out until they ' +
-      'reload, and on a month they then submit, the discrepancy reaches the manager as a surprise.'
-  );
-  ev.observe(
-    'FIX: mirror the Manager Approval widget, which gets this right — its fail() sets ' +
-      'data.actionError AND calls gs.addErrorMessage, and its template renders .shift-mgr__error. ' +
-      'Set data.error on the calendar\'s refusal paths and keep the growl.'
-  );
-  ev.observe(
-    'The server is not at fault and needs no change: it refused, and the record proves it held the line.'
+    'DEPLOYMENT: the instance only changes when the widget is redeployed. Against a widget that has ' +
+      'not been redeployed this case still fails, correctly, with the old behaviour.'
   );
 
-  ev.fail(
-    'The server correctly refused to clear the day, but the calendar reported success — no error was ' +
-      'shown and the cell was repainted empty while the record still held the shift. A user cannot ' +
-      'tell a refused write from an accepted one.'
+  ev.pass(
+    'The server refused and the calendar said so: the refusal text is shown in the popover, the ' +
+      'chip is unchanged, and the screen matches the record and a reload.'
   );
 
+  expect(errorVisible, 'the refusal must be shown in .shift-popover__error').toBe(true);
+  expect(popoverStillOpen, 'the popover stays open on a refusal').toBe(true);
   expect(
     chipAfterRefusal,
     'the cell should still show the shift the server refused to remove'

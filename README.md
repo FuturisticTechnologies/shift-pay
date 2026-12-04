@@ -143,6 +143,8 @@ graph TD
         ENT["ShiftPayEntitlements\nCO lifecycle"]
         AGG["ShiftPayAggregator\nweekly + monthly totals"]
         RULES --> ENT
+        MONEY["ShiftPayMoney
+per-currency totals"]
     end
 
     subgraph Data["Data Layer (6 tables)"]
@@ -160,6 +162,8 @@ graph TD
     MGR --> AGG
     MGR --> DC
     REP --> RULES
+    MGR --> MONEY
+    REP --> MONEY
     RULES --> ST
     ENT --> CO
     AGG --> SUM
@@ -177,7 +181,7 @@ The server script populates `data`; the client copies it off `c.data` at bootstr
 
 | Widget | Actions |
 |---|---|
-| Employee calendar | `loadMonth`, `saveDay`, `clearDay`, `bulkSave`, `submitMonth` |
+| Employee calendar | `loadMonth`, `saveDay`, `clearDay`, `bulkSave`, `copyPreviousMonth`, `submitMonth` |
 | Manager approval | `loadQueue`, `loadDetail`, `loadHistory`, `approve`, `reject`, `bulkApprove`, `bulkReject`, `correctDay` |
 | Reports | none — read-only by design; there is no dispatcher |
 
@@ -191,13 +195,14 @@ Client, JS, `data.month` and `input.month` are **0-indexed** (0 = January). The 
 
 ## Shared server logic
 
-Three Script Includes hold everything that more than one screen needs. Each is **parameterised by user**, so the calendar calls it for the signed-in employee and the manager widget calls it for a reportee. They are never forked — a second copy of payroll maths that drifts is a pay bug.
+Four Script Includes hold everything that more than one screen needs. Each is **parameterised by user**, so the calendar calls it for the signed-in employee and the manager widget calls it for a reportee. (`ShiftPayMoney` holds no user data and takes no parameters.) They are never forked — a second copy of payroll maths that drifts is a pay bug.
 
 | Script Include | Owns |
 |---|---|
 | `ShiftPayCalendarRules` | The catalogue read and its semantic columns, `configError` validation, the holiday set, weekend/holiday classification, and the composed allowed-shift list (`allowedForDate` / `allowedForMonth` / `isAllowedOn`). It **builds and owns** the `ShiftPayEntitlements` instance — call `rules.entitlements()` rather than constructing one alongside, or the catalogue is read twice and the two can disagree. |
 | `ShiftPayEntitlements` | The CO entitlement lifecycle: insert, consume, release, delete; the weekday-window arithmetic (`_nthWeekdayAfter`); and the ordering rules for changing a day that grants or consumes a CO (`releasePrevious` / `reserveForNew` / `commitForNew`). |
 | `ShiftPayAggregator` | Weekly and monthly aggregation with the rate snapshot. `recompute(dates)` deletes and rewrites the affected month row and each affected week row, per shift type. |
+| `ShiftPayMoney` | Totalling that may span currencies (BR-X6a). A total is a list of `{ currency, amount }`, one per currency; nothing is added across currencies or converted, and no currency is assumed. Used by the manager approval and reporting widgets. |
 
 A caller that knows only a user sys_id gets the whole rule set from `new ShiftPayCalendarRules({ userId: x })`.
 
@@ -562,7 +567,7 @@ Two rules neither may break:
 - `testing/automation/` — Playwright: `lib/servicenow.ts` (Table API), `lib/shiftpay.ts` (selectors and date maths), `lib/evidence.ts`, `specs/shiftpay-cases.spec.ts`.
 - `testing/evidence-generator/` — Python; `branding.py` is the only file to touch for a rebrand.
 
-> **Three of the nine automated cases are expected to FAIL. A green run is the broken one.**
+> **Two of the nine automated cases are expected to FAIL (TC-SP-005, TC-SP-009). A green run is the broken one.** TC-SP-004 is fixed in source (SP-164) and passes once the calendar widget is redeployed.
 > Read [`testing/README.md`](testing/README.md) before "fixing" a red case.
 
 Writing cases touch only the signed-in account's own calendar, two months ahead, and reverse themselves. Nothing in the pack approves, rejects or corrects a timesheet.
@@ -657,6 +662,30 @@ Set `enable_co_entitlement = false` on the calendar, approval **and** reports wi
 
 ---
 
+### Payroll export notifications
+
+NF-5, NF-6 and FR-X7. These are standard ServiceNow notifications, so re-template, re-route or deactivate them under **System Notification > Email > Notifications**.
+
+| Notification | Sent when | Default recipient groups |
+|---|---|---|
+| `ShiftPay: payroll export completed` | A CSV was generated and attached to a record | `ShiftPay Payroll`, `ShiftPay Administrators` |
+| `ShiftPay: payroll export needs attention` | The export failed, had no record to attach to, found no approved timesheets, or excluded any | `ShiftPay Administrators` |
+
+A run that succeeds but excludes timesheets sends both. The excluded list goes only in the administrator's message: submitted, rejected, and logged but never submitted.
+
+> **Nothing sends these yet.** The export job is not in this repository. It must call `new ShiftPayExportNotifier().report(run, result)` once on every path, including its `catch` block; the Script Include header shows how. It cannot report a job that never starts.
+
+To install:
+
+1. Create the export run table `x_1995110_shift_0_export_run` with the columns `period_label` (String 40), `target_record` (String 100), `exception_summary` (String 200), `exception_detail` (String 4000), `excluded_count` (Integer) and `excluded_list` (String 65000).
+2. Create the two groups above and add members who have email addresses.
+3. Deploy `ShiftPayExportNotifier`.
+4. Run `One Time Scripts/install-export-notifications.js` as a Fix Script in the ShiftPay scope. Re-running it keeps customised wording, recipients and active flags.
+
+Outbound email must be enabled on the instance.
+
+---
+
 ## Business Rules
 
 ### Shift availability (intended)
@@ -677,7 +706,7 @@ Set `enable_co_entitlement = false` on the calendar, approval **and** reports wi
 3. Standalone CO is selectable only when a valid, unused entitlement covers that date
 4. Each entitlement can be consumed once; saving the CO consumes the **earliest** eligible one
 5. Clearing or changing an entry releases or deletes the entitlement, and the server **blocks** removing an OC entry a CO still depends on
-6. `consumes_co` and `grants_co` shifts are deliberately rejected in bulk apply
+6. `consumes_co` and `grants_co` shifts are deliberately rejected in bulk apply, and skipped when last month's roster is copied forward for the same reason
 
 ### Submission and approval
 
@@ -696,7 +725,7 @@ Recorded in [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md), 
 
 | ID | Severity | Finding |
 |---|---|---|
-| **TC-SP-004** | P1 | Every server-side refusal in the calendar is invisible **and** the client repaints as if the write succeeded. `c.saveCell` / `c.clearCell` / `c.bulkApply` branch on `r.data.error`; the server sets it nowhere, using `gs.addErrorMessage()` in all six refusal paths. The Manager Approval widget's `fail()` shows the correct pattern. |
+| **TC-SP-004** | P1 | **Fixed in source by SP-164; open on the instance until the calendar widget is redeployed.** Every server-side refusal in the calendar used to be invisible and the client repainted as if the write succeeded. The server now sets `data.error` on every refusal path (keeping `gs.addErrorMessage()`), and the client shows it in `c.saveError` / `c.bulkError` / `c.copyError` / `c.submitError` instead of repainting. The case is now expected to pass. |
 | **TC-SP-005** | P2 | `L` and `Not Eligible` carry `allow_weekend_holiday = true`, so a Saturday offers six shifts where the business rules allow four. A data fix — untick the flag on those two catalogue rows. |
 | **TC-SP-030** | — | `x_shiftpay.holiday_schedule` does not exist — no `x_shiftpay.*` property does — so `holidays()` returns `{}`, no date is ever a holiday, and nothing warns. Not automated: it produces no screenshot. |
 | **TC-SP-031** | — | The employee calendar's five default option table names name no table. It runs only on its `sp_instance` overrides. Not automated, for the same reason. Fixed in source by SP-61, with the Landing Page's two; open on the instance until the widgets are redeployed. |

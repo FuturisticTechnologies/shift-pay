@@ -48,10 +48,34 @@
     </div>
   </div>
 
+  <!-- Busy indicator: thin strip, does not cover or block the grid ===== -->
+  <div class="shift-widget__busy" ng-if="c.saving" role="status" aria-live="polite">
+    <i class="fa fa-spinner fa-spin"></i> Working&hellip;
+  </div>
+
+  <!-- Session expired ============================================ -->
+  <div class="shift-widget__sessionerror" ng-if="c.sessionExpired" role="alert">
+    <i class="fa fa-lock"></i>
+    <span>Your session has expired &mdash; <a ng-href="{{c.loginUrl}}">sign in again</a>.</span>
+  </div>
+
+  <!-- Month load error =========================================== -->
+  <div class="shift-widget__loaderror" ng-if="c.loadError" role="alert">
+    <span ng-bind="c.loadError"></span>
+    <button type="button" class="btn btn-link btn-sm" ng-if="c.retries.loadError"
+            ng-click="c.retry('loadError')">Retry</button>
+  </div>
+
   <!-- Config error banner ======================================== -->
   <div class="shift-widget__configerror" ng-if="c.data.configError" role="alert">
     <i class="fa fa-exclamation-triangle"></i>
     <span>Shift catalogue is misconfigured — contact an administrator. ({{c.data.configError}})</span>
+  </div>
+
+  <!-- Holiday schedule misconfiguration (admin-facing, never blocks) -->
+  <div class="shift-widget__configerror" ng-if="c.data.holidayConfigError" role="alert">
+    <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>
+    <span>Holiday schedule is not configured — no date is treated as a holiday. ({{c.data.holidayConfigError}})</span>
   </div>
 
   <!-- Approval outcome banner ==================================== -->
@@ -106,7 +130,21 @@
             <span class="shift-legend-panel__chip"
                   ng-style="{'background-color': t.color, 'color': '#fff'}"
                   ng-bind="t.short"></span>
-            <span ng-bind="t.label"></span>
+            <span ng-bind="t.label"
+                  uib-tooltip="{{c.rateText(t)}}"
+                  tooltip-placement="right"
+                  tooltip-append-to-body="true"></span>
+          </div>
+        </div>
+        <div>
+          <div class="shift-legend-panel__heading">Days</div>
+          <div class="shift-legend-panel__row">
+            <span class="shift-legend-panel__chip shift-legend-panel__chip--holiday" aria-hidden="true"><i class="fa fa-star"></i></span>
+            <span>Holiday (name shown on the day)</span>
+          </div>
+          <div class="shift-legend-panel__row">
+            <span class="shift-legend-panel__chip shift-legend-panel__chip--weekend" aria-hidden="true"></span>
+            <span>Weekend</span>
           </div>
         </div>
       </div>
@@ -117,6 +155,41 @@
       <span ng-if="c.wasApproved">Approved — locked</span>
       <span ng-if="!c.wasApproved">Awaiting approval — submitted {{c.submittedOn}}</span>
     </span>
+  </div>
+
+  <!-- CO entitlement panel (hidden when CO entitlement is off) ===== -->
+  <div class="shift-co" ng-if="c.coPanelVisible">
+    <button type="button" class="shift-co__toggle"
+            aria-expanded="{{c.coPanelOpen}}" aria-controls="shift-co-body"
+            ng-click="c.toggleCoPanel()">
+      <i class="fa fa-calendar-check-o" aria-hidden="true"></i>
+      <span>Compensatory off ({{c.openEnts.length}} open)</span>
+      <i class="fa" ng-class="c.coPanelOpen ? 'fa-chevron-up' : 'fa-chevron-down'" aria-hidden="true"></i>
+    </button>
+    <div class="shift-co__body" id="shift-co-body" ng-if="c.coPanelOpen">
+      <div class="shift-co__heading">Open</div>
+      <p class="shift-co__empty" ng-if="!c.openEnts.length">No open entitlements.</p>
+      <ul class="shift-co__list" ng-if="c.openEnts.length">
+        <li class="shift-co__item" ng-repeat="e in c.openEnts track by e.earningDate"
+            ng-class="{'shift-co__item--expiring': e.expiringSoon}">
+          <span>Earned {{e.earningDate}}</span>
+          <span>Use by {{e.windowEnd}}</span>
+          <span class="shift-co__left">
+            <i class="fa fa-exclamation-triangle" ng-if="e.expiringSoon" aria-hidden="true"></i>
+            {{e.daysLeft}} {{e.daysLeft === 1 ? 'weekday' : 'weekdays'}} left
+          </span>
+        </li>
+      </ul>
+      <div class="shift-co__heading">Taken this month</div>
+      <p class="shift-co__empty" ng-if="!c.consumedEnts.length">None.</p>
+      <ul class="shift-co__list" ng-if="c.consumedEnts.length">
+        <li class="shift-co__item" ng-repeat="e in c.consumedEnts track by e.earningDate">
+          <span>Earned {{e.earningDate}}</span>
+          <span>Window ended {{e.windowEnd}}</span>
+          <span class="shift-co__left">Taken {{e.consumedOn}}</span>
+        </li>
+      </ul>
+    </div>
   </div>
 
   <!-- Body: calendar + summary =================================== -->
@@ -134,10 +207,12 @@
       <div class="shift-cal__grid">
         <button type="button"
                 class="shift-cell"
+                data-idx="{{cell.idx}}"
                 ng-repeat="cell in c.cells track by cell.idx"
                 ng-class="{
                   'shift-cell--outside':  !cell.inMonth,
                   'shift-cell--weekend':  cell.weekend,
+                  'shift-cell--holiday':  !!cell.holiday,
                   'shift-cell--future':   cell.future,
                   'shift-cell--today':    cell.isToday,
                   'shift-cell--selected': c.selected[cell.key],
@@ -145,14 +220,16 @@
                   'shift-cell--has-shift':!!cell.shift
                 }"
                 ng-style="cell.shift && {'background-color': c.shiftTypes[cell.shift].colorSoft}"
+                title="{{cell.corrected ? 'Corrected by your manager' : (cell.holiday || '')}}"
                 ng-disabled="c.locked || (!cell.inMonth)"
-                ng-click="c.onCellClick(cell, $event)">
+                ng-click="c.onCellClick(cell, $event)"
+                ng-keydown="c.onCellKeydown($event, cell)">
 
           <span class="shift-cell__top">
             <span class="shift-cell__date" ng-bind="cell.day"></span>
             <!-- checkbox in bulk mode -->
             <span class="shift-cell__check"
-                  ng-if="c.bulkMode && cell.inMonth && !cell.weekend"
+                  ng-if="c.bulkMode && cell.bulkOk"
                   ng-class="{'shift-cell__check--on': c.selected[cell.key]}">
               <i class="fa fa-check" ng-if="c.selected[cell.key]"></i>
             </span>
@@ -160,6 +237,19 @@
             <span class="shift-cell__dot"
                   ng-if="!c.bulkMode && cell.hasComment"
                   uib-tooltip="{{cell.comment}}"></span>
+            <!-- manager correction marker -->
+            <span class="shift-cell__corrected"
+                  ng-if="cell.corrected"
+                  role="img"
+                  aria-label="Corrected by your manager"
+                  title="Corrected by your manager">
+              <i class="fa fa-pencil" aria-hidden="true"></i>
+            </span>
+          </span>
+
+          <span class="shift-cell__holiday" ng-if="cell.holiday">
+            <i class="fa fa-star" aria-hidden="true"></i>
+            <span class="shift-cell__holiday-name" ng-bind="cell.holiday"></span>
           </span>
 
           <span class="shift-cell__chip"
@@ -187,11 +277,23 @@
             <div>
               <div class="shift-popover__weekday">{{c.openDate | date:'EEEE'}}</div>
               <div class="shift-popover__date">{{c.openDate | date:'d MMMM yyyy'}}</div>
+              <div class="shift-popover__holiday" ng-if="c.holidayNames[c.openCellKey]">
+                <i class="fa fa-star" aria-hidden="true"></i> {{c.holidayNames[c.openCellKey]}}
+              </div>
             </div>
             <button type="button" class="shift-popover__close"
                     ng-click="c.closePopover()" aria-label="Close">
               <i class="fa fa-times"></i>
             </button>
+          </div>
+
+          <div class="shift-popover__correction" ng-if="c.correctionByDate[c.openCellKey] as corr">
+            <div class="shift-popover__correction-title">
+              <i class="fa fa-pencil" aria-hidden="true"></i> Corrected by your manager
+            </div>
+            <div><span ng-bind="corr.fromLabel"></span> <i class="fa fa-long-arrow-right" aria-hidden="true"></i> <span ng-bind="corr.toLabel"></span></div>
+            <div ng-if="corr.reason">Reason: <span ng-bind="corr.reason"></span></div>
+            <div class="shift-popover__correction-meta">{{corr.changedBy}}<span ng-if="corr.changedOn"> &middot; {{corr.changedOn}}</span></div>
           </div>
 
           <div class="shift-popover__label">Shift worked</div>
@@ -229,7 +331,16 @@
               </div>
             </div>
           </div>
-          <div class="shift-popover__error" ng-if="c.saveError" ng-bind="c.saveError"></div>
+          <div class="shift-popover__co" ng-if="c.coEntitlementFor(c.openCellKey, c.draftShift) as ent">
+            <i class="fa fa-calendar-check-o" aria-hidden="true"></i>
+            <span ng-if="ent.consumedOn">Uses the CO earned on {{ent.earningDate}}.</span>
+            <span ng-if="!ent.consumedOn">Will use the CO earned on {{ent.earningDate}} (use by {{ent.windowEnd}}).</span>
+          </div>
+          <div class="shift-popover__error" ng-if="c.saveError">
+            <span ng-bind="c.saveError"></span>
+            <button type="button" class="btn btn-link btn-sm shift-retry" ng-if="c.retries.saveError"
+                    ng-click="c.retry('saveError')">Retry</button>
+          </div>
 
           <div class="shift-popover__label">
             <span>Comments</span>
@@ -257,15 +368,34 @@
         </div>
       </div>
 
+      <!-- Changes made by the manager this month -->
+      <div class="shift-corrections" ng-if="c.corrections.length">
+        <button type="button" class="shift-corrections__toggle"
+                ng-click="c.correctionsOpen = !c.correctionsOpen"
+                aria-expanded="{{c.correctionsOpen}}"
+                aria-controls="shift-corrections-list">
+          <i class="fa" ng-class="c.correctionsOpen ? 'fa-chevron-down' : 'fa-chevron-right'" aria-hidden="true"></i>
+          Changes by your manager ({{c.corrections.length}})
+        </button>
+        <ul class="shift-corrections__list" id="shift-corrections-list" ng-if="c.correctionsOpen">
+          <li ng-repeat="item in c.corrections track by $index">
+            <strong>{{item.date | date:'d MMM'}}</strong>:
+            {{item.fromLabel}} <i class="fa fa-long-arrow-right" aria-hidden="true"></i> {{item.toLabel}}
+            <div ng-if="item.reason">Reason: {{item.reason}}</div>
+            <div class="shift-corrections__meta">{{item.changedBy}}<span ng-if="item.changedOn"> &middot; {{item.changedOn}}</span></div>
+          </li>
+        </ul>
+      </div>
+
       <!-- Bulk action bar -->
       <div class="shift-bulkbar" ng-if="c.bulkMode" role="region" aria-label="Bulk apply">
         <div class="shift-bulkbar__left">
           <span class="shift-bulkbar__badge" ng-bind="c.selectionCount"></span>
           <span ng-bind="c.selectionCount === 1 ? 'day selected' : 'days selected'"></span>
           <button type="button" class="shift-bulkbar__link"
-                  ng-click="c.selectAllWeekdays()"
-                  ng-disabled="c.selectionCount === c.workingDayCount">
-            Select all weekdays
+                  ng-click="c.selectAllEligible()"
+                  ng-disabled="c.selectionCount === c.bulkDayKeys.length">
+            Select all eligible days
           </button>
         </div>
         <div class="shift-bulkbar__right">
@@ -283,7 +413,11 @@
           <button type="button" class="shift-bulkbar__cancel"
                   ng-click="c.exitBulk()">Cancel</button>
         </div>
-        <div class="shift-bulkbar__error" ng-if="c.bulkError" ng-bind="c.bulkError"></div>
+        <div class="shift-bulkbar__error" ng-if="c.bulkError">
+          <span ng-bind="c.bulkError"></span>
+          <button type="button" class="btn btn-link btn-sm shift-retry" ng-if="c.retries.bulkError"
+                  ng-click="c.retry('bulkError')">Retry</button>
+        </div>
       </div>
     </div>
 
@@ -299,6 +433,28 @@
           <span ng-bind="c.currentMonthCounts[t.key]"></span>
           <span ng-if="!$last" class="shift-summary__sep">·</span>
         </span>
+      </div>
+
+      <div class="shift-pay" ng-if="c.pay">
+        <div class="shift-pay__row">
+          <span class="shift-pay__label">Estimated allowance</span>
+          <span class="shift-pay__value" ng-bind="c.moneyList(c.pay.month)"></span>
+        </div>
+        <div class="shift-pay__note">
+          <span ng-if="!c.wasApproved">Estimate until the month is approved.</span>
+          <span ng-if="c.wasApproved">Approved.</span>
+        </div>
+        <button type="button" class="shift-pay__toggle" ng-click="c.togglePayWeeks()"
+                aria-expanded="{{c.payWeeksOpen}}">
+          <i class="fa" ng-class="c.payWeeksOpen ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+          By week
+        </button>
+        <ul class="shift-pay__weeks" ng-if="c.payWeeksOpen">
+          <li class="shift-pay__week" ng-repeat="w in c.pay.weeks track by w.label">
+            <span ng-bind="w.label"></span>
+            <span class="shift-pay__value" ng-bind="c.moneyList(w.amounts)"></span>
+          </li>
+        </ul>
       </div>
 
       <hr class="shift-summary__rule"/>
@@ -336,6 +492,17 @@
       <div class="shift-summary__meta" ng-if="c.lastMonthSubmitted">
         Submitted {{c.lastMonthSubmitted}} · Locked
       </div>
+
+      <button type="button" class="btn btn-default btn-sm shift-summary__copy"
+              ng-click="c.copyPreviousMonth()"
+              ng-disabled="c.locked || c.saving">
+        Copy last month
+      </button>
+      <div class="shift-summary__copyerror" ng-if="c.copyError">
+        <span ng-bind="c.copyError"></span>
+        <button type="button" class="btn btn-link btn-sm shift-retry" ng-if="c.retries.copyError"
+                ng-click="c.retry('copyError')">Retry</button>
+      </div>
     </aside>
   </div>
 
@@ -349,13 +516,78 @@
     </div>
     <div class="shift-widget__submitwrap">
       <button type="button" class="btn btn-primary shift-widget__submit"
-              ng-click="c.submitMonth()"
+              ng-click="c.startSubmit()"
               ng-disabled="!c.canSubmit || c.saving">
         <span ng-bind="c.submitLabel"></span>
       </button>
       <div class="shift-widget__submithint"
            ng-if="c.submitHint"
            ng-bind="c.submitHint"></div>
+      <div class="shift-widget__submiterror"
+           role="alert"
+           ng-if="c.submitError">
+        <span ng-bind="c.submitError"></span>
+        <button type="button" class="btn btn-link btn-sm shift-retry" ng-if="c.retries.submitError"
+                ng-click="c.retry('submitError')">Retry</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Submit confirmation ========================================= -->
+  <div class="shift-confirm" ng-if="c.confirmOpen" ng-click="c.closeConfirm()">
+    <div class="shift-confirm__dialog" role="dialog" aria-modal="true"
+         aria-labelledby="shift-confirm-title" tabindex="-1"
+         ng-click="$event.stopPropagation()" ng-keydown="c.onConfirmKeydown($event)">
+      <h3 class="shift-confirm__title" id="shift-confirm-title">Submit this month?</h3>
+
+      <h4 class="shift-confirm__heading">Shifts logged</h4>
+      <ul class="shift-confirm__list">
+        <li ng-repeat="x in c.confirm.counts track by x.type.key">
+          <span ng-bind="x.type.label"></span>: <strong ng-bind="x.count"></strong>
+        </li>
+        <li ng-if="!c.confirm.counts.length">No shifts logged.</li>
+      </ul>
+
+      <div ng-if="c.confirm.comments.length">
+        <h4 class="shift-confirm__heading">Days with comments</h4>
+        <ul class="shift-confirm__list">
+          <li ng-repeat="d in c.confirm.comments track by d.date">
+            <strong ng-bind="d.date"></strong> <span ng-bind="d.text"></span>
+          </li>
+        </ul>
+      </div>
+
+      <div ng-if="c.confirm.showCo">
+        <h4 class="shift-confirm__heading">Compensatory-off</h4>
+        <ul class="shift-confirm__list">
+          <li ng-repeat="g in c.confirm.grants track by g.date">
+            Creates a CO entitlement: <strong ng-bind="g.date"></strong> (<span ng-bind="g.label"></span>)
+          </li>
+          <li ng-repeat="u in c.confirm.consumes track by u.date">
+            Uses a CO entitlement: <strong ng-bind="u.date"></strong> (<span ng-bind="u.label"></span>)
+          </li>
+        </ul>
+      </div>
+
+      <p class="shift-confirm__warning">
+        Once submitted, you cannot edit this month until your manager approves or rejects it.
+      </p>
+
+      <div class="shift-confirm__actions">
+        <button type="button" class="btn btn-default" ng-click="c.closeConfirm()">Review</button>
+        <button type="button" class="btn btn-primary" ng-click="c.confirmSubmit()">Submit</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast with undo ============================================= -->
+  <div class="shift-toast-region" aria-live="polite" aria-atomic="true">
+    <div class="shift-toast" ng-if="c.toast">
+      <span class="shift-toast__msg" ng-bind="c.toastError || c.toast.message"></span>
+      <button type="button" class="btn btn-link btn-sm shift-toast__undo"
+              ng-if="c.toast.undoFn" ng-disabled="c.saving" ng-click="c.undo()">Undo</button>
+      <button type="button" class="shift-toast__close" aria-label="Dismiss"
+              ng-click="c.dismissToast()">&times;</button>
     </div>
   </div>
 

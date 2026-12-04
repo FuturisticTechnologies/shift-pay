@@ -1,0 +1,10 @@
+u_user,u_period_type,u_period_start,u_year,u_month,u_shift_type,u_count,u_rate_snapshot,u_amount,u_currency
+Asha,month,2026-08-01,2026,8,UK,20,1000,20000,INR
+Asha,week,2026-08-01,2026,8,UK,6,1000,6000,INR
+Asha,week,2026-08-03,2026,8,UK,7,1000,7000,INR
+Ravi,month,2026-08-01,2026,8,UK,10,0,10000,INR
+Ravi,week,2026-08-01,2026,8,UK,10,0,10000,INR
+Dev,week,2026-08-01,2026,8,UK,3,1000,3000,INR
+Kiran,Month,2026-08-01,2026,8,UK,4,1000,4000,INR
+Meera,month,2026-08-01,2026,8,L,5,1200,6000,
+Meera,week,2026-08-01,2026,8,L,5,1200,6000,USD

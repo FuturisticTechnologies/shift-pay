@@ -101,12 +101,13 @@ signs in again on its own.
 
 ## Read this before "fixing" a red case
 
-Three of the nine automated cases are **expected to fail**. A green run is the
-broken one.
+Two of the nine automated cases are **expected to fail**. A green run is the
+broken one. (TC-SP-004 was a third until SP-164 fixed it; it is now expected to
+**pass** — but only against a widget that has been redeployed. An instance still
+running the old calendar fails it, correctly.)
 
 | Case | Verdict | Why |
 |---|---|---|
-| TC-SP-004 | **FAIL (real)** | A refused write is painted on screen as though it succeeded |
 | TC-SP-005 | **FAIL (real)** | The weekend dropdown offers two shifts the documented rules forbid |
 | TC-SP-009 | **FAIL (introduced)** | The "Awaiting action" count contradicts the queue — a deliberate demo defect |
 
@@ -120,13 +121,14 @@ not run at all counts as a deviation too — a missing case is not a passing cas
 Fixing a defect means changing its entry there and in
 `TEST-CASES-SHIFTPAY.md` in the same commit.
 
-**TC-SP-004** is the serious one. `c.saveCell`, `c.clearCell` and `c.bulkApply`
-all branch on `r.data.error`; the calendar server script never sets it — all six
-refusal paths call `gs.addErrorMessage()` instead. So every server-side refusal
-in the calendar is invisible, *and* the client takes its success branch and
-repaints the day as though the write landed. The record is correct throughout;
-only the screen lies. The Manager Approval widget already does this properly —
-its `fail()` sets `data.actionError` **and** raises the message.
+**TC-SP-004** (fixed by SP-164, now expected to pass). It used to be the serious
+one: `c.saveCell`, `c.clearCell` and `c.bulkApply` branched on `r.data.error`
+while the calendar server script reported refusals only through
+`gs.addErrorMessage()`, so every refusal repainted as success. The server now
+sets `data.error` on every refusal path and the client shows it
+(`c.saveError`, `c.bulkError`, `c.copyError`, `c.submitError`) instead of
+repainting. The widget on the instance changes only on redeploy; until then this
+case fails against it with the old behaviour, which is the correct reading.
 
 **TC-SP-005** is a data problem, not a code one: the `L` and `Not Eligible`
 catalogue rows carry `allow_weekend_holiday = true`, so both appear in a
@@ -156,7 +158,7 @@ source by SP-61, still true of the deployed widget until it is redeployed).
 | TC-SP-001 | Calendar | none | PASS — allowed shifts are data-driven; CO is withheld without an entitlement |
 | TC-SP-002 | Calendar | self-reversing | PASS — one row written, aggregate recomputed with a rate snapshot |
 | TC-SP-003 | Calendar | self-reversing | PASS — the whole CO entitlement lifecycle, window arithmetic included |
-| TC-SP-004 | Calendar | self-reversing | FAIL — a refused write is shown as success |
+| TC-SP-004 | Calendar | self-reversing | PASS once redeployed (SP-164) — a refused write is shown, not repainted as success |
 | TC-SP-005 | Calendar | none | FAIL — the weekend dropdown offers forbidden shifts |
 | TC-SP-006 | Manager | none | PASS — the queue is exactly the direct reportees |
 | TC-SP-007 | Manager | none | PASS — the drill-in agrees with the payroll records |
@@ -244,7 +246,7 @@ in this repository; nothing lives on the machine of whoever built it.
 2. **Retries are bounded and cover waits only, never assertions.** A retry that
    can mask a failed assertion turns a red run green for no reason, and the
    whole value of this pack is that its red runs mean something.
-3. **The three expected failures stay red.** TC-SP-004, TC-SP-005 and TC-SP-009
+3. **The two expected failures stay red.** TC-SP-005 and TC-SP-009
    fail because the product does. If a run goes fully green, the assertions
    broke — check them before believing the good news.
 

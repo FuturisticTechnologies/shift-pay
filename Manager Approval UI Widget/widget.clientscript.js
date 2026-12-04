@@ -16,9 +16,10 @@ api.controller = function ($scope) {
   // data.rows            [{userId, name, initials, employeeId, status,
   //                        statusLabel, submittedOn, approver, actionedOn,
   //                        managerComment, mix[], totalShifts, weekdaysLogged,
-  //                        canAction, totalAmount?, currency?}]
+  //                        canAction, totalAmounts?}]
   // data.counts          {submitted, approved, rejected, notSubmitted, all}
-  // data.totals          {pendingAmount, approvedAmount, currency} | null
+  // data.totals          {pendingAmounts, approvedAmounts} | null
+  //                      each ...Amounts is [{currency, amount}], one per currency
   // data.showPay         boolean — false means amounts were never sent
   // data.weekdaysInMonth number
   // data.monthLabel      'August 2026'
@@ -42,14 +43,11 @@ api.controller = function ($scope) {
   // The first five filter the selected month. History is the odd one out: it
   // spans every month, so it has no count from data.counts and it ignores the
   // month picker entirely.
-  c.tabs = [
-    { key: 'submitted',    label: 'Awaiting me',   count: 'submitted' },
-    { key: 'approved',     label: 'Approved',      count: 'approved' },
-    { key: 'rejected',     label: 'Rejected',      count: 'rejected' },
-    { key: 'notSubmitted', label: 'Not submitted', count: 'notSubmitted' },
-    { key: 'all',          label: 'All',           count: 'all' },
-    { key: 'history',      label: 'History',       count: null }
-  ];
+  c.tabs = c.data.months.map(function(m) {
+    return { key: m.year + '-' + m.month, label: m.label, year: m.year, month: m.month };
+  });
+  c.filter = c.tabs[0].key;
+  c.statusFilter = 'all'; // New status filter
 
   var CURRENCY = { INR: '₹', USD: '$', GBP: '£', EUR: '€' };
 
@@ -66,10 +64,14 @@ api.controller = function ($scope) {
     // Selection is per view. Carrying it across tabs would let a manager
     // bulk-action rows they can no longer see, which is how accidents happen.
     c.clearSelection();
-    c.recalc();
-    // History is a whole-history query, so it is fetched the first time the tab
-    // is opened rather than on every load of the screen.
-    if (key === 'history' && !c.data.history && !c.saving) loadHistory();
+    
+    // Find the month data for the tab
+    var monthData = c.tabs.find(function(t) { return t.key === key; });
+    if (monthData) {
+      loadMonth(monthData.year, monthData.month);
+    } else {
+      c.recalc();
+    }
   };
 
   /** Re-fetch the decision log — it is stale as soon as anything is actioned. */
@@ -95,11 +97,9 @@ api.controller = function ($scope) {
   };
 
   c.selectedIds = function () {
-    var ids = [], visible = c.visible || [];
-    // Derived from what is on screen, so a row filtered out of view can never
-    // be swept into a bulk action by a stale entry in the map.
-    for (var i = 0; i < visible.length; i++) {
-      if (visible[i].canAction && c.selected[visible[i].userId]) ids.push(visible[i].userId);
+    var ids = [];
+    for (var userId in c.selected) {
+      ids.push(userId);
     }
     return ids;
   };
@@ -182,22 +182,22 @@ api.controller = function ($scope) {
              (r.employeeId || '').toLowerCase().indexOf(needle) !== -1;
     }
 
-    // History spans every month and has no per-month status filter, so it is
-    // derived separately and the queue list is emptied — nothing selectable,
-    // nothing actionable, no bulk bar.
-    if (c.filter === 'history') {
-      c.visible = [];
-      c.historyVisible = ((c.data && c.data.history) || []).filter(matches);
-      return;
-    }
-
-    c.historyVisible = [];
+    // Status filter
     var rows = (c.data && c.data.rows) || [];
     c.visible = rows.filter(function (r) {
-      if (c.filter === 'notSubmitted') { if (r.status) return false; }
-      else if (c.filter !== 'all')     { if (r.status !== c.filter) return false; }
+      if (c.statusFilter === 'notSubmitted') { if (r.status) return false; }
+      else if (c.statusFilter !== 'all')     { if (r.status !== c.statusFilter) return false; }
       return matches(r);
     });
+
+    // Sync selection
+    var visibleIds = {};
+    for (var i = 0; i < c.visible.length; i++) {
+      visibleIds[c.visible[i].userId] = true;
+    }
+    for (var userId in c.selected) {
+      if (!visibleIds[userId]) delete c.selected[userId];
+    }
   };
 
   c.prevMonth = function () {
@@ -375,11 +375,24 @@ api.controller = function ($scope) {
     return '○';                              // hollow circle — nothing yet
   };
 
+  /**
+   * One amount in its own currency. A code with no symbol here is printed as
+   * the code, and a missing one as a bare number — never as some other currency.
+   */
   c.money = function (amount, currency) {
     if (amount === null || amount === undefined) return '';
-    var sym = CURRENCY[currency || 'INR'] || '';
-    var n = Math.round(Number(amount) || 0);
-    return sym + groupDigits(n);
+    var n = groupDigits(Math.round(Number(amount) || 0));
+    if (!currency) return n;
+    return CURRENCY[currency] ? CURRENCY[currency] + n : currency + ' ' + n;
+  };
+
+  /** A total: one subtotal per currency, side by side and never added (BR-X6). */
+  c.moneyList = function (list) {
+    if (!list) return '';
+    return list.map(function (t) {
+      var text = c.money(t.amount, t.currency);
+      return (!t.currency && list.length > 1) ? text + ' (no currency)' : text;
+    }).join(' + ');
   };
 
 

@@ -40,11 +40,13 @@ api.controller = function ($scope, $element, $timeout) {
         name:      row.name,
         label:     row.description || row.name,
         short:     row.name,
-        rate:      Number(row.rate) || 0,
-        currency:  row.currency || 'INR',
+        // null when the server withheld pay (show_pay_amounts off)
+        rate:      row.rate === undefined ? null : (Number(row.rate) || 0),
+        currency:  row.currency || '',
         color:     color,
         colorSoft: softTint(color, 0.88),
-        group:     row.day_category || 'other'
+        group:     row.day_category || 'other',
+        ocRole:    row.oc_role || 'none'
       };
       c.shiftTypes[row.sys_id] = entry;
       c.shiftTypeList.push(entry);
@@ -94,7 +96,16 @@ api.controller = function ($scope, $element, $timeout) {
   //                            oc_role, allow_weekday, allow_weekend_holiday, day_category}]
   //   data.allowedShifts    { 'YYYY-MM-DD': [sys_id, ...] }
   //   data.configError      string — non-empty when the catalogue is misconfigured
+  //   data.holidayNames     { 'YYYY-MM-DD': 'Diwali' } for the displayed month
+  //   data.holidayConfigError string — why no holidays are known ('' when fine)
   //   data.lastMonthYear, data.lastMonthMonth, data.lastMonthEntries, data.lastMonthSubmitted
+  function patchMapsFromData() {
+    c.entries       = c.data.entries       || {};
+    c.allowedShifts = c.data.allowedShifts || {};
+    c.holidayNames  = c.data.holidayNames  || {};
+    c.comments      = c.data.comments      || {};
+  }
+
   c.entries       = c.data.entries  || {};
   c.comments      = c.data.comments || {};
   c.locked        = !!c.data.locked;
@@ -102,10 +113,12 @@ api.controller = function ($scope, $element, $timeout) {
   c.year          = c.data.year;
   c.month         = c.data.month;
   c.allowedShifts = c.data.allowedShifts || {};
+  c.holidayNames  = c.data.holidayNames  || {};
   applyApprovalState(c.data);
 
   // ───── UI state ───────────────────────────────────────────────────────────
   c.bulkMode            = false;
+  c.lastSelectedKey     = null;
   c.selected            = {};      // map<dateKey, true>
   c.openCellKey         = null;
   c.openDate            = null;
@@ -114,7 +127,12 @@ api.controller = function ($scope, $element, $timeout) {
   c.popoverStyle        = {};
   c.saving              = false;
   c.saveError           = '';
+  c.loadError           = '';
+  c.sessionExpired      = false;
+  c.retries             = {};      // map<errorField, function> — repeats the failed action
   c.bulkError           = '';
+  c.copyError           = '';
+  c.submitError         = '';
   c.legendOpen          = false;
   c.dropdownOpen        = false;
   c.groupedDropdownList = [];
@@ -130,6 +148,112 @@ api.controller = function ($scope, $element, $timeout) {
 
   c.toggleLegend = function () { c.legendOpen = !c.legendOpen; };
 
+  // ───── Pay estimate ───────────────────────────────────────────────────────
+  // data.pay exists only when show_pay_amounts is on:
+  //   { month: [{currency, amount}], weeks: [{periodStart, amounts: [...]}] }
+  var CURRENCY = { INR: '₹', USD: '$', GBP: '£', EUR: '€' };
+
+  function groupDigits(n) {
+    var neg = n < 0;
+    var s = Math.abs(n).toString();
+    if (s.length <= 3) return (neg ? '-' : '') + s;
+    var rest = s.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+    return (neg ? '-' : '') + rest + ',' + s.slice(-3);
+  }
+
+  /**
+   * One amount in its own currency. A code with no symbol here is printed as
+   * the code, and a missing one as a bare number, never as another currency.
+   */
+  c.money = function (amount, currency) {
+    if (amount === null || amount === undefined) return '';
+    var n = groupDigits(Math.round(Number(amount) || 0));
+    if (!currency) return n;
+    return CURRENCY[currency] ? CURRENCY[currency] + n : currency + ' ' + n;
+  };
+
+  /** A total: one subtotal per currency, side by side and never added. */
+  c.moneyList = function (list) {
+    if (!list) return '';
+    return list.map(function (t) {
+      var text = c.money(t.amount, t.currency);
+      return (!t.currency && list.length > 1) ? text + ' (no currency)' : text;
+    }).join(' + ');
+  };
+
+  /** Legend tooltip text; empty (so no tooltip) when the rate was withheld. */
+  c.rateText = function (t) {
+    if (!t || t.rate === null || t.rate === undefined) return '';
+    return t.rate > 0 ? c.money(t.rate, t.currency) + ' per shift' : 'Unpaid';
+  };
+
+  function buildPay() {
+    var p = c.data && c.data.pay;
+    c.pay = null;
+    if (!p) return;
+    c.pay = {
+      month: p.month,
+      weeks: (p.weeks || []).map(function (w) {
+        var t = w.periodStart.split('-');
+        return {
+          label:   'Week of ' + (+t[2]) + ' ' + SHORT_MONTHS[+t[1] - 1],
+          amounts: w.amounts
+        };
+      })
+    };
+  }
+  c.payWeeksOpen = false;
+  c.togglePayWeeks = function () { c.payWeeksOpen = !c.payWeeksOpen; };
+
+  // ───── CO entitlement panel ───────────────────────────────────────────────
+  // data.entitlements: [{earningDate, windowEnd, daysLeft, consumed, consumedOn}],
+  // oldest first; empty when the enable_co_entitlement option is off.
+  c.coPanelOpen   = false;
+  c.openEnts      = [];
+  c.consumedEnts  = [];
+
+  c.toggleCoPanel = function () { c.coPanelOpen = !c.coPanelOpen; };
+
+  function buildEntitlements() {
+    var list = c.data.entitlements || [];
+    // Same idea as the landing page: a window ending within 3 days is expiring.
+    var t = (c.data.todayKey || '').split('-');
+    var lim = new Date(+t[0], +t[1] - 1, +t[2] + 3);
+    var limitKey = dateKey(lim);
+    c.openEnts = [];
+    c.consumedEnts = [];
+    list.forEach(function (e) {
+      var row = {
+        earningDate: e.earningDate,
+        windowEnd:   e.windowEnd,
+        daysLeft:    e.daysLeft,
+        consumedOn:  e.consumedOn,
+        expiringSoon: !e.consumed && e.windowEnd <= limitKey
+      };
+      (e.consumed ? c.consumedEnts : c.openEnts).push(row);
+    });
+    c.coPanelVisible = optionOn('enable_co_entitlement');
+  }
+
+  /**
+   * The entitlement a consumes_co day will use: the earliest open window that
+   * covers the date (matches the server's oldest-first rule), or the one the
+   * day already consumed.
+   */
+  c.coEntitlementFor = function (dateKeyStr, shiftKey) {
+    var t = c.shiftTypes[shiftKey];
+    if (!t || t.ocRole !== 'consumes_co' || !c.coPanelVisible) return null;
+    var i;
+    for (i = 0; i < c.consumedEnts.length; i++) {
+      if (c.consumedEnts[i].consumedOn === dateKeyStr) return c.consumedEnts[i];
+    }
+    for (i = 0; i < c.openEnts.length; i++) {
+      var e = c.openEnts[i];
+      if (e.earningDate < dateKeyStr && e.windowEnd >= dateKeyStr) return e;
+    }
+    return null;
+  };
+
   c.selectDropdownShift = function (sysId) {
     c.draftShift   = sysId;
     c.dropdownOpen = false;
@@ -138,6 +262,7 @@ api.controller = function ($scope, $element, $timeout) {
   c.toggleBulk = function () {
     c.bulkMode = !c.bulkMode;
     c.selected = {};
+    c.lastSelectedKey = null;
     c.openCellKey = null;
     c.recalc();
   };
@@ -145,6 +270,7 @@ api.controller = function ($scope, $element, $timeout) {
   c.exitBulk = function () {
     c.bulkMode = false;
     c.selected = {};
+    c.lastSelectedKey = null;
     c.recalc();
   };
 
@@ -152,33 +278,55 @@ api.controller = function ($scope, $element, $timeout) {
     var y = c.year, m = c.month + delta;
     if (m < 0)  { m = 11; y--; }
     if (m > 11) { m = 0;  y++; }
+    c.dismissToast();
     c.openCellKey = null;
     c.selected = {};
     c.bulkMode = false;
-    c.saving = true;
-    c.server.get({ action: 'loadMonth', year: y, month: m }).then(function (r) {
+    c.copyError = '';
+    c.bulkError = '';
+    c.submitError = '';
+    loadMonth(y, m);
+  };
+
+  function loadMonth(y, m) {
+    call('loadError', { action: 'loadMonth', year: y, month: m }, function () { loadMonth(y, m); }, function (r) {
       c.saving       = false;
       c.data         = r.data;
       c.year         = r.data.year;
       c.month        = r.data.month;
-      c.entries      = r.data.entries  || {};
       c.comments     = r.data.comments || {};
       c.locked       = !!r.data.locked;
       c.submittedOn  = r.data.submittedOn || '';
       applyApprovalState(r.data);
       buildShiftTypes(r.data.shiftCatalogue);
-      c.allowedShifts = r.data.allowedShifts || {};
+      patchMapsFromData();
       c.refresh();
     });
-  };
+  }
 
   c.onCellClick = function (cell, $event) {
     if (!cell.inMonth || c.locked) return;
     if (c.bulkMode) {
-      // weekends excluded from bulk selection
-      if (cell.weekend) return;
-      c.selected[cell.key] = !c.selected[cell.key];
-      if (!c.selected[cell.key]) delete c.selected[cell.key];
+      // days with no bulk-applicable shift are excluded from bulk selection
+      if (!cell.bulkOk) return;
+      if ($event.shiftKey && c.lastSelectedKey) {
+        var startKey = c.lastSelectedKey;
+        var endKey = cell.key;
+        if (startKey > endKey) {
+          var tmp = startKey;
+          startKey = endKey;
+          endKey = tmp;
+        }
+        c.bulkDayKeys.forEach(function (k) {
+          if (k >= startKey && k <= endKey) {
+            c.selected[k] = true;
+          }
+        });
+      } else {
+        c.selected[cell.key] = !c.selected[cell.key];
+        if (!c.selected[cell.key]) delete c.selected[cell.key];
+        c.lastSelectedKey = cell.key;
+      }
       c.recalc();
       return;
     }
@@ -194,6 +342,92 @@ api.controller = function ($scope, $element, $timeout) {
     $timeout(function () { positionPopover($event.currentTarget); });
   };
 
+  /**
+   * A refused action: show the server's message where the user is looking and
+   * stop. Nothing is closed, cleared or repainted as though the write landed.
+   * The entries/comments/allowed lists are re-synced from the response because
+   * a refusal returns the current stored state, and the screen may be stale
+   * (that is often why the server refused).
+   */
+  function fail(field, d) {
+    c[field] = d.error;
+    c.saving = false;
+    c.data.entitlements  = d.entitlements  || c.data.entitlements;
+    c.data.allowedShifts = d.allowedShifts || c.data.allowedShifts;
+    c.data.entries       = d.entries       || c.data.entries;
+    c.data.comments      = d.comments      || c.data.comments;
+    c.data.pay           = d.pay;
+    patchMapsFromData();
+    c.refresh();
+  }
+
+  var NETWORK_MSG = 'Could not reach the server. Check your connection and try again.';
+  var SESSION_MSG = 'Your session has expired — sign in again.';
+
+  // Login page that returns to this page once the user has signed in.
+  c.loginUrl = '/login.do?sysparm_goto_url=' +
+    encodeURIComponent(window.location.pathname + window.location.search + window.location.hash);
+
+  function timeoutMs() {
+    var s = Number(c.options && c.options.request_timeout_seconds);
+    return (s > 0 ? s : 30) * 1000;
+  }
+
+  // A login page served in place of JSON arrives as a string / empty body.
+  function looksLikeLogin(r) {
+    return !r || !r.data || typeof r.data !== 'object';
+  }
+
+  // Transport-level failure (network, timeout, session). Nothing is repainted or
+  // locked; the error is shown where the action was started, with a Retry.
+  function transportFail(field, retry, status) {
+    c.saving = false;
+    if (status === 401 || status === 403) {
+      c.sessionExpired = true;
+      c[field] = SESSION_MSG;
+      c.retries[field] = null;
+      return;
+    }
+    c[field] = NETWORK_MSG;
+    c.retries[field] = retry;
+  }
+
+  /**
+   * Run one server action with a failure path and a timeout guard.
+   * `done` makes whichever of response / error / timer lands first the only
+   * one that counts, so a late response after the guard fired is ignored.
+   */
+  function call(field, payload, retry, onOk) {
+    var done = false;
+    c.saving = true;
+    c[field] = '';
+    c.retries[field] = null;
+    c.sessionExpired = false;
+    var timer = $timeout(function () {
+      if (done) return;
+      done = true;
+      transportFail(field, retry, 0);
+    }, timeoutMs());
+    c.server.get(payload).then(function (r) {
+      if (done) return;
+      done = true;
+      $timeout.cancel(timer);
+      if (looksLikeLogin(r)) { transportFail(field, retry, 401); return; }
+      if (r.data.error) { fail(field, r.data); return; }
+      onOk(r);
+    }, function (e) {
+      if (done) return;
+      done = true;
+      $timeout.cancel(timer);
+      transportFail(field, retry, e && e.status);
+    });
+  }
+
+  c.retry = function (field) {
+    var fn = c.retries[field];
+    if (fn) fn();
+  };
+
   c.closePopover = function () {
     c.openCellKey  = null;
     c.draftShift   = null;
@@ -202,24 +436,117 @@ api.controller = function ($scope, $element, $timeout) {
     c.dropdownOpen = false;
   };
 
+  function applyDayResponse(r) {
+    c.data.entitlements  = r.data.entitlements  || c.data.entitlements;
+    c.data.allowedShifts = r.data.allowedShifts || c.data.allowedShifts;
+    c.data.entries       = r.data.entries       || c.data.entries;
+    c.data.comments      = r.data.comments      || c.data.comments;
+    c.data.pay           = r.data.pay;
+    patchMapsFromData();
+  }
+
+  // ───── Toast with undo ────────────────────────────────────────────────────
+  // c.toast = { message, undoFn, timer }. One at a time; showing a new one
+  // replaces the old toast and its undo.
+  var SHORT_MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var LONG_MONTHS  = ['January','February','March','April','May','June',
+                      'July','August','September','October','November','December'];
+
+  c.toast      = null;
+  c.toastError = '';
+
+  function undoMs() {
+    var s = Number(c.options && c.options.undo_seconds);
+    return (s > 0 ? s : 8) * 1000;
+  }
+
+  c.dismissToast = function () {
+    if (c.toast && c.toast.timer) $timeout.cancel(c.toast.timer);
+    c.toast      = null;
+    c.toastError = '';
+  };
+
+  function showToast(message, undoFn) {
+    c.dismissToast();
+    c.toast = { message: message, undoFn: undoFn, timer: $timeout(c.dismissToast, undoMs()) };
+  }
+
+  // A refused undo step stays on screen: stop the countdown and the undo.
+  $scope.$watch(function () { return c.toastError; }, function (err) {
+    if (!err || !c.toast) return;
+    if (c.toast.timer) $timeout.cancel(c.toast.timer);
+    c.toast.timer  = null;
+    c.toast.undoFn = null;
+  });
+
+  c.undo = function () {
+    if (!c.toast || !c.toast.undoFn || c.saving || c.locked) return;
+    if (c.toast.timer) $timeout.cancel(c.toast.timer);
+    c.toast.timer = null;
+    c.toast.undoFn();
+  };
+
+  function copyMap(o) {
+    var out = {};
+    for (var k in o) out[k] = o[k];
+    return out;
+  }
+
+  function snapshotDays() {
+    return { entries: copyMap(c.entries), comments: copyMap(c.comments) };
+  }
+
+  // Dates whose shift or comment differs from the snapshot, with the old values.
+  function changedSince(snap) {
+    var seen = {}, out = [];
+    [snap.entries, c.entries, snap.comments, c.comments].forEach(function (m) {
+      for (var k in m) seen[k] = true;
+    });
+    Object.keys(seen).sort().forEach(function (k) {
+      var ps = snap.entries[k] || null, pc = snap.comments[k] || '';
+      if (ps !== (c.entries[k] || null) || pc !== (c.comments[k] || '')) {
+        out.push({ date: k, shift: ps, comment: pc });
+      }
+    });
+    return out;
+  }
+
+  // Replays the inverse one date at a time through the normal save/clear actions,
+  // so entitlement rules still apply; stops at the first refusal.
+  function undoSteps(items, i) {
+    if (i >= items.length) {
+      c.dismissToast();
+      c.refresh();
+      c.saving = false;
+      return;
+    }
+    var it = items[i];
+    var payload = it.shift
+      ? { action: 'saveDay', date: it.date, shift: it.shift, comment: it.comment }
+      : { action: 'clearDay', date: it.date };
+    call('toastError', payload, function () { undoSteps(items, i); }, function (r) {
+      applyDayResponse(r);
+      undoSteps(items, i + 1);
+    });
+  }
+
+  function undoFor(items) {
+    return function () { undoSteps(items, 0); };
+  }
+
+  function dayLabel(key) {
+    return Number(key.slice(8, 10)) + ' ' + SHORT_MONTHS[Number(key.slice(5, 7)) - 1];
+  }
+
   c.saveCell = function () {
     if (!c.draftShift || !c.openCellKey) return;
-    c.saving = true;
-    c.server.get({
+    call('saveError', {
       action:  'saveDay',
       date:    c.openCellKey,
       shift:   c.draftShift,
       comment: c.draftComment || ''
-    }).then(function (r) {
-      if (r.data.error) {
-        c.saving   = false;
-        c.saveError = r.data.error;
-        return;
-      }
-      c.allowedShifts           = r.data.allowedShifts || c.allowedShifts;
-      c.entries[c.openCellKey]  = c.draftShift;
-      c.comments[c.openCellKey] = c.draftComment || '';
-      c.saveError = '';
+    }, c.saveCell, function (r) {
+      applyDayResponse(r);
       c.closePopover();
       c.refresh();
       c.saving = false;
@@ -228,56 +555,134 @@ api.controller = function ($scope, $element, $timeout) {
 
   c.clearCell = function () {
     if (!c.openCellKey) return;
-    c.saving = true;
-    c.server.get({ action: 'clearDay', date: c.openCellKey }).then(function (r) {
-      if (r.data.error) {
-        c.saving    = false;
-        c.saveError = r.data.error;
-        return;
-      }
-      c.allowedShifts = r.data.allowedShifts || c.allowedShifts;
-      delete c.entries[c.openCellKey];
-      delete c.comments[c.openCellKey];
-      c.saveError = '';
+    var key  = c.openCellKey;
+    var snap = snapshotDays();
+    call('saveError', { action: 'clearDay', date: key }, c.clearCell, function (r) {
+      applyDayResponse(r);
       c.closePopover();
       c.refresh();
       c.saving = false;
+      var items = changedSince(snap);
+      if (items.length) showToast('Cleared ' + dayLabel(key), undoFor(items));
     });
   };
 
-  c.selectAllWeekdays = function () {
-    c.workingDayKeys.forEach(function (k) {
-      var cell = c.cellByKey[k];
-      if (cell) c.selected[k] = true;
-    });
+  c.selectAllEligible = function () {
+    c.bulkDayKeys.forEach(function (k) { c.selected[k] = true; });
     c.recalc();
+  };
+
+  /**
+   * Offer last month's pattern as a starting point.
+   *
+   * The server decides what actually copies: each day must pass isAllowedOn, and
+   * grants_co / consumes_co shifts are left out for the same reason bulkSave
+   * refuses them. We reseed from the response rather than painting the pattern
+   * locally, because days the server skipped must stay blank.
+   */
+  c.copyPreviousMonth = function () {
+    if (c.locked || c.saving) return;
+    var snap = snapshotDays();
+    var from = LONG_MONTHS[(c.month + 11) % 12];
+    call('copyError', { action: 'copyPreviousMonth', year: c.year, month: c.month }, c.copyPreviousMonth, function (r) {
+      c.saving = false;
+      c.data   = r.data;
+      patchMapsFromData();
+      c.refresh();
+      var items = changedSince(snap);
+      if (items.length) {
+        showToast('Copied ' + items.length + (items.length === 1 ? ' day' : ' days') + ' from ' + from, undoFor(items));
+      }
+    });
   };
 
   c.bulkApply = function (shiftKey) {
     var dates = [];
     for (var k in c.selected) if (c.selected[k]) dates.push(k);
     if (!dates.length) return;
-    c.saving = true;
-    c.server.get({ action: 'bulkSave', dates: dates, shift: shiftKey }).then(function (r) {
-      if (r.data.error) {
-        c.saving    = false;
-        c.bulkError = r.data.error;
-        return;
-      }
-      c.allowedShifts = r.data.allowedShifts || c.allowedShifts;
-      dates.forEach(function (k) { c.entries[k] = shiftKey; });
+    var snap = snapshotDays();
+    call('bulkError', { action: 'bulkSave', dates: dates, shift: shiftKey }, function () { c.bulkApply(shiftKey); }, function (r) {
+      applyDayResponse(r);
       c.selected  = {};
       c.bulkMode  = false;
-      c.bulkError = '';
       c.refresh();
       c.saving = false;
+      var items = changedSince(snap);
+      if (items.length) {
+        var t = c.shiftTypes[shiftKey];
+        showToast(items.length + (items.length === 1 ? ' day' : ' days') + ' set to ' + (t ? t.label : 'the chosen shift'),
+          undoFor(items));
+      }
     });
   };
 
+  function optionOn(name) {
+    var v = c.options && c.options[name];
+    return !(v === false || v === 'false');
+  }
+
+  // Footer button: open the summary dialog, or submit straight away when
+  // confirm_submit is off.
+  c.startSubmit = function () {
+    if (!c.canSubmit || c.saving) return;
+    if (!optionOn('confirm_submit')) { c.submitMonth(); return; }
+    c.confirm = buildConfirmSummary();
+    c.confirmOpen = true;
+    $timeout(function () {
+      var el = $element[0].querySelector('.shift-confirm__dialog');
+      if (el) el.focus();
+    });
+  };
+
+  c.closeConfirm = function () {
+    if (!c.confirmOpen) return;
+    c.confirmOpen = false;
+    $timeout(function () {
+      var btn = $element[0].querySelector('.shift-widget__submit');
+      if (btn) btn.focus();
+    });
+  };
+
+  c.confirmSubmit = function () {
+    c.closeConfirm();
+    c.submitMonth();
+  };
+
+  c.onConfirmKeydown = function ($event) {
+    if ($event.key === 'Escape' || $event.keyCode === 27) {
+      $event.stopPropagation();
+      c.closeConfirm();
+    }
+  };
+
+  function buildConfirmSummary() {
+    var prefix = c.year + '-' + ('0' + (c.month + 1)).slice(-2) + '-';
+    var counts = c.shiftTypeList
+      .map(function (t) { return { type: t, count: c.currentMonthCounts[t.key] || 0 }; })
+      .filter(function (x) { return x.count > 0; });
+    var days = [], grants = [], consumes = [];
+    Object.keys(c.entries).sort().forEach(function (k) {
+      if (k.indexOf(prefix) !== 0) return;
+      var t = c.shiftTypes[c.entries[k]];
+      if (!t) return;
+      if (c.comments[k]) days.push({ date: k, text: c.comments[k] });
+      if (t.ocRole === 'grants_co')   grants.push({ date: k, label: t.label });
+      if (t.ocRole === 'consumes_co') consumes.push({ date: k, label: t.label });
+    });
+    return {
+      counts:   counts,
+      comments: days,
+      showCo:   optionOn('enable_co_entitlement') && (grants.length || consumes.length) > 0,
+      grants:   grants,
+      consumes: consumes
+    };
+  }
+
   c.submitMonth = function () {
     if (!c.canSubmit) return;
-    c.saving = true;
-    c.server.get({ action: 'submitMonth', year: c.year, month: c.month }).then(function (r) {
+    c.dismissToast();
+    // A refusal leaves the calendar exactly as it was: no lock, no repaint.
+    call('submitError', { action: 'submitMonth', year: c.year, month: c.month }, c.submitMonth, function (r) {
       // Trust the server's own view of the lock rather than assuming success —
       // a rejected submission (e.g. a weekday went missing between render and
       // click) must not leave the calendar locked on screen.
@@ -287,6 +692,28 @@ api.controller = function ($scope, $element, $timeout) {
       c.recalc();
       c.saving      = false;
     });
+  };
+
+  c.onCellKeydown = function ($event, cell) {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].indexOf($event.key) !== -1) {
+      $event.preventDefault();
+      var idx = cell.idx;
+      var newIdx = idx;
+      switch ($event.key) {
+        case 'ArrowUp':    newIdx = idx - 7; break;
+        case 'ArrowDown':  newIdx = idx + 7; break;
+        case 'ArrowLeft':  newIdx = idx - 1; break;
+        case 'ArrowRight': newIdx = idx + 1; break;
+      }
+      
+      if (newIdx >= 0 && newIdx < c.cells.length) {
+          var nextCell = c.cells[newIdx];
+          if (nextCell.inMonth) {
+              var el = $element[0].querySelector('.shift-cell[data-idx="' + newIdx + '"]');
+              if (el) el.focus();
+          }
+      }
+    }
   };
 
   c.onKeydown = function ($event) {
@@ -301,6 +728,9 @@ api.controller = function ($scope, $element, $timeout) {
   // ───── Build / refresh derived view state ─────────────────────────────────
 
   c.refresh = function () {
+    buildEntitlements();
+    buildPay();
+    buildCorrections();
     buildCells();
     buildLastMonth();
     c.monthLabel     = monthLabel(c.year, c.month);
@@ -375,6 +805,7 @@ api.controller = function ($scope, $element, $timeout) {
         cell.shift      = c.entries[cell.key]  || null;
         cell.comment    = c.comments[cell.key] || null;
         cell.hasComment = !!cell.comment;
+        cell.corrected  = !!c.correctionByDate[cell.key];
       }
     });
   };
@@ -427,9 +858,25 @@ api.controller = function ($scope, $element, $timeout) {
     // lookup helpers
     c.cellByKey = {};
     c.workingDayKeys = [];
+    c.bulkDayKeys = [];
     cells.forEach(function (cell) {
       c.cellByKey[cell.key] = cell;
       if (cell.inMonth && !cell.weekend) c.workingDayKeys.push(cell.key);
+      if (cell.bulkOk) c.bulkDayKeys.push(cell.key);
+    });
+  }
+
+  // A day may join a bulk selection only when the server allows it at least one
+  // shift that bulk can apply. grants_co / consumes_co are refused by bulkSave
+  // while CO entitlement is on, so they do not count. Mirrors the server rule;
+  // the server still enforces it.
+  function bulkEligible(key) {
+    var allowed = c.allowedShifts[key];
+    if (!allowed) return false;
+    var coOn = optionOn('enable_co_entitlement');
+    return allowed.some(function (id) {
+      var t = c.shiftTypes[id];
+      return !!t && !(coOn && t.ocRole !== 'none');
     });
   }
 
@@ -444,12 +891,44 @@ api.controller = function ($scope, $element, $timeout) {
       day:        date.getDate(),
       inMonth:    inMonth,
       weekend:    weekend,
+      holiday:    inMonth ? (c.holidayNames[key] || null) : null,
+      bulkOk:     inMonth && bulkEligible(key),
       isToday:    key === c.data.todayKey,
       future:     inMonth && key > c.data.todayKey,
       shift:      c.entries[key]  || null,
       comment:    c.comments[key] || null,
-      hasComment: !!c.comments[key]
+      hasComment: !!c.comments[key],
+      corrected:  inMonth && !!c.correctionByDate[key]
     };
+  }
+
+  // Manager corrections for the month, newest first (server order). The newest
+  // one per date is the one the popover shows.
+  c.corrections = [];
+  c.correctionByDate = {};
+  c.correctionsOpen = false;
+
+  function shiftLabel(id, emptyText) {
+    if (!id) return emptyText;
+    var t = c.shiftTypes[id];
+    return t ? t.label : 'Shift no longer available';
+  }
+
+  function buildCorrections() {
+    c.corrections = [];
+    c.correctionByDate = {};
+    (c.data.corrections || []).forEach(function (row) {
+      var item = {
+        date:      row.date,
+        fromLabel: shiftLabel(row.previousShift, 'No shift'),
+        toLabel:   shiftLabel(row.newShift, 'Cleared'),
+        reason:    row.reason || '',
+        changedBy: row.changedBy || 'Your manager',
+        changedOn: row.changedOn || ''
+      };
+      c.corrections.push(item);
+      if (!c.correctionByDate[row.date]) c.correctionByDate[row.date] = item;
+    });
   }
 
   function buildLastMonth() {

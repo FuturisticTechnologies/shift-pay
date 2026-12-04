@@ -77,6 +77,8 @@ ShiftPayCalendarRules.prototype = {
     this._coSysId       = null;
     this._compoundOcIds = null;
     this._holidays      = null;
+    this._holidayNames  = {};
+    this._holidayError  = '';
   },
 
   // ============================================================ //
@@ -104,7 +106,7 @@ ShiftPayCalendarRules.prototype = {
         name:           gr.getValue('name')           || '',
         description:    gr.getValue('description')    || '',
         rate:           gr.getValue('rate')           || '0',
-        currency:       gr.getValue('currency')       || 'INR',
+        currency:       gr.getValue('currency')       || '',
         effective_date: gr.getValue('effective_date') || '',
         color_hex:      gr.getValue('color_hex')      || '',
         // Semantic columns — the contract the code branches on.
@@ -157,6 +159,11 @@ ShiftPayCalendarRules.prototype = {
     for (var i = 0; i < cat.length; i++) {
       if (!cat[i].day_category) {
         problems.push('Shift type "' + cat[i].name + '" is missing a day category.');
+      }
+      // No currency is assumed on the catalogue's behalf (PC-2), so a paid
+      // shift type without one produces amounts nobody can read.
+      if (!cat[i].currency && parseFloat(cat[i].rate) > 0) {
+        problems.push('Shift type "' + cat[i].name + '" has a rate but no currency.');
       }
       if (cat[i].oc_role === 'consumes_co') consumers.push('"' + cat[i].name + '"');
     }
@@ -227,20 +234,62 @@ ShiftPayCalendarRules.prototype = {
   holidays: function () {
     if (this._holidays) return this._holidays;
     var set = {};
+    var names = {};
+    this._holidayError = '';
     var schedSysId = gs.getProperty(this.holidayProperty, '');
-    if (!schedSysId) { this._holidays = set; return set; }
-    var gr = new GlideRecord('cmn_schedule_span');
-    gr.addQuery('schedule', schedSysId);
-    gr.query();
-    while (gr.next()) {
-      var startStr = gr.getValue('start_date_time');
-      if (startStr) {
-        var gdt = new GlideDateTime(startStr);
-        set[gdt.getDate().getValue()] = true;
+    if (!schedSysId) {
+      this._holidayError = 'System property ' + this.holidayProperty + ' is not set.';
+    } else {
+      var sched = new GlideRecord('cmn_schedule');
+      if (!sched.get(schedSysId)) {
+        this._holidayError = 'System property ' + this.holidayProperty +
+                             ' points to a schedule that does not exist.';
+      } else {
+        var gr = new GlideRecord('cmn_schedule_span');
+        gr.addQuery('schedule', schedSysId);
+        gr.query();
+        while (gr.next()) {
+          var startStr = gr.getValue('start_date_time');
+          if (startStr) {
+            var gdt = new GlideDateTime(startStr);
+            var key = gdt.getDate().getValue();
+            set[key] = true;
+            // Two spans on one day: keep the first label rather than overwrite.
+            if (!names[key]) names[key] = gr.getValue('name') || '';
+          }
+        }
+        if (!gr.getRowCount()) {
+          this._holidayError = 'The holiday schedule has no entries.';
+        }
       }
     }
+    if (this._holidayError) gs.warn('ShiftPayCalendarRules: ' + this._holidayError);
+    this._holidayNames = names;
     this._holidays = set;
     return set;
+  },
+
+  /**
+   * { 'YYYY-MM-DD': 'Diwali' } for the given 0-indexed month. A holiday whose
+   * span carries no name is simply absent here, though still a holiday.
+   */
+  holidayNamesForMonth: function (y, m) {
+    this.holidays();
+    var prefix = y + '-' + this._pad(m + 1) + '-';
+    var out = {};
+    for (var k in this._holidayNames) {
+      if (k.indexOf(prefix) === 0 && this._holidayNames[k]) out[k] = this._holidayNames[k];
+    }
+    return out;
+  },
+
+  /**
+   * Why the holiday set is empty by misconfiguration, or '' when it is fine.
+   * Informational only: weekends still apply and nothing is blocked.
+   */
+  holidayConfigError: function () {
+    this.holidays();
+    return this._holidayError || '';
   },
 
   isHoliday: function (dateKey) { return !!this.holidays()[dateKey]; },

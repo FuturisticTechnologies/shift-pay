@@ -1,0 +1,11 @@
+sys_id,name,active,oc_role,allow_weekday,allow_weekend_holiday,day_category,color_hex
+a1,UK,true,none,true,true,regular,#1E3A8A
+a2,US,true,none,true,false,regular,#B45309
+a3,L,true,none,true,true,off,#15803D
+a4,Not Eligible,true,none,true,true,off,#64748B
+a5,CO,true,consumes_co,true,false,holiday,#000000
+a6,OC,true,none,false,true,regular,#7C3AED
+a8,OC + UK + CO,true,grants_co,false,true,holiday,#4338CA
+a9,OC + US + CO,false,grants_co,false,true,holiday,#A16207
+a10,Retired shift,true,none,,,,#111111
+a11,Stray,true,,,,,

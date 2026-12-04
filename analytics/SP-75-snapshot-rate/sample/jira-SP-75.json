@@ -1,0 +1,22 @@
+{
+  "key": "SP-75",
+  "summary": "Re-aggregate a deactivated shift type at its snapshot rate",
+  "type": "Task",
+  "parent": {"key": "SP-3", "summary": "Shared business rule layer", "status": "Done"},
+  "status": "Done",
+  "resolution": "Done",
+  "resolutiondate": "2026-11-02",
+  "labels": ["backlog"],
+  "description": "The aggregator rate map reads active catalogue rows only, so a shift type deactivated after being logged re-aggregates at zero.",
+  "comments": [
+    {"date": "2026-09-03", "author": "Maram Divyamadhuri", "text": "Logged separately from SP-33 on the instruction of Geetha. Preserved as a known wart. Fixing it means reading the rate from the summary snapshot rather than the live catalogue."},
+    {"date": "2026-09-08", "author": "Maram Divyamadhuri", "text": "Updated aggregation to preserve the snapshot rate when re-aggregating deactivated shift types, and added coverage so deactivated types do not re-aggregate at zero."},
+    {"date": "2026-09-09", "author": "Geetha Nallamada", "text": "Since this fix reads from the summary snapshot instead of the live catalogue, have we verified whether there are edge cases where the snapshot rate might be missing or corrupted?"},
+    {"date": "2026-09-14", "author": "Maram Divyamadhuri", "text": "Requires confirmation of the business rule: should previously logged shifts keep their original rate or be re-aggregated at zero? Moved to Review."},
+    {"date": "2026-11-02", "author": "admin", "text": "Reviewed and approved. Previously logged shifts retain their original applicable rates even if the shift type is later deactivated. Deactivation prevents future use only and must not change historical records or their calculated values."}
+  ],
+  "open_questions": [
+    "Geetha Nallamada (2026-09-09): edge cases where the snapshot rate is missing or corrupted were asked and no answer is recorded in the ticket."
+  ],
+  "snapshot_note": "Recorded from the Jira issue on 2026-12-03. The branch is feature/SP-75-snapshot-rate; the ticket's proposed branch name in the request differs."
+}
