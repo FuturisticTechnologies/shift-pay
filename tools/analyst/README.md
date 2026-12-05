@@ -17,16 +17,4 @@ node tools/analyst/unlogged-days.mjs \
   --period-start 2026-01-05 --period-end 2026-01-16 --cut-off 2026-01-14 --out-dir out
 ```
 
-Writes `managers.csv` and `weeks.csv`. Pass the last run's `managers.csv` as `--previous` to get the change since the last reminder.
-
-## Export reconciliation (SP-158)
-
-`export-reconcile.mjs` compares each pay period's consolidated export total with the ledger total, checks that split files add up to the consolidated file, and states the cause of any difference. Money is held in integer minor units.
-
-```
-node tools/analyst/export-reconcile.mjs \
-  --export-files tools/analyst/samples/export-reconcile/export-files.csv \
-  --ledger tools/analyst/samples/export-reconcile/ledger.csv --out-dir out
-```
-
-Writes `reconciliation.csv`. Statuses: `OK`, `DOUBLE_COUNT`, `DIFFERENCE`, `SPLIT_MISMATCH`, `MISSING_EXPORT`, `MISSING_LEDGER`. The ledger source is not yet defined; `ledger.csv` is the agreed input shape until it is.
+Writes `managers.csv` and `weeks.csv`. Pass the last run's `managers.csv` as `--previous` to get the change since the last reminder. The output for this sample run is in `samples/unlogged-days/expected/`, and `unlogged-days-definitions.md` states what is counted and what is not.
