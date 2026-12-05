@@ -76,7 +76,7 @@ export function runCalendarServer({ input = {}, user = 'emp-1', seed = {} } = {}
   };
 
   const sandbox = loadScriptInclude(
-    ['ShiftPayEntitlements', 'ShiftPayCalendarRules', 'ShiftPayAggregator'],
+    ['ShiftPayEntitlements', 'ShiftPayCalendarRules', 'ShiftPayAggregator', 'ShiftPayFeatures'],
     { gs, GlideRecord: fakeGlide(tables), GlideDateTime: GlideDateTimeStub }
   );
   sandbox.options = {};

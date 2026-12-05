@@ -31,12 +31,7 @@
   // CO entitlement is an optional capability. When disabled, the server skips
   // all entitlement reads/writes and treats CO/compound-OC rows as ordinary
   // shifts governed purely by their u_allow_* flags.
-  var CO_ENABLED = (options.enable_co_entitlement === undefined ||
-                    options.enable_co_entitlement === '' ||
-                    options.enable_co_entitlement === null)
-                   ? true
-                   : (options.enable_co_entitlement === true ||
-                      options.enable_co_entitlement === 'true');
+  var CO_ENABLED = ShiftPayFeatures.coEnabled(options.enable_co_entitlement);
 
   // Pay estimate for the signed-in user. Off by default. When off, nothing
   // monetary goes into `data` at all: not the month/week totals, and not the
