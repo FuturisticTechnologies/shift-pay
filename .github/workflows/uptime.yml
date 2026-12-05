@@ -1,0 +1,37 @@
+name: uptime
+
+# Synthetic check of the portal pages as the test user, every five minutes. Two
+# failed checks in a row fail the run and notify the team (see tools/uptime/README.md).
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One check at a time. A slow run queues rather than running alongside the next one.
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: portal pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check portal pages
+        env:
+          SHIFTPAY_BASE_URL: ${{ vars.SHIFTPAY_BASE_URL }}
+          SHIFTPAY_PAGES: ${{ vars.SHIFTPAY_UPTIME_PAGES }}
+          SHIFTPAY_SESSION_COOKIE: ${{ secrets.SHIFTPAY_UPTIME_COOKIE }}
+          NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
+        run: node tools/uptime/synthetic-check.mjs
