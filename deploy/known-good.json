@@ -1,0 +1,6 @@
+{
+  "version": null,
+  "commit": null,
+  "recordedAt": null,
+  "note": "Set in a PR after a deployment passes both post-deploy checks. Rollback refuses to run while version is null."
+}
