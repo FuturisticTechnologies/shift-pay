@@ -47,6 +47,46 @@
   // recent-activity log, not an export.
   var HISTORY_LIMIT = parseInt(options.history_limit, 10) || 100;
 
+  // Queue page sizes the manager can pick from, and which one a fresh load
+  // starts on. Anything not in the list falls back to 25 rather than being
+  // trusted, so a typo in the option cannot produce a one-row or unbounded page.
+  var PAGE_SIZES = [10, 25, 50, 100];
+  var PAGE_SIZE  = parseInt(options.default_page_size, 10);
+  if (PAGE_SIZES.indexOf(PAGE_SIZE) === -1) PAGE_SIZE = 25;
+
+  // manager_comment is String(1000). The platform truncates silently past that, so
+  // the limit is stated and enforced here; the dialogs' counters read the same
+  // number from data.commentMax rather than repeating it.
+  var COMMENT_MAX = 1000;
+
+  // Quick reasons for the reject dialogs, from a '|'-separated option. Cleaned
+  // here, not trusted: blanks and duplicates dropped, each capped, at most ten.
+  // Same default as option-schema.json: an option never saved reads as undefined,
+  // and an empty string is a deliberate "no quick reasons".
+  var DEFAULT_REASONS = 'Missing on-call dates|Wrong shift on holiday|Weekdays not fully logged|Leave days need a comment';
+  var REASON_MAX_LEN = 200, REASON_MAX_COUNT = 10;
+  var REJECTION_REASONS = (function (raw) {
+    var out = [], seen = {};
+    var parts = ('' + (raw === undefined || raw === null ? '' : raw)).split('|');
+    for (var i = 0; i < parts.length && out.length < REASON_MAX_COUNT; i++) {
+      var t = parts[i].replace(/^\s+|\s+$/g, '').substring(0, REASON_MAX_LEN);
+      if (t && !seen[t.toLowerCase()]) { seen[t.toLowerCase()] = true; out.push(t); }
+    }
+    return out;
+  })(options.rejection_reasons === undefined ? DEFAULT_REASONS : options.rejection_reasons);
+
+  // Thresholds for the advisory review flags. Each is clamped to a sane range and
+  // falls back to its default when absent or junk, so a bad option can neither
+  // disable the flags by accident nor flag every month.
+  function intOption(name, fallback, min, max) {
+    var n = parseInt(options[name], 10);
+    return (isNaN(n) || n < min || n > max) ? fallback : n;
+  }
+  var FLAG_ONCALL_DAYS    = intOption('variance_oncall_days', 6, 1, 31);
+  var FLAG_COST_PCT       = intOption('variance_cost_pct', 20, 1, 500);
+  var FLAG_BASELINE_MONTHS = intOption('variance_baseline_months', 3, 1, 12);
+  var FLAG_MAX_RUN_DAYS   = intOption('variance_max_run_days', 10, 3, 31);
+
   var USER_ID = gs.getUserID();
 
   // Must match the employee calendar's option of the same name: a correction
@@ -70,6 +110,13 @@
                     options.show_pay_amounts === 'true');
 
   data.showPay = SHOW_PAY;
+  data.pageSizes = PAGE_SIZES;
+  data.commentMax = COMMENT_MAX;
+  data.rejectionReasons = REJECTION_REASONS;
+  // The signed-in manager's own id: the client keys their saved view on it, so two
+  // managers sharing a browser never inherit each other's filters.
+  data.userId = USER_ID;
+  data.defaultPageSize = PAGE_SIZE;
 
   // ── Which month are we showing ───────────────────────────────────────────
   var now = new GlideDateTime();
@@ -78,6 +125,16 @@
   data.month = (input && input.month != null) ? parseInt(input.month, 10)
                                               : parseInt(now.getMonthLocalTime(), 10) - 1;
   data.monthLabel = monthLabel(data.year, data.month);
+
+  // Generate last 6 months for tabs
+  data.months = [];
+  var tempY = data.year;
+  var tempM = data.month;
+  for (var i = 0; i < 6; i++) {
+    data.months.push({ year: tempY, month: tempM, label: monthLabel(tempY, tempM) });
+    tempM--;
+    if (tempM < 0) { tempM = 11; tempY--; }
+  }
 
   // ── Who reports to me ────────────────────────────────────────────────────
   // Built before any action runs: it is both the queue's row set and the
@@ -148,8 +205,9 @@
     else if (action === 'reject') {
       // A reason is the entire point of a rejection — the employee has to know
       // what to fix. Enforced here, not only in the dialog.
-      if (!trim(inp.comment)) {
-        fail('A reason is required to reject a timesheet.');
+      var rReasonErr = reasonError(inp.comment);
+      if (rReasonErr) {
+        fail(rReasonErr);
         return;
       }
       var rErr = actionOne(inp.userId, data.year, data.month, 'rejected', trim(inp.comment));
@@ -160,8 +218,9 @@
       var isReject = action === 'bulkReject';
       var bComment = trim(inp.comment);
       // One comment, applied to every rejected timesheet — FR-M7.
-      if (isReject && !bComment) {
-        fail('A reason is required to reject a timesheet.');
+      var bReasonErr = isReject ? reasonError(inp.comment) : '';
+      if (bReasonErr) {
+        fail(bReasonErr);
         return;
       }
       var ids = inp.userIds || [];
@@ -528,6 +587,7 @@
     var timesheets = readTimesheets(idList, y, m);
     var summaries  = readSummaries(idList, y, m);
     var coverage   = readCoverage(idList, y, m);
+    var corrected  = readCorrectionCounts(idList, y, m);
 
     for (var r = 0; r < reportees.length; r++) {
       var rep = reportees[r];
@@ -544,12 +604,14 @@
         status:         status,
         statusLabel:    statusLabel(status),
         submittedOn:    ts ? ts.submittedOn : '',
+        submittedRaw:   ts ? ts.submittedRaw : '',
         approver:       ts ? ts.approver : '',
         actionedOn:     ts ? ts.actionedOn : '',
         managerComment: ts ? ts.managerComment : '',
         mix:            sum.mix,
         totalShifts:    sum.totalShifts,
         weekdaysLogged: cov.weekdaysLogged,
+        correctionCount: corrected[rep.userId] || 0,
         // Only a submitted timesheet is actionable — BR-M1.
         canAction:      status === 'submitted'
       };
@@ -596,6 +658,9 @@
         // presence used to mean "submitted", so that is what they become.
         status:         gr.getValue('status') || 'submitted',
         submittedOn:    gr.getDisplayValue('u_submitted_on') || '',
+        // Stored GMT 'YYYY-MM-DD hh:mm:ss': the display value follows the user's
+        // date format and does not sort, this does. Used only to order the queue.
+        submittedRaw:   gr.getValue('u_submitted_on') || '',
         approver:       gr.getDisplayValue('approver') || '',
         actionedOn:     gr.getDisplayValue('actioned_on') || '',
         managerComment: gr.getValue('manager_comment') || ''
@@ -673,6 +738,153 @@
     return map;
   }
 
+  /** How many manager corrections touch each reportee's month, one grouped read. */
+  function readCorrectionCounts(idList, y, m) {
+    var map = {};
+    var from = y + '-' + pad(m + 1) + '-01';
+    var to   = y + '-' + pad(m + 1) + '-' + pad(daysInMonth(y, m));
+    var gr = new GlideRecord(TABLE_AUDIT);
+    gr.addQuery('user', 'IN', idList);
+    gr.addQuery('date', '>=', from);
+    gr.addQuery('date', '<=', to);
+    gr.query();
+    while (gr.next()) {
+      var uid = gr.getValue('user');
+      map[uid] = (map[uid] || 0) + 1;
+    }
+    return map;
+  }
+
+  // ───── Review flags (advisory) ────────────────────────────────────────────
+  // Things a manager would otherwise have to spot by eye, each with the evidence
+  // that raised it. They are information only: nothing here is read by approve,
+  // reject or any other write, and a flagged month can be approved as it stands.
+  //
+  // What counts as on-call, and as a day off, comes from the catalogue columns
+  // (allow_weekday / allow_weekend_holiday / day_category), never from a name.
+
+  /** "Fri 14" for a YYYY-MM-DD key. */
+  function dayLabel(key) {
+    var DOW_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    var d = new Date(Date.UTC(parseInt(key.substring(0, 4), 10),
+                              parseInt(key.substring(5, 7), 10) - 1,
+                              parseInt(key.substring(8, 10), 10)));
+    return DOW_SHORT[d.getUTCDay()] + ' ' + parseInt(key.substring(8, 10), 10);
+  }
+
+  function shortDate(key) {
+    var MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return parseInt(key.substring(8, 10), 10) + ' ' + MONTH_SHORT[parseInt(key.substring(5, 7), 10) - 1];
+  }
+
+  function dayAfter(key) {
+    var d = new Date(Date.UTC(parseInt(key.substring(0, 4), 10),
+                              parseInt(key.substring(5, 7), 10) - 1,
+                              parseInt(key.substring(8, 10), 10) + 1));
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+
+  // Allowed at weekends/holidays but not on weekdays: that is what makes a shift on-call.
+  function isOnCall(cat) { return !!cat && cat.allow_weekend_holiday && !cat.allow_weekday; }
+
+  // A shift of a type that has since been removed is not known to be a day off,
+  // so it counts as worked rather than quietly breaking a run.
+  function isWorked(cat) { return !cat || cat.day_category !== 'off'; }
+
+  function onCallFlag(keys, days) {
+    var hits = [];
+    for (var i = 0; i < keys.length; i++) {
+      if (isOnCall(catalogById[days[keys[i]].shiftId])) hits.push(keys[i]);
+    }
+    if (hits.length < FLAG_ONCALL_DAYS) return null;
+    var shown = [];
+    for (var j = 0; j < hits.length && j < 8; j++) shown.push(parseInt(hits[j].substring(8, 10), 10));
+    return {
+      kind: 'oncall',
+      title: 'Many on-call days',
+      evidence: hits.length + ' on-call days this month (' + shown.join(', ') +
+                (hits.length > 8 ? ', …' : '') + '). Flagged at ' + FLAG_ONCALL_DAYS + ' or more.'
+    };
+  }
+
+  // The longest unbroken stretch of worked calendar days inside the month. It does
+  // not look across the month boundary: the detail only holds this month's days.
+  function longRunFlag(keys, days) {
+    var best = 0, bestStart = '', bestEnd = '';
+    var len = 0, start = '', prev = '';
+    for (var i = 0; i < keys.length; i++) {
+      var key = keys[i];
+      if (!isWorked(catalogById[days[key].shiftId])) { prev = ''; len = 0; continue; }
+      if (prev && dayAfter(prev) === key) len++;
+      else { len = 1; start = key; }
+      prev = key;
+      if (len > best) { best = len; bestStart = start; bestEnd = key; }
+    }
+    if (best < FLAG_MAX_RUN_DAYS) return null;
+    return {
+      kind: 'run',
+      title: 'Long run without a day off',
+      evidence: best + ' days in a row, ' + shortDate(bestStart) + ' to ' + shortDate(bestEnd) +
+                '. Flagged at ' + FLAG_MAX_RUN_DAYS + ' or more, counted within this month.'
+    };
+  }
+
+  // Cost against the trailing average, by ShiftPayVariance: the same comparison
+  // the payroll variance report makes, on the same snapshotted month rows, with
+  // week rows left out and currencies never added. Pay is withheld from the
+  // browser when show_pay_amounts is off, so this flag does not exist then.
+  function costFlag(userId, y, m) {
+    var curIdx = y * 12 + m;
+    var rows = [];
+    var gr = new GlideRecord(TABLE_SUM);
+    gr.addQuery('u_user', userId);
+    gr.addQuery('u_period_type', 'month');
+    gr.addQuery('u_year', '>=', y - 1);
+    gr.query();
+    while (gr.next()) {
+      var ry = parseInt(gr.getValue('u_year'), 10);
+      var rm = parseInt(gr.getValue('u_month'), 10);          // stored 1-indexed
+      var idx = ry * 12 + (rm - 1);
+      if (idx > curIdx) continue;                              // nothing after the month under review
+      rows.push({ userId: userId, periodType: 'month', year: ry, month: rm,
+                  currency: gr.getValue('u_currency') || '',
+                  amount: parseFloat(gr.getValue('u_amount')) || 0 });
+    }
+    var result = new ShiftPayVariance({
+      baselineMonths: FLAG_BASELINE_MONTHS,
+      threshold:      FLAG_COST_PCT / 100
+    }).compute(rows);
+
+    var parts = [];
+    for (var i = 0; i < result.rows.length; i++) {
+      var r = result.rows[i];
+      if (r.year !== y || r.month !== m + 1 || r.status !== 'increase') continue;
+      parts.push((r.currency ? r.currency + ' ' : '') + Math.round(r.current) + ' against an average of ' +
+                 (r.currency ? r.currency + ' ' : '') + Math.round(r.baseline) +
+                 (r.variancePct === null ? '' : ' (+' + Math.round(r.variancePct * 100) + '%)') +
+                 ' over the ' + r.baselineMonths + ' prior month' + (r.baselineMonths === 1 ? '' : 's'));
+    }
+    if (!parts.length) return null;
+    return {
+      kind: 'cost',
+      title: 'Cost well above the usual',
+      evidence: parts.join('; ') + '. Flagged at +' + FLAG_COST_PCT + '% or more.'
+    };
+  }
+
+  function reviewFlags(userId, y, m, detail) {
+    var days = detail.days || {};
+    var keys = Object.keys(days).sort();
+    var flags = [];
+    var cost = SHOW_PAY ? costFlag(userId, y, m) : null;
+    var oc   = onCallFlag(keys, days);
+    var run  = longRunFlag(keys, days);
+    if (cost) flags.push(cost);
+    if (oc)   flags.push(oc);
+    if (run)  flags.push(run);
+    return flags;
+  }
+
   /**
    * Everything behind the Review button for one reportee-month.
    *
@@ -714,6 +926,7 @@
       ledger:   [],
       weeks:    [],
       changes:  [],
+      corrected: {},
       // What this employee could legally log on each day of the month — the
       // reportee's own entitlement windows, not the manager's. The correction
       // dropdown filters on this; the server re-checks it on the write.
@@ -790,8 +1003,10 @@
     while (au.next()) {
       var pv = catalogById[au.getValue('previous_shift')] || {};
       var nv = catalogById[au.getValue('new_shift')]      || {};
-      detail.changes.push({
-        date:      au.getValue('date'),
+      var cd = au.getValue('date');
+      var change = {
+        date:      cd,
+        label:     dayLabel(cd),
         fromName:  pv.name || '(empty)',
         fromColor: pv.color_hex || '',
         toName:    nv.name || '(cleared)',
@@ -799,8 +1014,14 @@
         reason:    au.getValue('reason') || '',
         changedBy: au.getDisplayValue('changed_by') || '',
         changedOn: au.getDisplayValue('changed_on') || ''
-      });
+      };
+      detail.changes.push(change);
+      // changes run newest first, so the first one seen for a day is its latest
+      if (!detail.corrected[cd]) detail.corrected[cd] = change;
     }
+
+    // Advisory only: computed for display and read by nothing that writes.
+    detail.flags = reviewFlags(userId, y, m, detail);
 
     return detail;
   }
@@ -987,6 +1208,20 @@
     var names = ['January', 'February', 'March', 'April', 'May', 'June',
                  'July', 'August', 'September', 'October', 'November', 'December'];
     return names[m] + ' ' + y;
+  }
+
+  /**
+   * Why a rejection reason is not acceptable, or '' when it is. Blank and
+   * whitespace-only are refused, and so is anything past the column's length,
+   * which the platform would otherwise truncate without a word.
+   */
+  function reasonError(raw) {
+    var t = trim(raw);
+    if (!t) return 'A reason is required to reject a timesheet.';
+    if (t.length > COMMENT_MAX) {
+      return 'The reason is too long (' + t.length + ' of ' + COMMENT_MAX + ' characters).';
+    }
+    return '';
   }
 
   function trim(s) {

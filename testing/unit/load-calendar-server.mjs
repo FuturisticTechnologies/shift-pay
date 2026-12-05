@@ -72,6 +72,7 @@ export function runCalendarServer({ input = {}, user = 'emp-1', seed = {} } = {}
     info: () => {},
     warn: () => {},
     addErrorMessage: (msg) => errors.push(msg),
+    addInfoMessage: () => {},
   };
 
   const sandbox = loadScriptInclude(

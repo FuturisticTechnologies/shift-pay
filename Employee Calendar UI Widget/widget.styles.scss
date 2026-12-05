@@ -59,6 +59,30 @@
   gap: 16px;
   padding: 20px 24px 12px;
 }
+.shift-widget__busy {
+  margin: 0 24px 8px;
+  font-size: 12px;
+  color: var(--shift-text-mute);
+}
+.shift-widget__sessionerror,
+.shift-widget__loaderror {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 24px 12px;
+  padding: 8px 12px;
+  border: 1px solid #FCA5A5;
+  border-radius: 6px;
+  background: #FEF2F2;
+  color: #B91C1C;
+  font-size: 13px;
+}
+.shift-retry {
+  padding: 0 4px;
+  font-size: inherit;
+  color: inherit;
+  text-decoration: underline;
+}
 .shift-widget__configerror {
   display: flex;
   align-items: flex-start;
@@ -144,6 +168,25 @@
   border: 1px solid var(--shift-border);
   border-radius: 6px;
   padding: 2px;
+  position: relative; /* the month picker hangs off this */
+}
+.shift-widget__monthbtn {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  color: var(--shift-text);
+}
+.shift-widget__monthbtn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.shift-widget__monthbtn:focus-visible,
+.shift-widget__today:focus-visible {
+  outline: 3px solid #1D4ED8;
+  outline-offset: 1px;
+}
+.shift-widget__today {
+  margin-left: 2px;
 }
 .shift-widget__monthlabel {
   font-size: 13px;
@@ -151,6 +194,82 @@
   min-width: 130px;
   text-align: center;
   padding: 0 8px;
+}
+
+/* =========================================================
+   Month picker
+   ========================================================= */
+.shift-monthpicker {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: 232px;
+  padding: 10px;
+  background: var(--shift-surface);
+  border: 1px solid var(--shift-border);
+  border-radius: var(--shift-radius);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+}
+.shift-monthpicker__year {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+.shift-monthpicker__months {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.shift-monthpicker__month {
+  padding: 8px 0;
+  background: var(--shift-bg-subtle);
+  border: 1px solid var(--shift-border);
+  border-radius: var(--shift-radius-sm);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.shift-monthpicker__month:hover:not(:disabled) {
+  border-color: #94A3B8;
+}
+.shift-monthpicker__month:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.shift-monthpicker__month--current {
+  background: var(--shift-text);
+  color: #fff;
+  border-color: var(--shift-text);
+}
+.shift-monthpicker__month:focus-visible {
+  outline: 3px solid #1D4ED8;
+  outline-offset: 1px;
+}
+
+/* =========================================================
+   Loading skeleton (same 7-column geometry as the grid)
+   ========================================================= */
+.shift-skeleton {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+.shift-skeleton__cell {
+  height: 78px;
+  border-radius: var(--shift-radius);
+  background: linear-gradient(90deg, #EEF2F7 25%, #F8FAFC 50%, #EEF2F7 75%);
+  background-size: 200% 100%;
+  animation: shiftShimmer 1.2s linear infinite;
+}
+@keyframes shiftShimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shift-skeleton__cell { animation: none; }
 }
 
 /* =========================================================
@@ -308,6 +427,10 @@
   color: var(--shift-text-faint);
   font-style: italic;
 }
+.shift-widget__submiterror {
+  font-size: 12px;
+  color: #B91C1C;
+}
 
 /* =========================================================
    Calendar grid
@@ -330,11 +453,19 @@
 .shift-cal__weekheader > div.shift-cal__weekheader--weekend {
   color: var(--shift-text-faint);
 }
+/* The popover is a sibling of the grid (a dialog cannot live inside role=grid),
+   so it positions against this wrapper instead of the grid itself. */
+.shift-cal__gridwrap {
+  position: relative;
+}
 .shift-cal__grid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 6px;
-  position: relative; /* popover is positioned within this */
+}
+/* Row wrappers exist for role="row" only; the cells still lay out on the grid */
+.shift-cal__row {
+  display: contents;
 }
 
 /* =========================================================
@@ -359,9 +490,17 @@
 .shift-cell:hover:not(:disabled) {
   border-color: #CBD5E1;
 }
-.shift-cell:focus {
-  outline: 2px solid rgba(15, 23, 42, 0.15);
+/* Keyboard focus must be unmistakable: the old 15% outline was invisible on the
+   pale cell tints. Mouse clicks do not show it (focus-visible). */
+.shift-cell:focus { outline: none; }
+.shift-cell:focus-visible,
+.shift-popover button:focus-visible,
+.shift-summary__toggle:focus-visible,
+.shift-popover__textarea:focus-visible,
+.shift-widget__cal .shift-dropdown__item:focus-visible {
+  outline: 3px solid #1D4ED8;
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fff;
 }
 .shift-cell:disabled {
   cursor: default;
@@ -379,6 +518,43 @@
 }
 .shift-cell--weekend:not(.shift-cell--has-shift) {
   opacity: 0.55;
+}
+/* Holiday: a dashed amber edge plus a star and the name, so it never relies on colour alone. */
+.shift-cell--holiday:not(.shift-cell--outside) {
+  border: 1.5px dashed #B45309;
+}
+.shift-cell--holiday .shift-cell__date {
+  color: #B45309;
+}
+.shift-cell--holiday.shift-cell--weekend:not(.shift-cell--has-shift) {
+  opacity: 1;
+}
+.shift-cell__holiday {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  font-size: 10px;
+  line-height: 1.2;
+  color: #92400E;
+}
+.shift-cell__holiday-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shift-popover__holiday {
+  font-size: 12px;
+  font-weight: 600;
+  color: #92400E;
+}
+.shift-legend-panel__chip--holiday {
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1.5px dashed #B45309;
+}
+.shift-legend-panel__chip--weekend {
+  background: #E5E7EB;
 }
 .shift-cell--today {
   border: 1.5px solid var(--shift-text);
@@ -423,6 +599,50 @@
   border-radius: var(--shift-radius-pill);
   background: var(--shift-text);
   opacity: 0.5;
+}
+.shift-cell__corrected {
+  margin-left: auto;
+  font-size: 10px;
+  color: #B45309;
+}
+.shift-popover__correction {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-left: 3px solid #B45309;
+  background: #FFFBEB;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #334155;
+}
+.shift-popover__correction-title {
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.shift-popover__correction-meta,
+.shift-corrections__meta {
+  color: var(--shift-text-faint);
+}
+.shift-corrections {
+  margin: 0 24px 12px;
+  border: 1px solid #E2E8F0;
+  border-radius: 6px;
+  background: #fff;
+}
+.shift-corrections__toggle {
+  width: 100%;
+  text-align: left;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+}
+.shift-corrections__list {
+  margin: 0;
+  padding: 0 12px 10px 28px;
+  font-size: 12px;
+  color: #334155;
+  li { margin-bottom: 6px; }
 }
 .shift-cell__check {
   width: 16px;
@@ -518,6 +738,54 @@
   font-size: 12px;
   color: #DC2626;
 }
+.shift-popover__co {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #334155;
+}
+
+/* CO entitlement panel */
+.shift-co {
+  margin: 0 24px 12px;
+  border: 1px solid #E2E8F0;
+  border-radius: 6px;
+  background: #fff;
+}
+.shift-co__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  > span { flex: 1; }
+  &:focus-visible { outline: 2px solid #2563EB; outline-offset: -2px; }
+}
+.shift-co__body {
+  padding: 0 12px 10px;
+  font-size: 12px;
+}
+.shift-co__heading {
+  margin-top: 6px;
+  font-weight: 600;
+  color: #475569;
+}
+.shift-co__empty { margin: 2px 0 0; color: #64748B; }
+.shift-co__list { margin: 2px 0 0; padding: 0; list-style: none; }
+.shift-co__item {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 3px 0;
+}
+.shift-co__left { margin-left: auto; }
+.shift-co__item--expiring .shift-co__left { color: #B45309; font-weight: 600; }
+
 .shift-pill--disabled {
   opacity: 0.4;
   cursor: not-allowed;
@@ -708,6 +976,45 @@
   font-size: 11px;
   color: rgba(255, 255, 255, 0.6);
 }
+.shift-bulkbar { flex-wrap: wrap; }
+.shift-bulkbar__days {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.shift-bulkbar__chip {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #fff;
+  border-radius: var(--shift-radius-pill);
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.shift-bulkbar__chip:hover:not(:disabled) { background: rgba(255, 255, 255, 0.22); }
+.shift-bulkbar__chip:disabled { opacity: 0.35; cursor: not-allowed; }
+.shift-bulkbar__link:focus-visible,
+.shift-bulkbar__chip:focus-visible,
+.shift-bulkbar__pill:focus-visible,
+.shift-bulkbar__cancel:focus-visible {
+  outline: 2px solid #93C5FD;
+  outline-offset: 2px;
+}
+/* Visually hidden, still read by assistive tech */
+.shift-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
 .shift-bulkbar__pill {
   padding: 5px 9px;
   border-radius: var(--shift-radius-pill);
@@ -798,6 +1105,38 @@
   border: 0;
   border-top: 1px solid var(--shift-border);
 }
+.shift-pay {
+  margin-top: 10px;
+  font-size: 12px;
+  color: #334155;
+}
+.shift-pay__row,
+.shift-pay__week {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.shift-pay__label { font-weight: 600; }
+.shift-pay__value { font-family: ui-monospace, monospace; }
+.shift-pay__note {
+  font-size: 11px;
+  color: #64748B;
+  margin-bottom: 4px;
+}
+.shift-pay__toggle {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 11px;
+  color: #475569;
+  cursor: pointer;
+}
+.shift-pay__weeks {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+.shift-pay__week { margin-bottom: 2px; }
 .shift-summary__counts {
   font-family: ui-monospace, monospace;
   color: #334155;
@@ -814,6 +1153,21 @@
   color: var(--shift-text-faint);
   font-style: italic;
   margin-top: 10px;
+}
+.shift-summary__copy {
+  margin-top: 12px;
+  width: 100%;
+}
+.shift-summary__copyerror {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #B91C1C;
+}
+
+/* Mobile-only controls: hidden by default, switched on in the block below */
+.shift-summary__toggle,
+.shift-popover__handle {
+  display: none;
 }
 
 /* =========================================================
@@ -849,7 +1203,25 @@
     padding: 10px 16px;
   }
 
+  /* Tap targets: 7 columns on a 360px phone leave ~45px per cell once the gaps
+     are 2px, so the cell is at least 44 x 48. Looser gaps would push it under. */
+  .shift-cal__grid,
+  .shift-cal__weekheader {
+    gap: 2px;
+  }
+  .shift-skeleton {
+    gap: 2px;
+  }
+  .shift-skeleton__cell {
+    height: 56px;
+  }
+  .shift-monthpicker {
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+  }
   .shift-cell {
+    min-height: 48px;
     height: 56px;
     padding: 4px;
   }
@@ -872,8 +1244,60 @@
     border-radius: 16px 16px 0 0;
     box-shadow: 0 -8px 32px rgba(15, 23, 42, 0.22);
     z-index: 1000;
-    padding: 20px 16px 32px;
+    padding: 8px 16px 0;
+    max-height: 85vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     animation: shiftSlideUpBottom 0.2s ease;
+  }
+  .shift-popover__handle {
+    display: block;
+    width: 44px;
+    height: 5px;
+    margin: 0 auto 10px;
+    border-radius: 3px;
+    background: #CBD5E1;
+    /* a generous touch area around the visible bar */
+    box-sizing: content-box;
+    border-top: 12px solid transparent;
+    border-bottom: 12px solid transparent;
+    background-clip: content-box;
+    touch-action: none;
+  }
+  /* Save bar stays in view however long the content grows */
+  .shift-popover__footer {
+    position: sticky;
+    bottom: 0;
+    margin: 12px -16px 0;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--shift-surface);
+    border-top: 1px solid var(--shift-border);
+  }
+  .shift-popover__close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Summary folds behind a one-line header */
+  .shift-summary__toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 4px;
+    background: transparent;
+    border: 0;
+    font: inherit;
+    font-weight: 600;
+    color: var(--shift-text);
+    cursor: pointer;
+  }
+  .shift-summary__body {
+    display: none;
+  }
+  .shift-summary--open .shift-summary__body {
+    display: block;
   }
   .shift-popover-backdrop {
     display: block;
@@ -895,6 +1319,84 @@
 }
 
 /* =========================================================
+   Print — one page: who, month, status, the grid and the counts
+   Top-level @media, like the others. Screen-only chrome is hidden; chip and tint
+   colours are forced on because browsers drop backgrounds when printing, and the
+   shift chips are the only thing in the grid that says what was worked.
+   ========================================================= */
+.shift-print-head {
+  display: none;
+}
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+
+  .shift-print-head {
+    display: block;
+    padding: 0 0 8px;
+    font-size: 12px;
+  }
+  .shift-print-head__title {
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .shift-print-head__status {
+    font-weight: 600;
+  }
+
+  .shift-noprint,
+  .shift-widget__header,
+  .shift-widget__legend,
+  .shift-widget__busy,
+  .shift-widget__sessionerror,
+  .shift-banner,
+  .shift-co,
+  .shift-bulkbar,
+  .shift-popover,
+  .shift-popover-backdrop,
+  .shift-monthpicker,
+  .shift-toast-region,
+  .shift-confirm,
+  .shift-widget__footer,
+  .shift-summary__toggle,
+  .shift-summary__copy,
+  .shift-summary__copyerror,
+  .shift-corrections {
+    display: none !important;
+  }
+
+  .shift-widget {
+    border: 0;
+    max-width: none;
+  }
+  .shift-widget__body {
+    display: block;
+    padding: 0;
+  }
+  /* the folded-away mobile summary must still print */
+  .shift-summary__body {
+    display: block !important;
+  }
+  .shift-cal__grid {
+    gap: 3px;
+  }
+  .shift-cell {
+    height: 64px;
+    break-inside: avoid;
+  }
+  .shift-cell,
+  .shift-cell__chip,
+  .shift-mini-cell,
+  .shift-legend-panel__chip {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .shift-summary {
+    margin-top: 10px;
+    break-inside: avoid;
+  }
+}
+
+/* =========================================================
    Animations (top-level — never nested)
    Prefixed with `shift` to avoid colliding with portal-wide keyframes.
    ========================================================= */
@@ -905,4 +1407,64 @@
 @keyframes shiftFadeInBd {
   from { opacity: 0; }
   to   { opacity: 1; }
+}
+
+.shift-confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.5);
+}
+.shift-confirm__dialog {
+  background: #fff;
+  border-radius: 8px;
+  padding: 20px 24px;
+  width: 480px;
+  max-width: 92vw;
+  max-height: 85vh;
+  overflow-y: auto;
+  outline: none;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+.shift-confirm__title { margin: 0 0 12px; font-size: 18px; }
+.shift-confirm__heading { margin: 12px 0 4px; font-size: 13px; text-transform: uppercase; color: #6b7280; }
+.shift-confirm__list { margin: 0; padding-left: 18px; }
+.shift-confirm__warning {
+  margin: 14px 0 0;
+  padding: 8px 10px;
+  background: #fef3c7;
+  border-radius: 4px;
+  font-size: 13px;
+}
+.shift-confirm__actions { margin-top: 16px; display: flex; justify-content: flex-end; gap: 8px; }
+
+.shift-toast-region {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 1060;
+}
+.shift-toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #1f2937;
+  color: #fff;
+  border-radius: 6px;
+  font-size: 14px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+.shift-toast__undo { color: #93c5fd; font-weight: 600; padding: 0 4px; }
+.shift-toast__close {
+  background: none;
+  border: 0;
+  color: #d1d5db;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
 }

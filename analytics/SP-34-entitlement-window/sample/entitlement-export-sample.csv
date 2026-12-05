@@ -1,0 +1,5 @@
+sys_id,u_user,oc_date,u_oc_window_end,u_oc_entry,u_co_entry,u_co_date
+w1,emp-1,2026-10-02,2026-10-13,oc-entry-1,,
+w2,emp-1,2026-10-08,2026-10-19,oc-entry-2,co-entry-2,2026-10-14
+w3,emp-2,2026-09-03,2026-09-14,oc-entry-3,,
+w4,emp-3,2026-10-05,2026-10-14,oc-entry-4,,

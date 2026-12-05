@@ -1,0 +1,25 @@
+<!-- Month Grid Widget -->
+<div class="shift-grid">
+  <!-- Weekday Header -->
+  <div class="shift-grid__header">
+    <div ng-repeat="d in ['Mon','Tue','Wed','Thu','Fri','Sat','Sun']" class="shift-grid__header-cell" ng-bind="d"></div>
+  </div>
+
+  <!-- Days Grid -->
+  <div class="shift-grid__body">
+    <div class="shift-cell"
+         ng-repeat="cell in c.cells track by cell.idx"
+         ng-class="{'shift-cell--outside': !cell.inMonth, 'shift-cell--has-shift': !!cell.shift}"
+         ng-style="cell.shift && {'background-color': c.shiftTypes[cell.shift].colorSoft}">
+      
+      <span class="shift-cell__date" ng-bind="cell.day"></span>
+
+      <!-- Shift Chip -->
+      <div class="shift-chip"
+           ng-if="cell.shift"
+           ng-style="{'background-color': c.catalogue[cell.shift].color_hex}">
+        <span ng-bind="c.shiftTypes[cell.shift].short"></span>
+      </div>
+    </div>
+  </div>
+</div>

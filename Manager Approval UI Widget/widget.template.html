@@ -13,7 +13,8 @@
    - Red is reserved for destructive and error only.
   Classes are namespaced `shift-mgr-` so nothing collides with the calendar.
 -->
-<div class="shift-mgr" ng-class="{'shift-mgr--busy': c.saving}">
+<div class="shift-mgr" ng-class="{'shift-mgr--busy': c.saving}"
+     tabindex="-1" ng-keydown="c.onKeydown($event)">
 
   <!-- Header ==================================================== -->
   <div class="shift-mgr__header">
@@ -30,23 +31,15 @@
     </div>
 
     <div class="shift-mgr__headeractions" ng-if="c.data.canManage">
-      <!-- Hidden on History: that tab spans every month, so a month picker
-           beside it would only invite the question of which month it applies to. -->
-      <div class="shift-mgr__monthnav" ng-if="c.filter !== 'history'">
-        <button type="button" class="shift-mgr__navbtn" ng-click="c.prevMonth()"
-                ng-disabled="c.saving" aria-label="Previous month">
-          <i class="fa fa-chevron-left" aria-hidden="true"></i>
-        </button>
-        <span class="shift-mgr__monthlabel">{{c.data.monthLabel}}</span>
-        <button type="button" class="shift-mgr__navbtn" ng-click="c.nextMonth()"
-                ng-disabled="c.saving" aria-label="Next month">
-          <i class="fa fa-chevron-right" aria-hidden="true"></i>
-        </button>
-      </div>
-      <button type="button" class="shift-mgr__btn" ng-if="c.filter === 'history'"
-              ng-click="c.refreshHistory()" ng-disabled="c.saving">
-        <i class="fa fa-refresh" aria-hidden="true"></i> Refresh
-      </button>
+      <select class="shift-mgr__select" ng-model="c.statusFilter" ng-change="c.onFilterChange()">
+        <!-- Each count is the same data.counts value the stat strip shows, so the
+             filter and the tile beside it cannot disagree. -->
+        <option value="all">All statuses ({{c.data.counts.all}})</option>
+        <option value="submitted">Awaiting action ({{c.data.counts.submitted}})</option>
+        <option value="approved">Approved ({{c.data.counts.approved}})</option>
+        <option value="rejected">Rejected ({{c.data.counts.rejected}})</option>
+        <option value="notSubmitted">Not submitted ({{c.data.counts.notSubmitted}})</option>
+      </select>
     </div>
   </div>
 
@@ -81,21 +74,10 @@
     </div>
 
     <!-- Stat strip ============================================== -->
-    <!-- Month figures, so it is hidden on History, which spans every month. -->
-    <div class="shift-mgr__strip" ng-if="c.filter !== 'history'">
+    <div class="shift-mgr__strip">
       <div class="shift-mgr__stat shift-mgr__stat--lead">
         <span class="shift-mgr__statk">Awaiting action</span>
-        <!-- ⚠ DEMO DEFECT (TC-SP-009) — deliberately bound to counts.all rather
-             than counts.submitted, so the test pack has a failing manager-side
-             case to demonstrate alongside the two genuine calendar findings.
-             This tile therefore reports the size of the TEAM, not the size of
-             the queue, and contradicts the "Awaiting me" tab badge beside it.
-             Chosen because data.counts is display-only — no write path reads it,
-             so the defect cannot affect data.
-             The correct binding is c.data.counts.submitted.
-             DO NOT fix this without updating testing/TEST-CASES-SHIFTPAY.md,
-             or TC-SP-009 goes green for no visible reason. -->
-        <span class="shift-mgr__statv">{{c.data.counts.all}}</span>
+        <span class="shift-mgr__statv">{{c.data.counts.submitted}}</span>
       </div>
       <div class="shift-mgr__stat">
         <span class="shift-mgr__statk">Approved</span>
@@ -119,9 +101,37 @@
     <div class="shift-mgr__toolbar">
       <div class="shift-mgr__search">
         <i class="fa fa-search" aria-hidden="true"></i>
-        <input type="text" ng-model="c.search" ng-change="c.recalc()"
+        <input type="text" ng-model="c.search" ng-change="c.onFilterChange()"
                placeholder="Search reportee…" aria-label="Search reportee">
       </div>
+      <!-- Only offered when the view differs from the default, so a fresh screen
+           carries no dead control. Clears filters, search, sort, the open review and
+           the saved copy, and returns to the current month. -->
+      <button type="button" class="shift-mgr__resetview"
+              ng-if="c.viewIsCustom()" ng-click="c.resetView()" ng-disabled="c.saving">
+        <i class="fa fa-undo" aria-hidden="true"></i> Reset view
+      </button>
+      <!-- Shortcut list. Deliberately not role="dialog": it does not trap focus, and
+           the dialog helper treats the last role="dialog" as the one on top. -->
+      <span class="shift-mgr__helpwrap">
+        <button type="button" class="shift-mgr__helpbtn"
+                ng-click="c.toggleHelp()"
+                aria-expanded="{{c.helpOpen ? 'true' : 'false'}}" aria-controls="shift-mgr-shortcuts"
+                title="Keyboard shortcuts (?)">
+          <i class="fa fa-keyboard-o" aria-hidden="true"></i> Shortcuts
+        </button>
+        <div class="shift-mgr__help" id="shift-mgr-shortcuts" ng-if="c.helpOpen" aria-label="Keyboard shortcuts">
+          <dl class="shift-mgr__helplist">
+            <dt><kbd>J</kbd> <kbd>K</kbd></dt><dd>Next / previous row</dd>
+            <dt><kbd>A</kbd></dt><dd>Approve the focused row</dd>
+            <dt><kbd>R</kbd></dt><dd>Reject the focused row</dd>
+            <dt><kbd>/</kbd></dt><dd>Search</dd>
+            <dt><kbd>?</kbd></dt><dd>Show or hide this list</dd>
+            <dt><kbd>Esc</kbd></dt><dd>Close a dialog or this list</dd>
+          </dl>
+          <p class="shift-mgr__helpnote">Shortcuts pause while you type in a box or have a dialog open.</p>
+        </div>
+      </span>
       <span class="shift-mgr__paynote" ng-if="!c.data.showPay">
         <i class="fa fa-eye-slash" aria-hidden="true"></i> Pay amounts hidden
       </span>
@@ -135,7 +145,15 @@
       <span class="shift-mgr__bulkcount">
         <strong>{{c.selectedCount()}}</strong>
         timesheet<span ng-if="c.selectedCount() !== 1">s</span> selected
+        <span class="shift-mgr__muted" ng-if="c.selectedOffPage()">({{c.selectedOffPage()}} on other pages)</span>
       </span>
+      <!-- Page vs matching: the header checkbox selects this page only; this
+           reaches every awaiting row the current filter and search match. -->
+      <button type="button" class="shift-mgr__btn shift-mgr__btn--ghost"
+              ng-if="c.actionableCount() > c.selectedCount()"
+              ng-click="c.toggleAll()">
+        Select all {{c.actionableCount()}} matching
+      </button>
       <button type="button" class="shift-mgr__btn shift-mgr__btn--ghost"
               ng-click="c.clearSelection()">Clear</button>
       <span class="shift-mgr__spacer"></span>
@@ -150,28 +168,54 @@
     </div>
 
     <!-- Table =================================================== -->
-    <div class="shift-mgr__tablewrap" ng-if="c.filter !== 'history'">
+    <div class="shift-mgr__tablewrap">
       <table class="shift-mgr__table">
         <thead>
           <tr>
             <th class="shift-mgr__selcell">
               <input type="checkbox"
-                     ng-if="c.actionableCount()"
-                     ng-checked="c.allSelected()"
-                     ng-click="c.toggleAll()"
-                     aria-label="Select all timesheets awaiting action">
+                     ng-if="c.pageActionable()"
+                     ng-checked="c.pageAllSelected()"
+                     ng-click="c.togglePage()"
+                     aria-label="Select all timesheets awaiting action on this page">
             </th>
-            <th>Employee</th>
+            <th aria-sort="{{c.ariaSort('name')}}">
+              <button type="button" class="shift-mgr__sort" ng-click="c.sortBy('name')">
+                Employee
+                <i class="fa" ng-class="c.sortKey === 'name' ? (c.sortDir === 'asc' ? 'fa-sort-asc' : 'fa-sort-desc') : 'fa-sort'" aria-hidden="true"></i>
+              </button>
+            </th>
             <th>Shift mix</th>
-            <th class="shift-mgr__num">Weekdays</th>
-            <th class="shift-mgr__num" ng-if="c.data.showPay">Total pay</th>
-            <th>Status</th>
-            <th>Submitted</th>
+            <th class="shift-mgr__num" aria-sort="{{c.ariaSort('days')}}">
+              <button type="button" class="shift-mgr__sort" ng-click="c.sortBy('days')">
+                Weekdays
+                <i class="fa" ng-class="c.sortKey === 'days' ? (c.sortDir === 'asc' ? 'fa-sort-asc' : 'fa-sort-desc') : 'fa-sort'" aria-hidden="true"></i>
+              </button>
+            </th>
+            <th ng-if="c.data.showPay" class="shift-mgr__num" aria-sort="{{c.ariaSort('cost')}}">
+              <button type="button" class="shift-mgr__sort" ng-click="c.sortBy('cost')">
+                Total pay
+                <i class="fa" ng-class="c.sortKey === 'cost' ? (c.sortDir === 'asc' ? 'fa-sort-asc' : 'fa-sort-desc') : 'fa-sort'" aria-hidden="true"></i>
+              </button>
+            </th>
+            <th aria-sort="{{c.ariaSort('status')}}">
+              <button type="button" class="shift-mgr__sort" ng-click="c.sortBy('status')">
+                Status
+                <i class="fa" ng-class="c.sortKey === 'status' ? (c.sortDir === 'asc' ? 'fa-sort-asc' : 'fa-sort-desc') : 'fa-sort'" aria-hidden="true"></i>
+              </button>
+            </th>
+            <th aria-sort="{{c.ariaSort('submitted')}}">
+              <button type="button" class="shift-mgr__sort" ng-click="c.sortBy('submitted')">
+                Submitted
+                <i class="fa" ng-class="c.sortKey === 'submitted' ? (c.sortDir === 'asc' ? 'fa-sort-asc' : 'fa-sort-desc') : 'fa-sort'" aria-hidden="true"></i>
+              </button>
+            </th>
             <th class="shift-mgr__actionhead">Action</th>
           </tr>
         </thead>
         <tbody>
-          <tr ng-repeat="row in c.visible track by row.userId"
+          <tr ng-repeat="row in c.pageRows track by row.userId"
+              data-user="{{row.userId}}" tabindex="-1"
               ng-class="{'shift-mgr__row--todo': row.canAction,
                          'shift-mgr__row--done': !row.canAction,
                          'shift-mgr__row--sel':  c.selected[row.userId] && row.canAction}">
@@ -189,6 +233,10 @@
                 <span class="shift-mgr__avatar">{{row.initials}}</span>
                 <span class="shift-mgr__personname">
                   <span class="shift-mgr__nm">{{row.name}}</span>
+                  <span class="shift-mgr__touched" ng-if="row.correctionCount"
+                        title="{{row.correctionCount}} day correction{{row.correctionCount === 1 ? '' : 's'}} this month">
+                    ✎ {{row.correctionCount}} corrected
+                  </span>
                   <span class="shift-mgr__id" ng-if="row.employeeId">{{row.employeeId}}</span>
                 </span>
               </div>
@@ -269,64 +317,32 @@
       </table>
     </div>
 
-    <!-- History ================================================= -->
-    <!-- Every decision this manager has made, newest first, across all months.
-         Read-only by design: it is a record of what was done, and re-opening a
-         month from here would make it a control surface instead of a log. -->
-    <div class="shift-mgr__tablewrap" ng-if="c.filter === 'history'">
-      <table class="shift-mgr__table">
-        <thead>
-          <tr>
-            <th>Employee</th>
-            <th>Month</th>
-            <th>Decision</th>
-            <th class="shift-mgr__num">Shifts</th>
-            <th class="shift-mgr__num" ng-if="c.data.showPay">Total pay</th>
-            <th>Reason given</th>
-            <th>Actioned</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr ng-repeat="h in c.historyVisible track by (h.userId + h.year + h.month)"
-              class="shift-mgr__row--done">
-            <td>
-              <div class="shift-mgr__person">
-                <span class="shift-mgr__avatar">{{h.initials}}</span>
-                <span class="shift-mgr__personname">
-                  <span class="shift-mgr__nm">{{h.name}}</span>
-                  <span class="shift-mgr__id" ng-if="h.employeeId">{{h.employeeId}}</span>
-                </span>
-              </div>
-            </td>
-            <td>{{h.monthLabel}}</td>
-            <td>
-              <span class="shift-mgr__pill" ng-class="c.pillClass(h.status)">
-                <span class="shift-mgr__pillglyph" aria-hidden="true">{{c.pillGlyph(h.status)}}</span>
-                {{h.statusLabel}}
-              </span>
-            </td>
-            <td class="shift-mgr__num">{{h.totalShifts}}</td>
-            <td class="shift-mgr__num" ng-if="c.data.showPay">{{c.moneyList(h.totalAmounts)}}</td>
-            <td>
-              <span class="shift-mgr__reason" ng-if="h.managerComment"
-                    title="{{h.managerComment}}">{{h.managerComment}}</span>
-              <span class="shift-mgr__muted" ng-if="!h.managerComment">—</span>
-            </td>
-            <td class="shift-mgr__when">
-              <span>{{h.actionedOn}}</span>
-              <div class="shift-mgr__by" ng-if="h.submittedOn">submitted {{h.submittedOn}}</div>
-            </td>
-          </tr>
-
-          <tr ng-if="!c.historyVisible.length && !c.saving">
-            <td colspan="7" class="shift-mgr__norows">
-              <span ng-if="!c.search">You have not approved or rejected anything yet.</span>
-              <span ng-if="c.search">No past decision matches “{{c.search}}”.</span>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+    <!-- Pager =================================================== -->
+    <div class="shift-mgr__pager" ng-if="c.visible.length > 25 || c.pageCount > 1">
+      <label class="shift-mgr__pagesize">
+        Rows per page
+        <select class="shift-mgr__select" ng-model="c.pageSize"
+                ng-options="n for n in c.data.pageSizes"
+                ng-change="c.setPageSize(c.pageSize)"></select>
+      </label>
+      <span class="shift-mgr__pagerange" role="status" aria-live="polite">
+        {{c.pageIndex * c.pageSize + 1}}&ndash;{{c.pageIndex * c.pageSize + c.pageRows.length}} of {{c.visible.length}}
+      </span>
+      <nav class="shift-mgr__pagenav" aria-label="Queue pages">
+        <button type="button" class="shift-mgr__btn" ng-click="c.goToPage(0)"
+                ng-disabled="c.pageIndex === 0" aria-label="First page">&laquo;</button>
+        <button type="button" class="shift-mgr__btn" ng-click="c.goToPage(c.pageIndex - 1)"
+                ng-disabled="c.pageIndex === 0">Previous</button>
+        <span class="shift-mgr__pagenum">Page {{c.pageIndex + 1}} of {{c.pageCount}}</span>
+        <button type="button" class="shift-mgr__btn" ng-click="c.goToPage(c.pageIndex + 1)"
+                ng-disabled="c.pageIndex >= c.pageCount - 1">Next</button>
+        <button type="button" class="shift-mgr__btn" ng-click="c.goToPage(c.pageCount - 1)"
+                ng-disabled="c.pageIndex >= c.pageCount - 1" aria-label="Last page">&raquo;</button>
+      </nav>
     </div>
+
+    <!-- History ================================================= -->
+    <!-- Removed: Replaced with per-month tabs -->
 
     <div class="shift-mgr__footer">
       <span ng-if="c.filter !== 'history'">Chip colours and rates come from the shift catalogue.</span>
@@ -398,6 +414,9 @@
                     ? 'Correct ' + cell.key + (cell.shift ? ', currently ' + cell.shift.name : ', currently empty')
                     : undefined}}">
             <span class="shift-mgr__daynum" ng-if="cell.inMonth">{{cell.day}}</span>
+            <span class="shift-mgr__fixed" ng-if="cell.correction"
+                  title="{{c.correctionTip(cell.correction)}}"
+                  aria-label="{{c.correctionTip(cell.correction)}}">✎</span>
             <span class="shift-mgr__dayshift" ng-if="cell.shift"
                   ng-style="c.chipStyle(cell.shift.color_hex)"
                   title="{{cell.shift.name}}{{cell.comment ? ' — ' + cell.comment : ''}}">
@@ -412,6 +431,17 @@
           </span>
         </div>
 
+        <div ng-if="c.data.detail.flags.length" class="shift-mgr__flags">
+          <h4 class="shift-mgr__h4">Worth a look <span class="shift-mgr__hint">— advisory, does not block approval</span></h4>
+          <div class="shift-mgr__flag" ng-repeat="f in c.data.detail.flags track by f.kind">
+            <span class="shift-mgr__flagglyph" aria-hidden="true">{{c.flagGlyph(f.kind)}}</span>
+            <span>
+              <span class="shift-mgr__flagtitle">{{f.title}}</span>
+              <span class="shift-mgr__flagevidence">{{f.evidence}}</span>
+            </span>
+          </div>
+        </div>
+
         <div ng-if="c.data.detail.comments.length">
           <h4 class="shift-mgr__h4">Employee comments</h4>
           <div class="shift-mgr__comment" ng-repeat="cm in c.data.detail.comments track by cm.date">
@@ -424,7 +454,7 @@
           <h4 class="shift-mgr__h4">Corrections made</h4>
           <div class="shift-mgr__change" ng-repeat="ch in c.data.detail.changes track by $index">
             <div class="shift-mgr__changetop">
-              <span class="shift-mgr__commentdate">{{ch.date}}</span>
+              <span class="shift-mgr__commentdate">{{ch.label}}</span>
               <span class="shift-mgr__chip" ng-style="c.chipStyle(ch.fromColor)">{{ch.fromName}}</span>
               <span aria-hidden="true">→</span>
               <span class="shift-mgr__chip" ng-style="c.chipStyle(ch.toColor)">{{ch.toName}}</span>
@@ -525,15 +555,29 @@
       <label class="shift-mgr__label" for="shift-mgr-reason">
         Reason <span class="shift-mgr__req">required</span>
       </label>
+      <div class="shift-mgr__quick" ng-if="c.data.rejectionReasons.length" role="group" aria-label="Quick reasons">
+        <span class="shift-mgr__quicklabel">Quick reasons</span>
+        <button type="button" class="shift-mgr__quickbtn"
+                ng-repeat="r in c.data.rejectionReasons track by $index"
+                ng-click="c.useReason('single', r)" ng-bind="r"></button>
+      </div>
       <textarea id="shift-mgr-reason" class="shift-mgr__textarea"
                 ng-class="{'shift-mgr__textarea--err': c.rejectError}"
                 ng-model="c.rejectComment"
                 ng-change="c.rejectError = ''"
+                maxlength="{{c.reasonMax()}}"
+                aria-describedby="shift-mgr-reason-help shift-mgr-reason-count"
                 rows="3"
                 placeholder="Tell them what to fix…"></textarea>
-      <div class="shift-mgr__helper" ng-class="{'shift-mgr__helper--err': c.rejectError}">
-        <span ng-if="!c.rejectError">Sent to the employee and stored on the record.</span>
-        <span ng-if="c.rejectError">{{c.rejectError}}</span>
+      <div class="shift-mgr__helper shift-mgr__helper--count" ng-class="{'shift-mgr__helper--err': c.rejectError}">
+        <span id="shift-mgr-reason-help" role="alert">
+          <span ng-if="!c.rejectError">Sent to the employee and stored on the record.</span>
+          <span ng-if="c.rejectError">{{c.rejectError}}</span>
+        </span>
+        <span id="shift-mgr-reason-count" class="shift-mgr__count"
+              ng-class="{'shift-mgr__count--near': c.reasonNearLimit(c.rejectComment)}">
+          {{c.reasonLength(c.rejectComment)}} / {{c.reasonMax()}}
+        </span>
       </div>
       <div class="shift-mgr__note">
         <i class="fa fa-reply" aria-hidden="true"></i>
@@ -544,7 +588,7 @@
       <button type="button" class="shift-mgr__btn" ng-click="c.cancelReject()">Cancel</button>
       <button type="button" class="shift-mgr__btn shift-mgr__btn--danger"
               ng-click="c.confirmReject()"
-              ng-disabled="c.saving || !c.rejectComment.trim()">
+              ng-disabled="c.saving">
         Reject timesheet
       </button>
     </div>
@@ -570,15 +614,29 @@
       <label class="shift-mgr__label" for="shift-mgr-bulkreason">
         Reason <span class="shift-mgr__req">required</span>
       </label>
+      <div class="shift-mgr__quick" ng-if="c.data.rejectionReasons.length" role="group" aria-label="Quick reasons">
+        <span class="shift-mgr__quicklabel">Quick reasons</span>
+        <button type="button" class="shift-mgr__quickbtn"
+                ng-repeat="r in c.data.rejectionReasons track by $index"
+                ng-click="c.useReason('bulk', r)" ng-bind="r"></button>
+      </div>
       <textarea id="shift-mgr-bulkreason" class="shift-mgr__textarea"
                 ng-class="{'shift-mgr__textarea--err': c.bulkError}"
                 ng-model="c.bulkComment"
                 ng-change="c.bulkError = ''"
+                maxlength="{{c.reasonMax()}}"
+                aria-describedby="shift-mgr-bulkreason-help shift-mgr-bulkreason-count"
                 rows="3"
                 placeholder="Tell them what to fix…"></textarea>
-      <div class="shift-mgr__helper" ng-class="{'shift-mgr__helper--err': c.bulkError}">
-        <span ng-if="!c.bulkError">Written to each rejected timesheet.</span>
-        <span ng-if="c.bulkError">{{c.bulkError}}</span>
+      <div class="shift-mgr__helper shift-mgr__helper--count" ng-class="{'shift-mgr__helper--err': c.bulkError}">
+        <span id="shift-mgr-bulkreason-help" role="alert">
+          <span ng-if="!c.bulkError">Written to each rejected timesheet.</span>
+          <span ng-if="c.bulkError">{{c.bulkError}}</span>
+        </span>
+        <span id="shift-mgr-bulkreason-count" class="shift-mgr__count"
+              ng-class="{'shift-mgr__count--near': c.reasonNearLimit(c.bulkComment)}">
+          {{c.reasonLength(c.bulkComment)}} / {{c.reasonMax()}}
+        </span>
       </div>
       <div class="shift-mgr__note">
         <i class="fa fa-reply" aria-hidden="true"></i>
@@ -590,7 +648,7 @@
       <button type="button" class="shift-mgr__btn" ng-click="c.cancelBulkReject()">Cancel</button>
       <button type="button" class="shift-mgr__btn shift-mgr__btn--danger"
               ng-click="c.confirmBulkReject()"
-              ng-disabled="c.saving || !c.bulkComment.trim()">
+              ng-disabled="c.saving">
         Reject {{c.selectedCount()}} timesheet<span ng-if="c.selectedCount() !== 1">s</span>
       </button>
     </div>
@@ -654,11 +712,11 @@
       </div>
     </div>
     <div class="shift-mgr__modalfoot">
-      <button type="button" class="shift-mgr__btn" ng-click="c.cancelCorrect()">Cancel</button>
+      <button type="button" class="shift-mgr__btn" ng-click="c.cancelCorrect()" ng-disabled="c.saving">Cancel</button>
       <button type="button" class="shift-mgr__btn shift-mgr__btn--pri"
               ng-click="c.confirmCorrect()"
               ng-disabled="c.saving || !c.correcting.reason.trim() || !c.correctChanged()">
-        Save correction
+        <span ng-bind="c.saving ? 'Processing...' : 'Save correction'"></span>
       </button>
     </div>
   </div>

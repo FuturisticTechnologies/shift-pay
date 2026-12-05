@@ -146,6 +146,35 @@ ShiftPayEntitlements.prototype = {
   },
 
   /**
+   * Read-only list for display: every open entitlement plus those consumed on a
+   * date within [fromKey, toKey]. Oldest first. daysLeft counts weekdays after
+   * todayKey up to the window end (the same unit as the window itself), and is
+   * 0 once the window has passed or the entitlement is consumed.
+   */
+  listForDisplay: function (fromKey, toKey, todayKey) {
+    var rows = [];
+    if (!this.enabled) return rows;
+    var gr = new GlideRecord(this.entitlementTable);
+    gr.addQuery('u_user', this.userId);
+    gr.orderBy('oc_date');
+    gr.query();
+    while (gr.next()) {
+      var coDate = gr.getValue('u_co_date') || '';
+      var consumed = !!gr.getValue('u_co_entry');
+      if (consumed && (coDate < fromKey || coDate > toKey)) continue;
+      var windowEnd = gr.getValue('u_oc_window_end');
+      rows.push({
+        earningDate: gr.getValue('oc_date'),
+        windowEnd:   windowEnd,
+        daysLeft:    consumed ? 0 : this._weekdaysBetween(todayKey, windowEnd),
+        consumed:    consumed,
+        consumedOn:  consumed ? coDate : ''
+      });
+    }
+    return rows;
+  },
+
+  /**
    * Is dateKey covered by an unconsumed window?
    *
    * Strictly after the OC date and on or before the window end — a CO can never
@@ -325,6 +354,21 @@ ShiftPayEntitlements.prototype = {
       if (dow !== 0 && dow !== 6) count++;
     }
     return d.getFullYear() + '-' + this._pad(d.getMonth() + 1) + '-' + this._pad(d.getDate());
+  },
+
+  /** Weekdays after fromKey up to and including toKey; 0 when toKey is not later. */
+  _weekdaysBetween: function (fromKey, toKey) {
+    if (!fromKey || !toKey || toKey <= fromKey) return 0;
+    var a = fromKey.split('-'), b = toKey.split('-');
+    var d = new Date(parseInt(a[0], 10), parseInt(a[1], 10) - 1, parseInt(a[2], 10));
+    var end = new Date(parseInt(b[0], 10), parseInt(b[1], 10) - 1, parseInt(b[2], 10));
+    var count = 0;
+    while (d < end) {
+      d.setDate(d.getDate() + 1);
+      var dow = d.getDay();
+      if (dow !== 0 && dow !== 6) count++;
+    }
+    return count;
   },
 
   _pad: function (n) { return n < 10 ? '0' + n : '' + n; },

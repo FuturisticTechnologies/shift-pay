@@ -1,0 +1,17 @@
+userId,year,month,currency,current,baselineMonths,baseline,variance,variancePct,status
+emp-1,2026,6,AAA,100,0,,,,no-baseline
+emp-1,2026,7,AAA,100,1,100,0,0,within
+emp-1,2026,8,AAA,100,2,100,0,0,within
+emp-1,2026,9,AAA,130,3,100,30,0.3,increase
+emp-2,2026,6,AAA,200,0,,,,no-baseline
+emp-2,2026,7,AAA,180,1,200,-20,-0.1,within
+emp-2,2026,8,AAA,220,2,190,30,0.1579,within
+emp-2,2026,9,AAA,205,3,200,5,0.025,within
+emp-2,2026,9,BBB,50,0,,,,no-baseline
+emp-3,2026,2,AAA,100,0,,,,no-baseline
+emp-3,2026,4,AAA,100,1,100,0,0,within
+emp-3,2026,5,AAA,100,2,100,0,0,within
+emp-4,2026,6,AAA,300,0,,,,no-baseline
+emp-4,2026,7,AAA,300,1,300,0,0,within
+emp-4,2026,8,AAA,300,2,300,0,0,within
+emp-4,2026,9,AAA,0,3,300,-300,-1,decrease

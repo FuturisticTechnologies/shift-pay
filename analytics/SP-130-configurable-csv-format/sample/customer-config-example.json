@@ -1,0 +1,20 @@
+{
+  "name": "Example customer (illustrative, not a real payroll team)",
+  "note": "Shows what a customer might set: Windows-1252, semicolon, CRLF, relabelled and reordered columns. Values are invented for the fixture.",
+  "encoding": "cp1252",
+  "delimiter": ";",
+  "line_ending": "\r\n",
+  "columns": [
+    {"role": "employee_id", "label": "Staff no"},
+    {"role": "employee_name", "label": "Full name"},
+    {"role": "manager", "label": "Line manager"},
+    {"role": "period", "label": "Pay month"},
+    {"role": "shift_type", "label": "Shift"},
+    {"role": "days", "label": "Days"},
+    {"role": "rate", "label": "Rate"},
+    {"role": "currency", "label": "Ccy"},
+    {"role": "subtotal", "label": "Subtotal"},
+    {"role": "total", "label": "Month total"},
+    {"role": "approval_date", "label": "Approved on"}
+  ]
+}
