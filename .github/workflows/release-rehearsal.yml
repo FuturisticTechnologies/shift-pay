@@ -1,0 +1,39 @@
+name: release-rehearsal
+
+# Runs the release steps on the masked production-like clone before go-live. The
+# rehearsal environment holds that clone's secrets, so it needs its own approval.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: release version to rehearse
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  rehearse:
+    name: dress rehearsal
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: rehearsal
+    env:
+      REHEARSAL_VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run the release steps
+        run: node tools/rehearsal/rehearse.mjs
+
+      - name: Keep the record as evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rehearsal-${{ inputs.version }}
+          path: rehearsal-out/record.json
