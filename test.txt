@@ -1,0 +1,151 @@
+Machine setup and demo guide for this repo, from a fresh Windows box. Written to
+be executed top-to-bottom by a person or an AI agent.
+
+Credentials are **not** here — they are in `connection.txt` at this same root.
+If `connection.txt` is missing, stop and ask whoever sent you the ZIP for it.
+
+## What ZIP consists of :
+
+--
+
+This folder was zipped from a working machine, so it carries files that are
+gitignored and would be absent from a `git clone`. **Do not recreate them.**
+
+| Already here | Meaning |
+|---|---|
+| `connection.txt` | Instance URL and login, filled in |
+| `testing/automation/.env` | `SN_USER` / `SN_PASSWORD`, already set |
+| `testing/automation/node_modules/` | npm dependencies, ~18 MB, intact |
+| `Power BI/ShiftPay.pbix` | The report with its data cached inside |
+
+What does **not** travel in the ZIP is anything installed outside this folder:
+Node.js, Python, Power BI Desktop, and Playwright's browser binaries — those
+live in a user-level cache at `%LOCALAPPDATA%\ms-playwright`, not in
+`node_modules`. That distinction is the whole of the install work below.
+
+---
+
+## First: decide which track you need
+
+The three tracks are independent. Install only what your track needs.
+
+| I want to… | Track | Install needed | Time |
+|---|---|---|---|
+| Demo the ShiftPay app — calendar and manager approvals | **A** | none, just a browser | 0 min |
+| Demo the Power BI report | **B** | Power BI Desktop | 10 min |
+| Run the automated test pack and produce Word evidence | **C** | Node, Python, Playwright browser | 20 min |
+| Stand the whole app up on a *different* instance | **D** | an update set you export first | 1–2 hrs |
+
+**Track A is the main demo.** B and C are supporting demos and neither is
+required for A. **Track D is not a demo** — it is the rebuild, and you only need
+it when moving to a second PDI.
+
+### What this repo does NOT need
+
+Do not go looking for these — their absence is not a problem to fix:
+
+- No build step, bundler, or package manager at the repo root. The widget files
+  under `*/UI Widget/` are source exports that get pasted or pushed into a
+  ServiceNow instance; they are not compiled. **Nothing in this repo has to be
+  built or deployed to run the demo** — the app is already live on the instance.
+- No lint config, no test runner at the root. `testing/` is the only runnable
+  part of the repo.
+- No global npm installs. Everything track C needs is local to
+  `testing/automation/`.
+
+---
+
+## Track A — demo the ShiftPay app
+
+Nothing to install. The app is already deployed and running on the instance;
+these are just URLs. Sign in with the username and password from
+`connection.txt`.
+
+**Start at the landing page and navigate from there.** Deep-linking to an inner
+page works, but the front door is part of the product — open it first and click
+through.
+
+```
+https://dev227442.service-now.com/shiftpay
+```
+
+That is the `shiftpay_home` page. It greets the signed-in user by first name and
+shows cards through to the calendar and to manager approvals. Four portal pages
+exist in total:
+
+| Page | Page ID | Card on the landing page |
+|---|---|---|
+| Home | `shiftpay_home` | — it *is* the landing page |
+| Employee calendar | `fill_shift` | yes |
+| Manager approvals | `manager_approval` | yes |
+| Reports | `shift_reports` | yes |
+
+Any of them can also be opened directly as
+`https://dev227442.service-now.com/shiftpay?id=<page id>`.
+
+> **Read "Known defects to demo around" at the end of this track before
+> presenting.** Three are deliberate or known, and one of them will make the
+> manager screen show a number that looks wrong. Being surprised by it live is
+> avoidable.
+
+### A1 — the employee calendar
+
+The story: shift rules are **data-driven**, not hard-coded, and pay is computed
+as you go.
+
+1. **From the landing page, click the calendar card.** A month grid, a legend of
+   shift types, and weekly and monthly totals down the side.
+2. **Click a weekday.** The dropdown offers only weekday-legal shifts — UK, US,
+   Leave. This list came from the server, per date.
+3. **Pick UK.** The chip appears in its catalogue colour, and the weekly total
+   and pay amount update immediately without a page reload.
+4. **Click a Saturday.** The dropdown is now a different set — the on-call
+   family. Nothing in the code branches on the name "Saturday" or "OC"; the
+   catalogue rows carry `allow_weekday` / `allow_weekend_holiday` columns and
+   the server composes the allowed list from them. Renaming a shift type changes
+   nothing.
+5. **Pick a compound on-call shift** (one of the `OC+…+CO` types). This silently
+   creates a compensatory-off entitlement with a window of seven *weekdays*.
+6. **Click a weekday inside that window.** `CO` is now offered — it was not
+   before step 5. That is the entitlement being honoured.
+7. **Pick CO.** It consumes the entitlement.
+
+The point to land in step 4–7: the calendar is not a form with a list of
+options. It is a rules engine reading a catalogue.
+
+> **Do not demo "Submit month".** `submitMonth` refuses unless *every weekday in
+> the month is logged* — it counts unlogged weekdays and rejects with "Cannot
+> submit: N weekday(s) still unlogged". No month on the `admin` calendar is
+> complete, so the click would be refused.
+>
+> That refusal is also **invisible**: it goes through `gs.addErrorMessage()`,
+> which is the TC-SP-004 defect, so the screen can repaint as though the submit
+> landed. A step that appears to succeed while doing nothing is the one failure
+> mode worth engineering out of a demo.
+>
+> The submitted state is shown from the manager side instead, in A2, where July
+> holds six real submissions. Same point, no risk. If you later want the employee
+> submit flow on screen, it needs a fully-logged month seeded for `admin` first.
+
+### A2 — manager approvals
+
+The story: the manager works a real queue, and every rule is enforced
+server-side.
+
+1. **Back to the landing page, then the manager card.** Per-month tabs, and a
+   queue containing exactly the signed-in manager's direct reportees — nobody
+   else's team can appear. It opens on the **All** tab, so every reportee is
+   visible at once; **Awaiting me** narrows it to the ones needing a decision.
+   Move to **July 2026** — that is the month with the fullest data.
+2. **Drill into a submission.** The review panel shows that person's days and
+   the cost per shift type.
+3. **Correct a single day.** A reason is mandatory and enforced on the server.
+   The correction writes an audit row and re-runs the same entitlement logic the
+   employee's calendar uses. Corrections are only possible while the month is
+   `submitted` — approved is final, rejected is back with the employee.
+4. **Reject one with a comment.** Rejection *reopens* the month so the employee
+   can fix and resubmit; it does not create a second record.
+5. **Approve another**, then **select several and bulk approve**. The bulk path
+   loops the single-row action, so every authorisation check still runs per row.
+6. **Open the History tab.** The manager's own past decisions, across every
+   month. Scoped to decisions *they* made, so it cannot show anyone else's.
