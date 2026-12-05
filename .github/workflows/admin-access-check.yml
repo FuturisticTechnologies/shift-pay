@@ -1,0 +1,27 @@
+name: admin-access-check
+
+# Checks the admin accounts on a hosted instance against deploy/access/policy.json every day.
+# The snapshot is exported from the instance with the same account the uptime job uses.
+
+on:
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: admin access policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the snapshot against the policy
+        run: node tools/access/evaluate.mjs admin-access-snapshot.json deploy/access/policy.json
