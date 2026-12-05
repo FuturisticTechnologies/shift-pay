@@ -1,0 +1,10 @@
+{
+  "description": "An example snapshot of a freshly installed instance that passes every post-install check. Replace the values with the instance's own before relying on it.",
+  "shiftTypes": [{ "name": "Day", "active": true, "rate": 120 }],
+  "holidayRows": 9,
+  "exportTarget": "file_transfer",
+  "assignmentGroup": "ShiftPay Operations",
+  "hrsdPresent": false,
+  "users": [{ "user_name": "demo.employee", "active": true, "manager": "demo.manager" }],
+  "exportSettings": { "file_name_pattern": "shiftpay-{period}", "delimiter": "," }
+}
