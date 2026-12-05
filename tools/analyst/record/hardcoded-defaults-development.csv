@@ -1,0 +1,32 @@
+ref,layer,file,line,kind,text
+development,widget,Employee Calendar UI Widget/widget.clientscript.js,44,currency_code_default,"currency:  row.currency || 'INR',"
+development,widget,Manager Approval UI Widget/widget.clientscript.js,54,currency_symbol,"var CURRENCY = { INR: '₹', USD: '$', GBP: '£', EUR: '€' };"
+development,widget,Manager Approval UI Widget/widget.clientscript.js,380,currency_code_default,var sym = CURRENCY[currency || 'INR'] || '';
+development,widget,Manager Approval UI Widget/widget.clientscript.js,474,locale,* toLocaleString('en-IN') is not dependable across the browsers Service Portal
+development,widget,Manager Approval UI Widget/widget.server-script.js,508,currency_code_default,"out.totals = { pendingAmount: 0, approvedAmount: 0, currency: 'INR' };"
+development,widget,Manager Approval UI Widget/widget.server-script.js,524,currency_code_default,"var sum = summaries[rep.userId]  || { mix: [], totalShifts: 0, totalAmount: 0, currency: 'INR' };"
+development,widget,Manager Approval UI Widget/widget.server-script.js,606,currency_code_default,"if (!map[uid]) map[uid] = { mix: [], totalShifts: 0, totalAmount: 0, currency: 'INR' };"
+development,widget,Manager Approval UI Widget/widget.server-script.js,740,currency_code_default,if (SHOW_PAY) { detail.totalAmount = 0; detail.currency = 'INR'; }
+development,widget,Manager Approval UI Widget/widget.server-script.js,845,currency_code_default,"{ totalShifts: 0, totalAmount: 0, currency: 'INR' };"
+development,widget,Manager Approval UI Widget/widget.server-script.js,905,currency_code_default,"if (!map[key]) map[key] = { totalShifts: 0, totalAmount: 0, currency: 'INR' };"
+development,power_bi,Power BI/build-technical-doc.py,395,currency_symbol,"""roughly £14 per user per month and a decision to take then."")"
+development,power_bi,Power BI/reconcile-monthly-totals.mjs,69,currency_symbol,"'₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });"
+development,power_bi,Power BI/reconcile-monthly-totals.mjs,69,locale,"'₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });"
+development,widget,Reporting UI Widget/widget.clientscript.js,64,currency_symbol,"var CURRENCY = { INR: '₹', USD: '$', GBP: '£', EUR: '€' };"
+development,widget,Reporting UI Widget/widget.clientscript.js,130,currency_code_default,var sym = CURRENCY[currency || (c.data.totals && c.data.totals.currency) || 'INR'] || '';
+development,widget,Reporting UI Widget/widget.clientscript.js,713,locale,* Same implementation as the approval widget: toLocaleString('en-IN') is not
+development,widget,Reporting UI Widget/widget.server-script.js,315,currency_code_default,"people: 0, currency: 'INR' };"
+development,widget,Reports UI Widget/widget.clientscript.js,64,currency_symbol,"var CURRENCY = { INR: '₹', USD: '$', GBP: '£', EUR: '€' };"
+development,widget,Reports UI Widget/widget.clientscript.js,130,currency_code_default,var sym = CURRENCY[currency || (c.data.totals && c.data.totals.currency) || 'INR'] || '';
+development,widget,Reports UI Widget/widget.clientscript.js,713,locale,* Same implementation as the approval widget: toLocaleString('en-IN') is not
+development,widget,Reports UI Widget/widget.server-script.js,321,currency_code_default,"people: 0, currency: 'INR' };"
+development,script_include,Script Includes/ShiftPayAggregator.js,123,currency_code_default,currency: old.getValue('u_currency')      || 'INR'
+development,script_include,Script Includes/ShiftPayAggregator.js,144,currency_code_default,"var rm     = rateMap[shiftId] || previous[shiftId] || { rate: '0', currency: 'INR' };"
+development,script_include,Script Includes/ShiftPayAggregator.js,158,currency_code_default,"ins.setValue('u_currency',      rm.currency || 'INR');"
+development,script_include,Script Includes/ShiftPayAggregator.js,195,currency_code_default,currency: gr.getValue('currency') || 'INR'
+development,script_include,Script Includes/ShiftPayCalendarRules.js,107,currency_code_default,"currency:       gr.getValue('currency')       || 'INR',"
+development,power_bi,tools/build-powerbi-template.py,187,currency_symbol,"'""₹""#,##0.00'),"
+development,power_bi,tools/build-powerbi-template.py,201,currency_symbol,"'FactPay[u_count] * RELATED(DimShiftType[rate]))', '""₹""#,##0.00'),"
+development,power_bi,tools/build-powerbi-template.py,202,currency_symbol,"(""Snapshot Gap"", ""[Value At Current Rates] - [Total Pay]"", '""₹""#,##0.00'),"
+development,power_bi,tools/build-powerbi-template.py,363,locale,"""culture"": ""en-GB"","
+development,power_bi,tools/build-powerbi-template.py,369,locale,"""sourceQueryCulture"": ""en-GB"","

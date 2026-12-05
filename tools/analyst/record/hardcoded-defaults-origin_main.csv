@@ -1,0 +1,15 @@
+ref,layer,file,line,kind,text
+origin/main,widget,Manager Approval UI Widget/widget.clientscript.js,55,currency_symbol,"var CURRENCY = { INR: '₹', USD: '$', GBP: '£', EUR: '€' };"
+origin/main,widget,Manager Approval UI Widget/widget.clientscript.js,488,locale,* toLocaleString('en-IN') is not dependable across the browsers Service Portal
+origin/main,power_bi,Power BI/build-technical-doc.py,395,currency_symbol,"""roughly £14 per user per month and a decision to take then."")"
+origin/main,power_bi,Power BI/reconcile-monthly-totals.mjs,69,currency_symbol,"'₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });"
+origin/main,power_bi,Power BI/reconcile-monthly-totals.mjs,69,locale,"'₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });"
+origin/main,widget,Reporting UI Widget/widget.clientscript.js,68,currency_symbol,"var CURRENCY = { INR: '₹', USD: '$', GBP: '£', EUR: '€' };"
+origin/main,widget,Reporting UI Widget/widget.clientscript.js,736,locale,* Same implementation as the approval widget: toLocaleString('en-IN') is not
+origin/main,widget,Reports UI Widget/widget.clientscript.js,68,currency_symbol,"var CURRENCY = { INR: '₹', USD: '$', GBP: '£', EUR: '€' };"
+origin/main,widget,Reports UI Widget/widget.clientscript.js,736,locale,* Same implementation as the approval widget: toLocaleString('en-IN') is not
+origin/main,power_bi,tools/build-powerbi-template.py,187,currency_symbol,"'""₹""#,##0.00'),"
+origin/main,power_bi,tools/build-powerbi-template.py,201,currency_symbol,"'FactPay[u_count] * RELATED(DimShiftType[rate]))', '""₹""#,##0.00'),"
+origin/main,power_bi,tools/build-powerbi-template.py,202,currency_symbol,"(""Snapshot Gap"", ""[Value At Current Rates] - [Total Pay]"", '""₹""#,##0.00'),"
+origin/main,power_bi,tools/build-powerbi-template.py,363,locale,"""culture"": ""en-GB"","
+origin/main,power_bi,tools/build-powerbi-template.py,369,locale,"""sourceQueryCulture"": ""en-GB"","
