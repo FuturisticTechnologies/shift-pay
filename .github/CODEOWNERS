@@ -1,0 +1,5 @@
+# Changes to the pipeline definitions need a reviewer from the reviewers team. The team must exist in
+# the GitHub organisation, or GitHub ignores the line and the rule does nothing.
+/infra/pipeline/ @FuturisticTechnologies/shiftpay-reviewers
+/.github/workflows/ @FuturisticTechnologies/shiftpay-reviewers
+/.github/CODEOWNERS @FuturisticTechnologies/shiftpay-reviewers
