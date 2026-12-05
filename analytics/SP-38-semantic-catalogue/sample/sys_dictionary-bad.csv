@@ -1,0 +1,10 @@
+name,element,internal_type
+x_1995110_shift_0_shift_type,name,string
+x_1995110_shift_0_shift_type,oc_role,choice
+x_1995110_shift_0_shift_type,u_oc_role,choice
+x_1995110_shift_0_shift_type,allow_weekday,string
+x_1995110_shift_0_shift_type,allow_weekend_holiday,boolean
+x_1995110_shift_0_shift_type,color_hex,string
+x_1995110_shift_0_u_shift_submission,u_user,reference
+x_1995110_shift_0_u_shift_submission,u_date,glide_date
+x_1995110_shift_0_u_shift_submission,u_comment,string

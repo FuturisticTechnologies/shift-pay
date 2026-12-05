@@ -1,0 +1,11 @@
+sys_id,name,active,oc_role,allow_weekday,allow_weekend_holiday,day_category,color_hex
+a1,UK,true,,,,,
+a2,US,true,,,,,#C2410C
+a3,L,true,,,,,
+a4,Not Eligible,true,,,,,
+a5,CO,true,,,,,
+a6,OC,true,,,,,
+a7,OC + CO,true,,,,,
+a8,OC + UK + CO,true,,,,,
+a9,OC + US + CO,false,,,,,
+a10,Retired shift,true,,,,,#111111

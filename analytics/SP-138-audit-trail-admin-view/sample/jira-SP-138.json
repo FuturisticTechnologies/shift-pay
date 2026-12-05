@@ -1,0 +1,23 @@
+{
+  "key": "SP-138",
+  "summary": "Audit trail view for administrators",
+  "type": "Task",
+  "status": "In Progress",
+  "priority": "Medium",
+  "labels": ["backlog", "role-admin"],
+  "parent": {"key": "SP-109", "summary": "ShiftPay administration and configuration", "status": "To Do"},
+  "assignee": "Maram Divyamadhuri",
+  "description": "AC-8 and OBJ-4: approvals, rejections, day corrections and exports should be traceable from one read-only screen. Day corrections are already audited, but approval history depends on SP-81 and exports on the run log.",
+  "references": [
+    {"key": "SP-81", "claimed_as": "approval history", "actual_summary": "Export an approved month to a payroll handoff file", "status": "Done"},
+    {"key": "SP-126", "claimed_as": "run log", "actual_summary": "Export run log table", "status": "To Do"}
+  ],
+  "comments": 1,
+  "development": {"branches": [], "pull_requests": []},
+  "repo_history": {
+    "branch": "feature/SP-138-Audit-trail",
+    "branch_tip_has_sp138_commits": false,
+    "note": "The branch tip equals HEAD; no SP-138 change is committed."
+  },
+  "snapshot_note": "Recorded from Jira on 2026-12-04. The only comment is the developer's start note of 2026-12-04."
+}

@@ -65,11 +65,10 @@
     demoMonth: { year: 2026, month: 6 },  // July
 
     // Exactly one July timesheet is already approved. This matters beyond
-    // realism: the manager widget's "Awaiting action" tile is bound to the total
-    // row count instead of the submitted count (the deliberate TC-SP-009
-    // defect). If every reportee were submitted, both numbers would agree and
-    // the defect would stop being visible — the demo and the test would both
-    // silently lose their point. Keep at least one row in another state.
+    // realism: TC-SP-009 checks the manager widget's "Awaiting action" tile
+    // against the submitted count. If every reportee were submitted, the
+    // submitted count and the total row count would agree, and the case could no
+    // longer tell the two bindings apart. Keep at least one row in another state.
     approvedJulyUser: 'melinda.carleton',
 
     submittedOn: '2026-08-03 09:15:00',

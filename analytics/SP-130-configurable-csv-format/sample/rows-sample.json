@@ -1,0 +1,41 @@
+[
+  {
+    "employee_name": "Rao, Asha",
+    "employee_id": "E001",
+    "manager": "Priya Nair",
+    "period": "2026-08",
+    "shift_type": "Day shift",
+    "days": "12",
+    "rate": "500",
+    "currency": "INR",
+    "subtotal": "6000",
+    "total": "10500",
+    "approval_date": "2026-09-02"
+  },
+  {
+    "employee_name": "José Müller",
+    "employee_id": "E002",
+    "manager": "Priya Nair",
+    "period": "2026-08",
+    "shift_type": "Day shift",
+    "days": "10",
+    "rate": "500",
+    "currency": "INR",
+    "subtotal": "5000",
+    "total": "5000",
+    "approval_date": "2026-09-03"
+  },
+  {
+    "employee_name": "Dev \"DJ\" Kumar; jr",
+    "employee_id": "E004",
+    "manager": "Priya Nair",
+    "period": "2026-08",
+    "shift_type": "On call",
+    "days": "5",
+    "rate": "1500",
+    "currency": "USD",
+    "subtotal": "7500",
+    "total": "7500",
+    "approval_date": "2026-09-04"
+  }
+]

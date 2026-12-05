@@ -1,0 +1,5 @@
+{
+  "bulkRateChange": { "threshold": 5, "windowMinutes": 60, "severity": "high" },
+  "exportOutsideSchedule": { "workingDay": 3, "toleranceWorkingDays": 2, "severity": "medium" },
+  "note": "workingDay follows BRD FR-X1 (default: the 3rd working day of the following month). The offline check ignores public holidays, so the tolerance absorbs a holiday that moves a run by a day or two."
+}

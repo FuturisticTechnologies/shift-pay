@@ -1,0 +1,50 @@
+name: post-deploy-rollback
+
+# Runs the post-deployment checks. If they fail, the last known-good app version is
+# reinstalled automatically and the team is told. Customer data and configuration
+# are never rolled back (see tools/rollback/README.md).
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: post-deploy checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Smoke test and ATF
+        env:
+          SHIFTPAY_BASE_URL: ${{ vars.SHIFTPAY_BASE_URL }}
+          SHIFTPAY_SMOKE_PATHS: ${{ vars.SHIFTPAY_SMOKE_PATHS }}
+          SHIFTPAY_ATF_CMD: ${{ vars.SHIFTPAY_ATF_FAST_CMD }}
+        run: node tools/rollback/post-deploy-checks.mjs
+
+  rollback:
+    name: rollback to last known-good
+    needs: checks
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Reinstall last known-good app version
+        env:
+          SHIFTPAY_ROLLBACK_INSTALL: ${{ vars.SHIFTPAY_ROLLBACK_INSTALL }}
+          NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
+        run: node tools/rollback/rollback.mjs deploy/known-good.json
