@@ -41,3 +41,17 @@ node tools/analyst/export-run-audit.mjs \
 ```
 
 Writes `export-run-audit.csv`. Keep it with the source run log, which remains the record.
+
+## Hours logged against rostered hours (SP-161)
+
+`hours-vs-roster.mjs` compares logged hours with rostered hours per employee per week, flags weeks above or below the agreed threshold, and summarises by manager. The hours each shift type represents and the threshold are required inputs; there are no defaults.
+
+```
+node tools/analyst/hours-vs-roster.mjs \
+  --roster tools/analyst/samples/hours-vs-roster/roster.csv \
+  --submissions tools/analyst/samples/hours-vs-roster/submissions.csv \
+  --shift-hours tools/analyst/samples/hours-vs-roster/shift-hours.csv \
+  --threshold-hours 4 --out-dir out
+```
+
+Writes `hours-vs-roster.csv` and `hours-by-manager.csv`. A shift type with no hours stops the run.

@@ -1,0 +1,4 @@
+user_id,manager_id,week_start,rostered_hours
+u1,m1,2026-01-05,40
+u2,m1,2026-01-05,40
+u3,m2,2026-01-05,20
