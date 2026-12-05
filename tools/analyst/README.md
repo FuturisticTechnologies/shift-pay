@@ -1,0 +1,32 @@
+# Analyst tools
+
+Read-only CSV tools for the analyst tickets SP-158 to SP-163. Each one reads CSV extracts and writes CSV; none calls the instance. The export generator (SP-124/125/130) and the ledger, roster and reminder sources are not in the repository, so each tool states the CSV it expects at the top of its source file.
+
+Run the unit tests with `node --test "testing/unit/*.test.mjs"`. Sample inputs are in `samples/`.
+
+## Unlogged days by manager (SP-159)
+
+`unlogged-days.mjs` counts, for each manager, the employees who still have unlogged working days up to the cut-off, by week, and the change since the last reminder. A working day is Monday to Friday and not a holiday.
+
+```
+node tools/analyst/unlogged-days.mjs \
+  --employees tools/analyst/samples/unlogged-days/employees.csv \
+  --submissions tools/analyst/samples/unlogged-days/submissions.csv \
+  --holidays tools/analyst/samples/unlogged-days/holidays.csv \
+  --previous tools/analyst/samples/unlogged-days/previous.csv \
+  --period-start 2026-01-05 --period-end 2026-01-16 --cut-off 2026-01-14 --out-dir out
+```
+
+Writes `managers.csv` and `weeks.csv`. Pass the last run's `managers.csv` as `--previous` to get the change since the last reminder.
+
+## Export reconciliation (SP-158)
+
+`export-reconcile.mjs` compares each pay period's consolidated export total with the ledger total, checks that split files add up to the consolidated file, and states the cause of any difference. Money is held in integer minor units.
+
+```
+node tools/analyst/export-reconcile.mjs \
+  --export-files tools/analyst/samples/export-reconcile/export-files.csv \
+  --ledger tools/analyst/samples/export-reconcile/ledger.csv --out-dir out
+```
+
+Writes `reconciliation.csv`. Statuses: `OK`, `DOUBLE_COUNT`, `DIFFERENCE`, `SPLIT_MISMATCH`, `MISSING_EXPORT`, `MISSING_LEDGER`. The ledger source is not yet defined; `ledger.csv` is the agreed input shape until it is.
