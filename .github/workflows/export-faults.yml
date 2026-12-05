@@ -1,0 +1,26 @@
+name: export-faults
+
+# Nightly: injects each payroll export fault and checks the admin alert and failed run-log entry.
+
+on:
+  schedule:
+    - cron: "45 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  faults:
+    name: export fault injection
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Inject each fault
+        run: node tools/export-faults/run.mjs
