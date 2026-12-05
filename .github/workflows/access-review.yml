@@ -1,0 +1,34 @@
+name: access-review
+
+# Quarterly review of who holds ShiftPay Admin, Manager and integration roles. The CSV goes to
+# the role owners as an artifact. Access not confirmed within 5 working days is removed.
+
+on:
+  schedule:
+    - cron: "0 9 1 1,4,7,10 *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: quarterly access review
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build the review
+        run: node tools/access/review.mjs access-holders.json deploy/access/role-owners.json > access-review.csv
+
+      - name: Keep the review as evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: access-review
+          path: access-review.csv
+          retention-days: 400

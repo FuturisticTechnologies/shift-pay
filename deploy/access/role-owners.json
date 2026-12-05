@@ -1,0 +1,8 @@
+{
+  "description": "The person who confirms each ShiftPay role in the quarterly access review. Replace each placeholder with a named owner before the first review. Role names must match the instance's role names exactly.",
+  "owners": {
+    "x_1995110_shift_0.admin": "role-owner-admin@example.invalid",
+    "x_1995110_shift_0.manager": "role-owner-manager@example.invalid",
+    "x_1995110_shift_0.integration": "role-owner-integration@example.invalid"
+  }
+}
