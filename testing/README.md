@@ -5,7 +5,7 @@ Test cases, automated execution, and branded Word evidence records.
 
 | | |
 |---|---|
-| [TEST-CASES-SHIFTPAY.md](TEST-CASES-SHIFTPAY.md) | 40 cases — employee calendar, manager approval, configuration |
+| [TEST-CASES-SHIFTPAY.md](TEST-CASES-SHIFTPAY.md) | 47 cases — employee calendar, manager approval, configuration |
 | [automation/](automation/) | Playwright harness (TypeScript) |
 | [unit/](unit/) | Offline unit tests for the Script Includes — no instance, no install |
 | [evidence-generator/](evidence-generator/) | Python + python-docx → one .docx per case |
@@ -101,14 +101,15 @@ signs in again on its own.
 
 ## Read this before "fixing" a red case
 
-Three of the nine automated cases are **expected to fail**. A green run is the
-broken one.
+One of the nine automated cases is **expected to fail**. A green run is the
+broken one. (TC-SP-004 and TC-SP-009 were failures too until SP-164 and SP-57
+fixed them in source; each is now expected to **pass** — but only against a
+widget that has been redeployed. An instance still running the old calendar or
+the old Manager Approval widget fails them, correctly.)
 
 | Case | Verdict | Why |
 |---|---|---|
-| TC-SP-004 | **FAIL (real)** | A refused write is painted on screen as though it succeeded |
 | TC-SP-005 | **FAIL (real)** | The weekend dropdown offers two shifts the documented rules forbid |
-| TC-SP-009 | **FAIL (introduced)** | The "Awaiting action" count contradicts the queue — a deliberate demo defect |
 
 That table is duplicated in machine-readable form in
 `automation/lib/expected-outcomes.ts`, so a run can be checked against it
@@ -120,26 +121,27 @@ not run at all counts as a deviation too — a missing case is not a passing cas
 Fixing a defect means changing its entry there and in
 `TEST-CASES-SHIFTPAY.md` in the same commit.
 
-**TC-SP-004** is the serious one. `c.saveCell`, `c.clearCell` and `c.bulkApply`
-all branch on `r.data.error`; the calendar server script never sets it — all six
-refusal paths call `gs.addErrorMessage()` instead. So every server-side refusal
-in the calendar is invisible, *and* the client takes its success branch and
-repaints the day as though the write landed. The record is correct throughout;
-only the screen lies. The Manager Approval widget already does this properly —
-its `fail()` sets `data.actionError` **and** raises the message.
+**TC-SP-004** (fixed by SP-164, now expected to pass). It used to be the serious
+one: `c.saveCell`, `c.clearCell` and `c.bulkApply` branched on `r.data.error`
+while the calendar server script reported refusals only through
+`gs.addErrorMessage()`, so every refusal repainted as success. The server now
+sets `data.error` on every refusal path and the client shows it
+(`c.saveError`, `c.bulkError`, `c.copyError`, `c.submitError`) instead of
+repainting. The widget on the instance changes only on redeploy; until then this
+case fails against it with the old behaviour, which is the correct reading.
 
 **TC-SP-005** is a data problem, not a code one: the `L` and `Not Eligible`
 catalogue rows carry `allow_weekend_holiday = true`, so both appear in a
 Saturday's dropdown against README §Business Rules. Untick the two columns and it
 goes green. Harmless today only because both rates are ₹0.
 
-**TC-SP-009 is a deliberately introduced defect**, committed and deployed on
-purpose so the pack demonstrates a failing manager-side case. The manager widget
-is otherwise sound. The tile is bound to `c.data.counts.all` instead of
-`c.data.counts.submitted`; the line in `Manager Approval UI Widget/widget.template.html`
-carries a comment saying so. It is cosmetic by construction — `data.counts` is
-display-only and no write path reads it. **If you fix it, update
-TEST-CASES-SHIFTPAY.md too**, or the pack goes green for no visible reason.
+**TC-SP-009 was a deliberately introduced defect**, now fixed. The lead stat tile
+was bound to `c.data.counts.all` instead of `c.data.counts.submitted`, so it
+reported the size of the team rather than the size of the queue. SP-57 corrected
+the binding in source; SP-177 added the counts to the status filter's options and
+`testing/unit/manager-stat-tiles.test.mjs`, which pins the bindings offline. The
+case is now an expected pass. It still fails against an instance running the
+Manager Approval widget from before SP-57, until that widget is redeployed.
 
 Two further real findings are recorded but not automated, because neither
 produces a screenshot: **TC-SP-030** (no holiday schedule is configured, so no
@@ -156,12 +158,12 @@ source by SP-61, still true of the deployed widget until it is redeployed).
 | TC-SP-001 | Calendar | none | PASS — allowed shifts are data-driven; CO is withheld without an entitlement |
 | TC-SP-002 | Calendar | self-reversing | PASS — one row written, aggregate recomputed with a rate snapshot |
 | TC-SP-003 | Calendar | self-reversing | PASS — the whole CO entitlement lifecycle, window arithmetic included |
-| TC-SP-004 | Calendar | self-reversing | FAIL — a refused write is shown as success |
+| TC-SP-004 | Calendar | self-reversing | PASS once redeployed (SP-164) — a refused write is shown, not repainted as success |
 | TC-SP-005 | Calendar | none | FAIL — the weekend dropdown offers forbidden shifts |
 | TC-SP-006 | Manager | none | PASS — the queue is exactly the direct reportees |
 | TC-SP-007 | Manager | none | PASS — the drill-in agrees with the payroll records |
 | TC-SP-008 | Manager | none | PASS — tabs and search filter correctly |
-| TC-SP-009 | Manager | none | FAIL — the introduced defect above |
+| TC-SP-009 | Manager | none | PASS once redeployed (SP-57, SP-177) — the stat strip and status filter agree with the queue |
 
 **Nothing here approves, rejects or corrects a timesheet.** Every write goes to
 the signed-in account's own calendar in a month two ahead of today — unlocked,
@@ -244,8 +246,8 @@ in this repository; nothing lives on the machine of whoever built it.
 2. **Retries are bounded and cover waits only, never assertions.** A retry that
    can mask a failed assertion turns a red run green for no reason, and the
    whole value of this pack is that its red runs mean something.
-3. **The three expected failures stay red.** TC-SP-004, TC-SP-005 and TC-SP-009
-   fail because the product does. If a run goes fully green, the assertions
+3. **The expected failure stays red.** TC-SP-005
+   fails because the product does. If a run goes fully green, the assertions
    broke — check them before believing the good news.
 
 **Verified handover.** Neha ran the complete pack from a clean checkout on

@@ -1,0 +1,14 @@
+[
+  {"id": "FR-X6", "source": "BRD-ShiftPay.md section 9", "requirement": "target month", "field": "target_month"},
+  {"id": "FR-X6", "source": "BRD-ShiftPay.md section 9", "requirement": "number of timesheets", "field": "timesheet_count"},
+  {"id": "FR-X6", "source": "BRD-ShiftPay.md section 9", "requirement": "total value", "field": "total_value"},
+  {"id": "FR-X6", "source": "BRD-ShiftPay.md section 9", "requirement": "the record it was attached to", "field": "target_record"},
+  {"id": "FR-X6", "source": "BRD-ShiftPay.md section 9", "requirement": "success or failure", "field": "status"},
+  {"id": "FR-X8", "source": "BRD-ShiftPay.md section 9", "requirement": "timesheets left out, listed in the run log", "field": "excluded_list"},
+  {"id": "FR-X8", "source": "BRD-ShiftPay.md section 9", "requirement": "how many were left out", "field": "excluded_count"},
+  {"id": "NF-5", "source": "BRD-ShiftPay.md section 13", "requirement": "period in the completed notice", "field": "period_label"},
+  {"id": "NF-6", "source": "BRD-ShiftPay.md section 13", "requirement": "failure summary in the exception notice", "field": "exception_summary"},
+  {"id": "NF-6", "source": "BRD-ShiftPay.md section 13", "requirement": "failure detail", "field": "exception_detail"},
+  {"id": "AC-8", "source": "BRD-ShiftPay.md section 16 (analyst reading)", "requirement": "audit: when the run started", "field": "started_on"},
+  {"id": "AC-8", "source": "BRD-ShiftPay.md section 16 (analyst reading)", "requirement": "audit: when the run finished", "field": "finished_on"}
+]

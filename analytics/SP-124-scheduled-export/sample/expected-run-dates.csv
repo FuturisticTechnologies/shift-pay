@@ -1,0 +1,8 @@
+period,n,holiday_set,expected_run_date,reason
+2026-11,3,none,2026-12-03,1 Dec Tue / 2 Wed / 3 Thu: plain month
+2026-11,3,sample,2026-12-04,2 Dec is a holiday so the count moves on to Fri 4th
+2026-12,3,none,2027-01-05,1 Jan 2027 is a Friday and counts when there is no holiday
+2026-12,3,sample,2027-01-06,1 Jan holiday removed: Mon 4th / Tue 5th / Wed 6th
+2026-02,3,none,2026-03-04,1 Mar 2026 is a Sunday: Mon 2nd / Tue 3rd / Wed 4th
+2026-07,1,none,2026-08-03,1 Aug 2026 is a Saturday: first working day is Mon 3rd
+2026-04,3,none,2026-05-05,1 May 2026 is a Friday: Fri 1st / Mon 4th / Tue 5th

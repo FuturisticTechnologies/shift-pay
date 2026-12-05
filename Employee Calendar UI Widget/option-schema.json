@@ -29,6 +29,46 @@
     "section": "Behaviour"
   },
   {
+    "name": "show_pay_amounts",
+    "label": "Show pay estimate to employees",
+    "type": "boolean",
+    "default": false,
+    "hint": "When off, no monetary value is sent to the browser at all: no estimated allowance and no shift rates in the legend. Enforced server-side, not just hidden in the template. Totals are shown per currency and never added across currencies.",
+    "section": "Behaviour"
+  },
+  {
+    "name": "export_show_pay",
+    "label": "Include pay in printed and CSV copies",
+    "type": "boolean",
+    "default": true,
+    "hint": "Applies to the Print and CSV buttons only. It can hide pay from the copy but never reveals it: if show_pay_amounts is off, no pay reaches the browser and none appears in either copy.",
+    "section": "Behaviour"
+  },
+  {
+    "name": "confirm_submit",
+    "label": "Confirm before submitting a month",
+    "type": "boolean",
+    "default": true,
+    "hint": "When on, Submit month opens a summary dialog (shift counts, comments, CO entitlements) to confirm. When off, the button submits in one click.",
+    "section": "Behaviour"
+  },
+  {
+    "name": "request_timeout_seconds",
+    "label": "Server call timeout (seconds)",
+    "type": "integer",
+    "default": 30,
+    "hint": "A save, bulk, copy, submit or month-load call that has not returned after this long stops showing as working and offers a retry. A response arriving afterwards is ignored.",
+    "section": "Behaviour"
+  },
+  {
+    "name": "undo_seconds",
+    "label": "Undo toast duration (seconds)",
+    "type": "integer",
+    "default": 8,
+    "hint": "How long the toast offering Undo stays on screen after a clear, bulk apply or copy of last month.",
+    "section": "Behaviour"
+  },
+  {
     "name": "shift_table",
     "label": "Day-entry table",
     "type": "string",
@@ -67,5 +107,29 @@
     "default": "x_1995110_shift_0_shift_co_entitlement",
     "hint": "Table name. Tracks CO rights earned by compound OC shifts. See README for full schema.",
     "section": "Data"
+  },
+  {
+    "name": "change_table",
+    "label": "Day change log table",
+    "type": "string",
+    "default": "x_1995110_shift_0_shift_day_change",
+    "hint": "Table name. Audit rows written when a manager corrects a day; read-only here, to show the employee their own corrections.",
+    "section": "Data"
+  },
+  {
+    "name": "earliest_month",
+    "label": "Earliest navigable month",
+    "type": "string",
+    "default": "",
+    "hint": "YYYY-MM, for example 2026-01. The month arrows, picker, Today button and ?month= link will not go earlier. Blank means no limit. Navigation only: it does not change what the server will accept.",
+    "section": "Behaviour"
+  },
+  {
+    "name": "latest_month",
+    "label": "Latest navigable month",
+    "type": "string",
+    "default": "",
+    "hint": "YYYY-MM, for example 2027-03. Nothing navigates later. Blank means no limit. Navigation only: it does not change what the server will accept.",
+    "section": "Behaviour"
   }
 ]

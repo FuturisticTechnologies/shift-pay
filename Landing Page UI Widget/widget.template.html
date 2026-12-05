@@ -26,7 +26,9 @@
         <strong>{{::c.data.coBalanceTitle}}</strong>
         <!-- Zero is a real state, not an empty one: a user who owes nothing
              should be told so rather than shown a blank strip. -->
-        <em ng-if="::c.data.coBalance > 0">
+        <em ng-if="::c.data.coBalance > 0"
+            ng-class="{'shift-home__balance--expiring': c.data.isExpiringSoon}">
+          <i ng-if="::c.data.isExpiringSoon" class="fa fa-exclamation-triangle" aria-hidden="true"></i>
           earliest window closes {{::c.data.coNextExpiry}}
         </em>
         <em ng-if="::c.data.coBalance === 0">nothing outstanding</em>

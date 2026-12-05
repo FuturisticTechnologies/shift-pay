@@ -1,0 +1,16 @@
+{
+  "key": "SP-68",
+  "summary": "Three-track install runbook",
+  "type": "Subtask",
+  "parent": {"key": "SP-67", "summary": "Retarget the application and test pack to the new instance", "status": "Done"},
+  "status": "Done",
+  "labels": ["docs"],
+  "description": "SETUP.md splits the Power BI demo, the test pack and widget deployment into independent tracks so nobody hunts for a build step that never existed.",
+  "comment": "Three independent tracks, each listing only its own dependencies, plus an explicit statement that most of the repository has no build step so nobody goes hunting for one.",
+  "created": "2026-08-31",
+  "updated": "2026-09-03",
+  "related": {
+    "SP-58": {"status": "Done", "claim": "holiday schedule property created on the instance and tested manually"}
+  },
+  "snapshot_note": "Recorded from the Jira issue on 2026-12-03. The repo cannot re-read Jira offline; re-check the issue if its status changes. The SP-58 entry is the status read for the SP-58 pack."
+}

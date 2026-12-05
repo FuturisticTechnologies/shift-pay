@@ -24,6 +24,7 @@
   var TABLE_CAT  = options.catalog_table     || 'x_1995110_shift_0_shift_type';
   var TABLE_SUM  = options.summary_table     || 'x_1995110_shift_0_shift_submission_summary';
   var TABLE_ENT  = options.entitlement_table || 'x_1995110_shift_0_shift_co_entitlement';
+  var TABLE_CHG  = options.change_table      || 'x_1995110_shift_0_shift_day_change';
   var HOLIDAY_PROP = 'x_shiftpay.holiday_schedule';
   var USER_ID    = gs.getUserID();
 
@@ -36,6 +37,12 @@
                    ? true
                    : (options.enable_co_entitlement === true ||
                       options.enable_co_entitlement === 'true');
+
+  // Pay estimate for the signed-in user. Off by default. When off, nothing
+  // monetary goes into `data` at all: not the month/week totals, and not the
+  // catalogue rate or currency either. Stripped here, never hidden in the template.
+  var SHOW_PAY = options.show_pay_amounts === true || options.show_pay_amounts === 'true';
+  var MONEY    = new ShiftPayMoney();
 
   // Every shift rule this widget applies now lives in Script Includes, so the
   // manager approval widget can apply the identical rules to a *reportee*:
@@ -56,9 +63,12 @@
   var ENTITLEMENTS = RULES.entitlements();
 
   // ── Catalogue for client rendering + its configuration check ─────────────
-  data.shiftCatalogue = RULES.catalogue();
+  data.shiftCatalogue = catalogueForClient(RULES.catalogue());
   // Fail loudly, not silently: a catalogue that cannot drive the rules says so.
   data.configError    = RULES.configError();
+
+  // Shown on the printed copy of the month; display name only, nothing else about the user.
+  data.userName       = (typeof gs.getUserDisplayName === 'function') ? (gs.getUserDisplayName() || '') : '';
 
   // ── Determine which month we are showing ─────────────────────────────────
   var now = new GlideDateTime();
@@ -100,27 +110,30 @@
     if (action === 'loadMonth') return;
 
     if (isMonthLocked(data.year, data.month) && action !== 'submitMonth') {
-      gs.addErrorMessage('This month is already submitted and locked.');
+      fail('This month is already submitted and locked.');
       return;
     }
 
     if (action === 'saveDay') {
       var date = inp.date, newShift = inp.shift;
-      if (!date || !newShift || !isValidShift(newShift)) return;
+      if (!date || !newShift || !isValidShift(newShift)) {
+        fail('That shift or date is not valid — nothing was saved.');
+        return;
+      }
 
       var prevShift = getPrevShift(date);
 
       // --- Entitlement side-effects for removing prevShift ---
       var released = ENTITLEMENTS.releasePrevious(date, prevShift, newShift);
       if (!released.ok) {
-        gs.addErrorMessage(released.error);
+        fail(released.error);
         return;
       }
 
       // --- Pre-check CO entitlement before writing ---
       var reserved = ENTITLEMENTS.reserveForNew(date, newShift, prevShift);
       if (!reserved.ok) {
-        gs.addErrorMessage(reserved.error);
+        fail(reserved.error);
         return;
       }
 
@@ -135,12 +148,15 @@
 
     else if (action === 'clearDay') {
       var clDate = inp.date;
-      if (!clDate) return;
+      if (!clDate) {
+        fail('No date was given — nothing was cleared.');
+        return;
+      }
       var clPrev = getPrevShift(clDate);
       // No new shift: passing null selects the "cannot clear" wording.
       var clReleased = ENTITLEMENTS.releasePrevious(clDate, clPrev, null);
       if (!clReleased.ok) {
-        gs.addErrorMessage(clReleased.error);
+        fail(clReleased.error);
         return;
       }
       deleteDay(clDate);
@@ -149,11 +165,14 @@
 
     else if (action === 'bulkSave') {
       var bShift = inp.shift;
-      if (!isValidShift(bShift)) return;
+      if (!isValidShift(bShift)) {
+        fail('That shift is not valid — nothing was saved.');
+        return;
+      }
       // CO and compound-OC must be logged individually (entitlement validation too complex for bulk).
       // Only relevant while CO entitlement is enabled; otherwise they are ordinary shifts.
       if (ENTITLEMENTS.blocksBulk(bShift)) {
-        gs.addErrorMessage('This shift type cannot be applied in bulk — please log it on each date individually.');
+        fail('This shift type cannot be applied in bulk — please log it on each date individually.');
         return;
       }
       var bDates = inp.dates || [];
@@ -161,9 +180,18 @@
       if (bDates.length) recomputeAggregates(bDates);
     }
 
+    else if (action === 'copyPreviousMonth') {
+      copyPreviousMonth(data.year, data.month);
+    }
+
     else if (action === 'submitMonth') {
       submitMonth(inp.year, inp.month);
     }
+  }
+
+  function fail(msg) {
+    data.error = msg;
+    gs.addErrorMessage(msg);
   }
 
 
@@ -183,6 +211,108 @@
     out.approver       = ts.approver;
     out.actionedOn     = ts.actionedOn;
     out.allowedShifts  = RULES.allowedForMonth(y, m);
+    out.corrections    = readCorrections(y, m);
+    out.holidayNames   = RULES.holidayNamesForMonth(y, m);
+    // Admin-facing notice only; it never changes what is allowed.
+    out.holidayConfigError = RULES.holidayConfigError();
+    // Read after any write above, so every action returns fresh figures.
+    if (SHOW_PAY) out.pay = readPay(y, m);
+    // Empty when CO entitlement is off (the Script Include short-circuits).
+    out.entitlements   = CO_ENABLED
+      ? ENTITLEMENTS.listForDisplay(y + '-' + pad(m + 1) + '-01',
+                                    y + '-' + pad(m + 1) + '-' + pad(daysInMonth(y, m)),
+                                    data.todayKey)
+      : [];
+  }
+
+  /**
+   * Catalogue rows as sent to the browser. Rate and currency are copied only
+   * when pay is shown; the Script Include's own rows are left untouched.
+   */
+  function catalogueForClient(rows) {
+    var out = [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = {};
+      for (var k in rows[i]) {
+        if (!SHOW_PAY && (k === 'rate' || k === 'currency')) continue;
+        row[k] = rows[i][k];
+      }
+      out.push(row);
+    }
+    return out;
+  }
+
+  /**
+   * The user's frozen summary rows for the month, as per-currency totals
+   * (lists of {currency, amount}, never added across currencies). Weeks are
+   * keyed by Monday and clipped to the month by the aggregator; every week
+   * touching the month is listed, a week with no rows totalling nothing.
+   */
+  function readPay(y, m) {
+    var zero = MONEY.sharedCurrency(RULES.catalogue());
+    var monthBag = {}, weekBags = {}, weekOrder = [];
+
+    var dim = daysInMonth(y, m);
+    for (var d = 1; d <= dim; d++) {
+      var offset = (new Date(y, m, d).getDay() + 6) % 7;   // Monday = 0
+      var mon = new Date(y, m, d - offset);
+      var key = mon.getFullYear() + '-' + pad(mon.getMonth() + 1) + '-' + pad(mon.getDate());
+      if (!weekBags[key]) { weekBags[key] = {}; weekOrder.push(key); }
+    }
+
+    var gr = new GlideRecord(TABLE_SUM);
+    gr.addQuery('u_user',  USER_ID);
+    gr.addQuery('u_year',  y);
+    gr.addQuery('u_month', m + 1);
+    gr.addQuery('u_period_type', 'IN', 'month,week');
+    gr.query();
+    while (gr.next()) {
+      var cur = gr.getValue('u_currency'), amt = gr.getValue('u_amount');
+      if (gr.getValue('u_period_type') === 'month') {
+        MONEY.add(monthBag, cur, amt);
+      } else {
+        var ps = gr.getValue('u_period_start');
+        if (weekBags[ps]) MONEY.add(weekBags[ps], cur, amt);
+      }
+    }
+
+    var weeks = [];
+    for (var i = 0; i < weekOrder.length; i++) {
+      weeks.push({ periodStart: weekOrder[i], amounts: MONEY.toList(weekBags[weekOrder[i]], zero) });
+    }
+    return { month: MONEY.toList(monthBag, zero), weeks: weeks };
+  }
+
+  /**
+   * Corrections a manager made to the signed-in user's own days in the month,
+   * newest first. Read-only; any failure yields an empty list so the calendar
+   * itself still loads.
+   */
+  function readCorrections(y, m) {
+    var list = [];
+    try {
+      var gr = new GlideRecord(TABLE_CHG);
+      if (!gr.isValid()) return list;
+      gr.addQuery('user', USER_ID);
+      gr.addQuery('date', '>=', y + '-' + pad(m + 1) + '-01');
+      gr.addQuery('date', '<=', y + '-' + pad(m + 1) + '-' + pad(daysInMonth(y, m)));
+      gr.orderByDesc('changed_on');
+      gr.query();
+      while (gr.next()) {
+        list.push({
+          date:          gr.getValue('date'),
+          previousShift: gr.getValue('previous_shift') || '',
+          newShift:      gr.getValue('new_shift') || '',
+          reason:        gr.getValue('reason') || '',
+          changedBy:     gr.getDisplayValue('changed_by') || '',
+          changedOn:     gr.getDisplayValue('changed_on') || ''
+        });
+      }
+    } catch (e) {
+      gs.warn('ShiftPay calendar: could not read corrections: ' + e);
+      return [];
+    }
+    return list;
   }
 
   function readMonthEntries(y, m) {
@@ -304,10 +434,54 @@
     while (gr.next()) gr.deleteRecord();
   }
 
+  /**
+   * Last month's roster, offered as a starting point for a stable rotation.
+   *
+   * The pattern is copied by weekday number — the 1st of last month lands on the
+   * 1st of this one — and only onto days that are still empty, so a day the
+   * employee has already logged is never overwritten. Two gates, both the same
+   * ones bulkSave already applies, and both enforced here because this action is
+   * callable from the browser with any payload:
+   *   isAllowedOn   the shift must be legal for THIS user on THIS date. A
+   *                 Saturday pattern does not become legal just because the 1st
+   *                 falls on a Monday this month.
+   *   blocksBulk    grants_co and consumes_co stay out. Copying either would
+   *                 mint or spend CO rights across a month without the per-day
+   *                 check those shifts exist to force.
+   * A day that fails either gate is skipped, not failed: the rest of the pattern
+   * is still a useful starting point, and the skipped days stay blank for the
+   * employee to log by hand.
+   */
+  function copyPreviousMonth(y, m) {
+    var srcY = y, srcM = m - 1;
+    if (srcM < 0) { srcM = 11; srcY--; }
+    var source = readMonthEntries(srcY, srcM);
+    var target = readMonthEntries(y, m);
+    var written = [];
+    var dim = daysInMonth(y, m);
+    var srcDim = daysInMonth(srcY, srcM);
+
+    for (var d = 1; d <= dim && d <= srcDim; d++) {
+      var srcKey = srcY + '-' + pad(srcM + 1) + '-' + pad(d);
+      var dstKey = y    + '-' + pad(m + 1)    + '-' + pad(d);
+      var shift  = source[srcKey];
+      if (!shift || target[dstKey]) continue;
+      if (!isValidShift(shift)) continue;
+      if (ENTITLEMENTS.blocksBulk(shift)) continue;
+      if (!RULES.isAllowedOn(dstKey, shift)) continue;
+      upsertDay(dstKey, shift, null);
+      written.push(dstKey);
+    }
+    if (written.length) recomputeAggregates(written);
+  }
+
   function submitMonth(y, m) {
     var ts = readTimesheet(y, m);
     // Already with the manager, or already approved — nothing to do.
-    if (ts.exists && ts.status !== 'rejected') return;
+    if (ts.exists && ts.status !== 'rejected') {
+      fail('This month has already been submitted.');
+      return;
+    }
 
     var entries = readMonthEntries(y, m);
     var missing = 0, dim = daysInMonth(y, m);
@@ -317,7 +491,7 @@
       if (!entries[y + '-' + pad(m + 1) + '-' + pad(d)]) missing++;
     }
     if (missing > 0) {
-      gs.addErrorMessage('Cannot submit: ' + missing + ' weekday(s) still unlogged.');
+      fail('Cannot submit: ' + missing + ' weekday(s) still unlogged.');
       return;
     }
 
@@ -326,7 +500,10 @@
       // Resubmitting after a rejection: reuse the row and clear the old
       // decision, so one month never has two timesheet rows. The manager must
       // act again — a resubmission restarts the approval step.
-      if (!gr.get(ts.sysId)) return;
+      if (!gr.get(ts.sysId)) {
+        fail('Cannot resubmit: the timesheet record could not be found.');
+        return;
+      }
       gr.setValue('status',          'submitted');
       gr.setValue('approver',        '');
       gr.setValue('actioned_on',     '');

@@ -239,6 +239,30 @@ The audit row records the previous shift, the new shift, the reason, who changed
 
 Bulk approve and reject iterate the per-row action rather than issuing a single mass update, so every authorisation and state guard applies to every row. The per-row function *returns* its refusal rather than raising it — the single-row path shows it immediately, and the bulk path collects distinct reasons into one summary. Selection is derived from the rows currently **visible** after tab and search filtering, so a row the manager cannot see can never be swept into a bulk decision.
 
+
+### 7.5 Queue counts
+
+The stat strip and the status filter are two renderings of one object. The server counts every reportee for the displayed month once, into `data.counts` (`all`, `submitted`, `approved`, `rejected`, `notSubmitted`). The lead tile, *Awaiting action*, reads `counts.submitted` — the number of timesheets a manager can act on — and each status-filter option shows the matching count, so the tile, the filter and the actionable rows in the table reconcile at a glance. The lead tile was once bound to `counts.all`, which reports the size of the team instead; `counts` is display-only, so the fault could never touch data, which is exactly why a unit test (`testing/unit/manager-stat-tiles.test.mjs`) now pins the bindings.
+
+### 7.6 Sorting and paging the queue
+
+Sorting and paging are display concerns and run in `c.recalc`, in this order: filter by status and search, sort, cut into pages, then prune the selection. Sorting reorders every matching row before paging, so page 1 is the top of the whole result; ties keep the server's order. The pay column orders by currency code and then amount and never adds across currencies. The submitted column sorts on the stored GMT timestamp (`submittedRaw`), because the display value follows the user's date format and does not sort. The page size starts from the `default_page_size` option, which the server validates against 10, 25, 50 and 100. Selection is pruned against every matching row, not just the current page, so a pick made on page 1 survives page 2 but never outlives the filter or search that made it visible; *select all on this page* and *select all matching* both draw only from that set.
+
+### 7.7 Saved and shareable view
+
+The manager's month, status filter, search text and open review are written to the URL query string (`month=YYYY-MM`, 1-indexed; `status=`; `q=`; `review=<reportee sys_id>`) with `replaceState`, so stepping through the queue does not fill the back button. On load the URL wins; if it names no part of the view, the month, status and search come back from `localStorage`, keyed on the manager's own id so two managers on one browser never share a view. The `remember_view` option switches the `localStorage` half off for shared machines; URL links always work. The open review is deliberately never stored, because reopening last week's drill-in on every visit would be a surprise, whereas a link that points at one is intent.
+
+Everything read back is validated before use. A `review` link is only a request: it goes through `loadDetail`, where `assertReportee` re-checks the target against the manager hierarchy, so a hand-edited link to someone else's reportee is refused with no detail returned (`testing/unit/manager-review-link.test.mjs`).
+
+### 7.8 Dialogs and keyboard shortcuts
+
+The review panel, single reject, bulk reject and day-correction dialogs share one helper rather than four copies. Each is a `role="dialog"` with `aria-modal` and a label, appended in that order, so the last in the DOM is the one on top (`testing/unit/manager-dialog-semantics.test.mjs` pins this, and keeps the shortcut list from claiming the role). The helper traps Tab inside the top dialog, closes only that dialog on Escape (and not while a request is in flight), moves focus in when one opens, and restores it when one closes. The invoker is remembered at the moment of the click, because a Review button is disabled while its request runs and the reload can re-render the row; the row's id is kept as a fallback target.
+
+List shortcuts are plain letters — J/K move, A approves and R rejects the focused row, / jumps to search, ? lists them. They stand down while typing, with a modifier held and whenever a dialog is open, and A and R act only on a row the manager has deliberately moved to, so there is no "current row" to approve by accident from a fresh page.
+
+### 7.9 Rejection reasons
+
+A rejection needs a reason the employee can act on, so the reject dialogs help write one and the server refuses a bad one. The `rejection_reasons` option is a `|`-separated list, cleaned server-side (trimmed, de-duplicated, at most ten of at most 200 characters; an option never saved falls back to the schema's four defaults, an empty one means none) and sent as `data.rejectionReasons`. Choosing one replaces the box's text and leaves it editable. The counter reads `data.commentMax` — 1000, the length of `manager_comment` — and counts the trimmed text, which is what the server measures, so the counter and the server cannot disagree. `reasonError` runs for both `reject` and `bulkReject`: blank or whitespace-only is refused, and so is anything over 1000, because the platform would otherwise truncate a long reason without a word. The client shows the same checks as an inline message and keeps the Reject button enabled so the message can appear (`testing/unit/manager-rejection-reasons.test.mjs`).
 ---
 
 ## 8. Pay computation

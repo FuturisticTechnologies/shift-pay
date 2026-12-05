@@ -253,10 +253,11 @@ export async function selectShift(page: Page, code: string): Promise<void> {
  * Save the open popover.
  *
  * Completion is "the popover closed", which is what `c.saveCell` does on the
- * success path. NOTE it also closes on a *refused* save, because the client
- * branches on `r.data.error` and the server never sets it — that is finding
- * TC-SP-004, and it is why no helper here treats a closed popover as proof the
- * write landed. Always confirm against the record.
+ * success path. Since SP-164 a refused save keeps the popover open with the
+ * server's message (TC-SP-004), so this times out on a refusal rather than
+ * returning. A redeploy-lag instance still running the old widget would close
+ * on a refusal, so no helper here treats a closed popover as proof the write
+ * landed: confirm against the record.
  */
 export async function saveDay(page: Page, comment?: string): Promise<void> {
   if (comment !== undefined) {
@@ -270,6 +271,24 @@ export async function saveDay(page: Page, comment?: string): Promise<void> {
 export async function clearDay(page: Page): Promise<void> {
   await page.locator(CAL.popover).getByRole('button', { name: 'Clear' }).click();
   await page.locator(CAL.popover).waitFor({ state: 'hidden', timeout: 60_000 });
+}
+
+/**
+ * Press Clear on a day the server is expected to refuse.
+ *
+ * A refusal leaves the popover open and shows .shift-popover__error, so this
+ * waits for the error rather than for the popover to close. Returns the message
+ * shown, or '' when no error appeared in time (which the caller asserts on).
+ */
+export async function clearDayExpectingRefusal(page: Page): Promise<string> {
+  await page.locator(CAL.popover).getByRole('button', { name: 'Clear' }).click();
+  const err = page.locator(CAL.popoverError);
+  try {
+    await err.waitFor({ state: 'visible', timeout: 30_000 });
+  } catch {
+    return '';
+  }
+  return (await err.innerText()).trim();
 }
 
 /** The shift chip currently rendered on a day cell, or '' when the day is empty. */
@@ -434,6 +453,27 @@ export async function tabBadges(page: Page): Promise<Record<string, string>> {
     });
     return out;
   });
+}
+
+/**
+ * The status filter's options as { value: count }, read from the "Label (n)"
+ * text. SP-177 put the stat strip's counts into the options, so the filter and
+ * the tiles are two renderings of one number and can be checked against it.
+ */
+export async function statusFilterCounts(page: Page): Promise<Record<string, number>> {
+  return page.locator(`${MGR.widget} .shift-mgr__select option`).evaluateAll((opts) => {
+    const out: Record<string, number> = {};
+    for (const o of opts as HTMLOptionElement[]) {
+      const m = /\((\d+)\)\s*$/.exec(o.textContent ?? '');
+      if (m) out[o.value.replace(/^string:/, '')] = Number(m[1]);
+    }
+    return out;
+  });
+}
+
+/** Choose a status in the filter (all | submitted | approved | rejected | notSubmitted). */
+export async function setStatusFilter(page: Page, value: string): Promise<void> {
+  await page.locator(`${MGR.widget} .shift-mgr__select`).selectOption(value);
 }
 
 /** Switch tabs and wait for the row set to settle. */
