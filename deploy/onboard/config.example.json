@@ -1,0 +1,10 @@
+{
+  "customer": "Example Pilot Ltd",
+  "version": "1.0.0",
+  "configFile": "deploy/onboard/customer-config.json",
+  "roles": {
+    "employee": "Pilot Staff",
+    "manager": "Pilot Managers",
+    "payroll": "Pilot Payroll"
+  }
+}
