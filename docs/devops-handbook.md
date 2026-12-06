@@ -22,6 +22,12 @@ deploying the source, not by building it.
 | `uptime.yml` | every 5 minutes | Checks the portal pages. After two failures in a row it raises a P2 incident. |
 | `uptime-report.yml` | 08:00 UTC on the 1st of each month | Summarises the month's uptime runs. |
 | `atf-nightly.yml` | 01:15 UTC daily | Runs the acceptance test pack against the test instance. |
+| `dora.yml` | 07:00 UTC on the 1st of each month | Computes the monthly DORA delivery figures from the deploy, change and incident records. |
+| `dr-drill.yml` | manual | Checks a restore drill against the before and after snapshots and the agreed recovery targets. |
+| `hotfix.yml` | push to a `hotfix/**` branch | Runs the five mandatory hotfix gates, then merges the hotfix back to main when all pass. |
+| `integrity-manifest.yml` | on a published release | Writes a SHA256SUMS manifest for the release package and attaches it to the release. |
+| `onboard.yml` | manual | Prints the pilot onboarding plan for a customer config, as an artifact. |
+| `tz-nightly.yml` | 02:30 UTC daily | Checks the calendar date, stored date and exported period across London, New York and Kolkata. |
 | `a11y.yml` | every pull request | Runs the axe accessibility scan on the screens in `deploy/a11y` and fails on serious or critical findings. |
 | `access-review.yml` | 09:00 UTC on the 1st of Jan, Apr, Jul and Oct | Builds the access review from the holder list and the role owners. |
 | `admin-access-check.yml` | 07:00 UTC daily | Checks the admin access snapshot against the SSO and MFA policy. Fails on any finding. |
