@@ -1,0 +1,6 @@
+user_id,employee_name,manager_id,manager_name,active
+u1,Asha Rao,m1,Mohan Iyer,true
+u2,Bilal Khan,m1,Mohan Iyer,true
+u3,Chitra Nair,m2,Neha Kapoor,true
+u4,Dev Patel,,,true
+u5,Esha Roy,m2,Neha Kapoor,false

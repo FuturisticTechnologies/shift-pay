@@ -1,0 +1,6 @@
+{
+  "description": "Sending domain and the DKIM selector for ShiftPay notifications. Replace the placeholder domain with the real sending domain before running the check.",
+  "domain": "example.invalid",
+  "dkim_selector": "shiftpay1",
+  "bounce_alert_threshold": 0.05
+}

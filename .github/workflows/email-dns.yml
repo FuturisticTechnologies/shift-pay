@@ -1,0 +1,26 @@
+name: email-dns
+
+# Weekly check of the SPF, DKIM and DMARC records for the sending domain.
+
+on:
+  schedule:
+    - cron: "0 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dns:
+    name: mail authentication records
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the records
+        run: node tools/email/check-dns.mjs

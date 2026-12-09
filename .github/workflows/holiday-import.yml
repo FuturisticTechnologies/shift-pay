@@ -1,0 +1,42 @@
+name: holiday-import
+
+# Loads the yearly holiday file into the Test and UAT instances, one at a time. Nothing is
+# loaded into production from here.
+
+on:
+  schedule:
+    - cron: "0 6 2 1 *"
+  workflow_dispatch:
+    inputs:
+      year:
+        description: holiday year to load
+        required: true
+        default: "2027"
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    name: load holidays into ${{ matrix.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      max-parallel: 1
+      matrix:
+        environment: [test, UAT]
+    environment: ${{ matrix.environment }}
+    env:
+      SHIFTPAY_BASE_URL: ${{ vars.SHIFTPAY_BASE_URL }}
+      SHIFTPAY_USER: ${{ secrets.SHIFTPAY_IMPORT_USER }}
+      SHIFTPAY_PASSWORD: ${{ secrets.SHIFTPAY_IMPORT_PASSWORD }}
+      YEAR: ${{ inputs.year || '2027' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Load the yearly holiday file
+        run: node tools/holidays/import.mjs deploy/holidays/holidays-$YEAR.csv $YEAR

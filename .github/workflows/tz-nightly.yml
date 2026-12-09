@@ -1,0 +1,27 @@
+name: tz-nightly
+
+# Nightly check of the calendar date, stored date and exported period for users in London, New York
+# and Kolkata, across month ends, the daylight-saving switches and the year end.
+
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tz:
+    name: time-zone cases
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the cases
+        run: node tools/tz/nightly.mjs deploy/tz/cases.json

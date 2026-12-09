@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks a commit that breaks the ShiftPay house rules. Enable once per clone:
+#   git config core.hooksPath .githooks
+exec node tools/lint/check-staged.mjs

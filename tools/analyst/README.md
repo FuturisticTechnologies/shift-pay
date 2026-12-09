@@ -1,0 +1,74 @@
+# Analyst tools
+
+Read-only CSV tools for the analyst tickets SP-158 to SP-163. Each one reads CSV extracts and writes CSV; none calls the instance. The export generator (SP-124/125/130) and the ledger, roster and reminder sources are not in the repository, so each tool states the CSV it expects at the top of its source file.
+
+Run the unit tests with `node --test "testing/unit/*.test.mjs"`. Sample inputs are in `samples/`.
+
+## Unlogged days by manager (SP-159)
+
+`unlogged-days.mjs` counts, for each manager, the employees who still have unlogged working days up to the cut-off, by week, and the change since the last reminder. A working day is Monday to Friday and not a holiday.
+
+```
+node tools/analyst/unlogged-days.mjs \
+  --employees tools/analyst/samples/unlogged-days/employees.csv \
+  --submissions tools/analyst/samples/unlogged-days/submissions.csv \
+  --holidays tools/analyst/samples/unlogged-days/holidays.csv \
+  --previous tools/analyst/samples/unlogged-days/previous.csv \
+  --period-start 2026-01-05 --period-end 2026-01-16 --cut-off 2026-01-14 --out-dir out
+```
+
+Writes `managers.csv` and `weeks.csv`. Pass the last run's `managers.csv` as `--previous` to get the change since the last reminder. The output for this sample run is in `samples/unlogged-days/expected/`, and `unlogged-days-definitions.md` states what is counted and what is not.
+
+## Export reconciliation (SP-158)
+
+`export-reconcile.mjs` compares each pay period's consolidated export total with the ledger total, checks that split files add up to the consolidated file, and states the cause of any difference. Money is held in integer minor units.
+
+```
+node tools/analyst/export-reconcile.mjs \
+  --export-files tools/analyst/samples/export-reconcile/export-files.csv \
+  --ledger tools/analyst/samples/export-reconcile/ledger.csv --out-dir out
+```
+
+Writes `reconciliation.csv`. Statuses: `OK`, `DOUBLE_COUNT`, `DIFFERENCE`, `SPLIT_MISMATCH`, `MISSING_EXPORT`, `MISSING_LEDGER`. The ledger source is not yet defined; `ledger.csv` is the agreed input shape until it is.
+
+## Export run audit log (SP-160)
+
+`export-run-audit.mjs` lists every export run in time order with who ran it, when, the file name and the row count, and flags failed runs, a second successful run for the same period, a missing file name and zero rows.
+
+```
+node tools/analyst/export-run-audit.mjs \
+  --runs tools/analyst/samples/export-run-audit/export-runs.csv --out-dir out
+```
+
+Writes `export-run-audit.csv`. Keep it with the source run log, which remains the record.
+
+## Hours logged against rostered hours (SP-161)
+
+`hours-vs-roster.mjs` compares logged hours with rostered hours per employee per week, flags weeks above or below the agreed threshold, and summarises by manager. The hours each shift type represents and the threshold are required inputs; there are no defaults.
+
+```
+node tools/analyst/hours-vs-roster.mjs \
+  --roster tools/analyst/samples/hours-vs-roster/roster.csv \
+  --submissions tools/analyst/samples/hours-vs-roster/submissions.csv \
+  --shift-hours tools/analyst/samples/hours-vs-roster/shift-hours.csv \
+  --threshold-hours 4 --out-dir out
+```
+
+Writes `hours-vs-roster.csv` and `hours-by-manager.csv`. A shift type with no hours stops the run.
+
+## Export data dictionary (SP-162)
+
+`export-data-dictionary.md` lists every payroll export field with its type, source and format, the default and configurable settings, and the fields whose meaning is still open.
+
+## Currency and locale checks (SP-163)
+
+`find-hardcoded-defaults.mjs` records every hard-coded currency or locale default in the code at a git ref. `check-export-format.mjs` checks an export file against its configured currency, locale and date format.
+
+```
+node tools/analyst/find-hardcoded-defaults.mjs --ref origin/main --out-dir out
+node tools/analyst/check-export-format.mjs \
+  --config tools/analyst/samples/export-format/config-inr.json \
+  --file tools/analyst/samples/export-format/export-inr.csv
+```
+
+The records for `origin/main` and `development` are in `record/`. The checker exits 1 when it finds a violation.

@@ -1,0 +1,3 @@
+employee_name,employee_id,currency,rate,shift_subtotal,total_monthly_pay,approval_date
+Asha Rao,E001,INR,"1,500.00","30,000.00","1,23,456.00",05/11/2026
+Bilal Khan,E002,INR,900.00,"18,000.00","18,000.00",05/11/2026

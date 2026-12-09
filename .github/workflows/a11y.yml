@@ -1,0 +1,38 @@
+name: a11y
+
+# Scans the calendar, day editor, dashboard and drill-in with axe. Fails on serious or critical
+# violations. The keyboard-only checks are listed in tools/a11y/keyboard.mjs for the manual pass.
+
+on:
+  pull_request:
+    paths:
+      - "Employee Calendar UI Widget/**"
+      - "Manager Approval UI Widget/**"
+      - "Reporting UI Widget/**"
+      - "deploy/a11y/**"
+
+permissions:
+  contents: read
+
+jobs:
+  axe:
+    name: accessibility scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      A11Y_BASE_URL: ${{ vars.A11Y_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright and axe
+        run: npm install --no-save playwright @axe-core/playwright
+
+      - name: Scan the screens
+        run: node -e "import('./tools/a11y/scan.mjs').then(m => m.scanScreens(process.env.A11Y_BASE_URL))"
+
+      - name: Fail on serious or critical violations
+        run: node tools/a11y/run.mjs axe-results.json

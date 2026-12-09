@@ -93,12 +93,7 @@
   // applies the identical entitlement rules the employee was held to, and the
   // two screens disagreeing about whether CO exists would be worse than either
   // setting on its own.
-  var CO_ENABLED = (options.enable_co_entitlement === undefined ||
-                    options.enable_co_entitlement === '' ||
-                    options.enable_co_entitlement === null)
-                   ? true
-                   : (options.enable_co_entitlement === true ||
-                      options.enable_co_entitlement === 'true');
+  var CO_ENABLED = ShiftPayFeatures.coEnabled(options.enable_co_entitlement);
 
   // Whether this manager may see money at all. Enforced server-side: when off,
   // amounts are never put on `data`, rather than merely hidden by the template.

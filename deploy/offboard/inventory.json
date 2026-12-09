@@ -1,0 +1,13 @@
+{
+  "tables": [
+    { "name": "x_1995110_shift_0_shift_submission", "archive": true },
+    { "name": "x_1995110_shift_0_shift_submission_summary", "archive": true },
+    { "name": "x_1995110_shift_0_co_entitlement", "archive": true },
+    { "name": "x_1995110_shift_0_shift_day_change", "archive": true },
+    { "name": "u_shift_type_catalog", "archive": false }
+  ],
+  "attachments": ["csv"],
+  "jobs": ["ShiftPay export", "ShiftPay holiday sync"],
+  "notifications": ["ShiftPay export ready"],
+  "roles": ["x_1995110_shift_0.employee", "x_1995110_shift_0.manager", "x_1995110_shift_0.admin"]
+}

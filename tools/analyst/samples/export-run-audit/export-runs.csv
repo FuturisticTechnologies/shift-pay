@@ -1,0 +1,5 @@
+run_id,run_at,run_by,pay_period,file_name,row_count,status,error,attached_record
+r1,2026-10-05T09:15:00Z,payroll.admin,2026-09,payroll_2026-09.csv,24,success,,RITM0010001
+r2,2026-11-03T09:10:00Z,payroll.admin,2026-10,,0,failed,attachment rejected,
+r3,2026-11-03T09:40:00Z,payroll.admin,2026-10,payroll_2026-10_run1.csv,25,success,,RITM0010002
+r4,2026-11-04T08:55:00Z,payroll.admin,2026-10,payroll_2026-10_run2.csv,25,success,,RITM0010003

@@ -1,0 +1,26 @@
+name: payroll-handoff
+
+# Nightly hand-off test: the layout and totals checks that a payroll consumer runs against the export.
+
+on:
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  handoff:
+    name: payroll hand-off checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run the hand-off tests
+        run: node --test testing/unit/handoff.test.mjs

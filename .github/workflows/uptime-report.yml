@@ -1,0 +1,33 @@
+name: uptime-report
+
+# Monthly uptime for the portal checks, from the run history of uptime.yml.
+
+on:
+  schedule:
+    - cron: "0 8 1 * *"
+  workflow_dispatch:
+    inputs:
+      month:
+        description: "Month to report, YYYY-MM. Blank means the previous month."
+        required: false
+        default: ""
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  report:
+    name: monthly uptime
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Print monthly uptime
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/uptime/monthly-report.mjs "${{ inputs.month }}"

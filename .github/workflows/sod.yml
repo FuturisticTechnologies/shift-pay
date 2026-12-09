@@ -1,0 +1,26 @@
+name: segregation-of-duties
+
+# A pull request review that approves your own pull request fails. The pipeline-definition rule
+# (two approvers who are not the author) is enforced by branch protection and CODEOWNERS.
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: self-approval check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the review
+        run: node tools/sod/check.mjs

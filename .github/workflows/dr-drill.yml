@@ -1,0 +1,35 @@
+name: dr-drill
+
+# Manual restore drill. The restore itself is run by the platform owner; this job checks the result
+# against the snapshots and the agreed targets (see docs/dr-runbook.md).
+
+on:
+  workflow_dispatch:
+    inputs:
+      before:
+        description: path of the snapshot taken before the drill
+        required: true
+      after:
+        description: path of the snapshot taken after the restore
+        required: true
+      restore:
+        description: path of the restore timing JSON (rpoHours, rtoHours)
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  drill:
+    name: restore drill check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Compare the snapshots and the targets
+        run: node tools/dr/drill.mjs "${{ inputs.before }}" "${{ inputs.after }}" "${{ inputs.restore }}"
