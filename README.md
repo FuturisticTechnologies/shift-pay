@@ -426,6 +426,7 @@ Any page opens directly as `https://<instance>.service-now.com/shiftpay?id=<page
 | `title` | "ShiftPay Reporting" | Widget heading |
 | `chart_lib_url` | jsDelivr Chart.js 4.4.1 | Loaded only if `window.Chart` is undefined. Prefer an `sp_dependency`; point at a local UI Script for portals with no CDN access. |
 | `trend_months` | `12` | Months in the trend, clamped server-side to 1–36 |
+| `enable_export` | `true` | Export menu: Download CSV (the paired table, one cost column per currency, no money when pay is hidden) and Download PNG (charts only; absent when the chart library did not load) |
 | `team_limit` | `25` | Bars in the per-person comparison, clamped to 1–100 |
 | `show_pay_amounts` | `true` | When off, money never reaches the browser and the team ranking switches to shift count so the ordering cannot leak it |
 | `enable_co_entitlement` | `true` | When off, the CO health tab is not offered and the entitlement table is never read |

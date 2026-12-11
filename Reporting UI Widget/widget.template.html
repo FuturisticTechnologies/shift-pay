@@ -133,6 +133,33 @@
       </button>
     </div>
 
+    <!-- Export =================================================== -->
+    <!-- Acts on the report being shown. Its own row, not part of the tab strip,
+         which scrolls sideways and would clip an open menu. CSV is always there;
+         PNG appears only once the chart has drawn, so a blocked CDN leaves CSV. -->
+    <div class="shift-rep__exportbar" ng-if="c.data.exportEnabled">
+      <span class="shift-rep__exportwrap">
+        <button type="button" class="shift-rep__exportbtn" ng-click="c.toggleExport()"
+                aria-haspopup="true" aria-expanded="{{c.exportOpen ? 'true' : 'false'}}"
+                ng-disabled="c.loading">
+          <i class="fa fa-download" aria-hidden="true"></i> Export
+          <i class="fa fa-caret-down" aria-hidden="true"></i>
+        </button>
+        <div class="shift-rep__exportmenu" role="menu" ng-if="c.exportOpen"
+             ng-keydown="$event.key === 'Escape' && c.closeExport()">
+          <button type="button" role="menuitem" class="shift-rep__exportitem" ng-click="c.downloadCsv()">
+            Download CSV
+            <span class="shift-rep__exportsub">The table below, as shown</span>
+          </button>
+          <button type="button" role="menuitem" class="shift-rep__exportitem"
+                  ng-if="c.canPng()" ng-click="c.downloadPng()">
+            Download PNG
+            <span class="shift-rep__exportsub">The chart as an image</span>
+          </button>
+        </div>
+      </span>
+    </div>
+
     <!-- ============================== Cost & volume ============= -->
     <div class="shift-rep__panel" ng-if="c.tab === 'trend'">
       <div class="shift-rep__panelhead">
