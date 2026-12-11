@@ -242,3 +242,14 @@ node tools/analyst/scheduled-vs-worked.mjs \
 ```
 
 Writes `hours-gap-by-worker.csv`, `hours-gap-by-site.csv` and `hours-gap-source.csv`. For the threshold-based weekly flags by manager see `hours-vs-roster.mjs` (SP-161). `scheduled-vs-worked-definitions.md` states how the gap is read.
+
+## Pay queries by cause (SP-284)
+
+`pay-queries.mjs` categorises worker pay queries by cause, reports the volume and average resolution time for each, and identifies the top causes that a data or process fix could remove.
+
+```
+node tools/analyst/pay-queries.mjs \
+  --queries tools/analyst/samples/pay-queries/pay-queries.csv --out-dir out
+```
+
+Writes `pay-queries-by-cause.csv` and `pay-queries-removable.csv`. `--top` is optional (default 3). Open tickets are counted but have no resolution time. `pay-queries-definitions.md` states what is removable.

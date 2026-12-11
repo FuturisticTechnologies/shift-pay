@@ -1,0 +1,4 @@
+rank,cause,removable_tickets,removable_share_pct,resolution_days,fix_types
+1,missing timesheet,4,100.00,9,process:4
+2,wrong rate,3,100.00,8,data:3
+3,late back pay,2,100.00,22,process:2
