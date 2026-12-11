@@ -183,3 +183,16 @@ node tools/analyst/payment-reconcile.mjs \
 ```
 
 Writes `payment-lines.csv` and `payment-totals.csv`. `unexplained` in the totals should be `0.00`. `payment-reconcile-definitions.md` states how lines and totals are matched.
+
+## Worker onboarding data quality (SP-279)
+
+`onboarding-quality.mjs` checks new worker records for missing or invalid fields, reports the completeness rate by field and by month, and lists the fields that caused the most payment delays.
+
+```
+node tools/analyst/onboarding-quality.mjs \
+  --workers tools/analyst/samples/onboarding-quality/workers.csv \
+  --rules tools/analyst/samples/onboarding-quality/rules.json \
+  --delays tools/analyst/samples/onboarding-quality/delays.csv --out-dir out
+```
+
+Writes `onboarding-completeness.csv`, `onboarding-errors.csv` and `onboarding-delay-causes.csv`. `--rules` is required; `--delays` is optional. The error list never contains the values themselves. `onboarding-quality-definitions.md` states what is checked.

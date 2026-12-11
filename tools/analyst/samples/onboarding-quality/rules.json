@@ -1,0 +1,8 @@
+{
+  "fields": {
+    "tax_code": { "pattern": "^([0-9]{3,4}[A-Z]|BR|0T|D0|D1)$" },
+    "bank_account": { "pattern": "^[0-9]{8}$" },
+    "sort_code": { "pattern": "^[0-9]{6}$" },
+    "pay_rate": { "positive_amount": true }
+  }
+}
