@@ -1,0 +1,5 @@
+rule_id,timesheets,not_ok,net_difference_hours
+R00,1,0,0.00
+R05D,2,1,0.00
+R06U,2,1,-0.05
+R15N,6,3,0.08
