@@ -735,3 +735,71 @@
     display: none;
   }
 }
+
+/* =========================================================
+   Drill-through (SP-291)
+   ========================================================= */
+.shift-rep__link {
+  color: var(--shift-text);
+  text-decoration: underline;
+  text-decoration-color: var(--shift-border-2);
+  text-underline-offset: 3px;
+}
+.shift-rep__link:hover,
+.shift-rep__link:focus-visible {
+  text-decoration-color: var(--shift-text);
+}
+/* a heatmap cell is now a button: strip the browser's button chrome, keep the look */
+button.shift-rep__heatbox {
+  width: 100%;
+  border: 0;
+  padding: 0;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+button.shift-rep__heatbox:hover:not(:disabled),
+button.shift-rep__heatbox:focus-visible {
+  outline: 2px solid var(--shift-text);
+  outline-offset: -2px;
+}
+button.shift-rep__heatbox:disabled {
+  cursor: progress;
+}
+.shift-rep__focus {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 24px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--shift-border-2);
+  border-radius: 6px;
+  background: var(--shift-bg-subtle);
+  font-size: 13px;
+  color: var(--shift-text-body);
+}
+.shift-rep__focusclear {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--shift-border-2);
+  border-radius: 6px;
+  background: var(--shift-surface);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (max-width: 767px) {
+  .shift-rep__focus {
+    margin: 12px 14px 0;
+  }
+  .shift-rep__focusclear {
+    min-height: 44px;
+  }
+}

@@ -78,6 +78,15 @@
   data.showPay   = SHOW_PAY;
   data.coEnabled = CO_ENABLED;
 
+  // Page id for drill-through links. Whitelisted rather than trusted: it ends up
+  // in an href, so anything that is not a plain portal page id is dropped.
+  // Absent from the option (never saved) it takes the Landing page's default.
+  var MANAGER_PAGE = (function (raw) {
+    var v = trim(raw === undefined || raw === null ? 'manager_approval' : raw);
+    return /^[A-Za-z0-9_\-]+$/.test(v) ? v : '';
+  })(options.manager_page_id);
+  data.managerPage = MANAGER_PAGE;
+
   // The client injects this only if window.Chart is missing — see the client
   // script. Wiring a proper sp_js_include / sp_dependency makes it a no-op.
   data.chartLibUrl = trim(options.chart_lib_url) ||
@@ -114,12 +123,20 @@
 
   // null means "no user filter" — the org scope, and the only scope that reaches
   // records belonging to nobody in particular.
-  var SCOPE_IDS = SCOPE === 'me'   ? [USER_ID]
+  // A drill-through can narrow the scope to one person (input.person). That is a
+  // request, like input.scope: it is honoured only for someone the scope already
+  // covers, and otherwise dropped with a warning, never widened.
+  var FOCUS = resolveFocus(input && input.person);
+  data.focus = FOCUS;
+
+  var SCOPE_IDS = FOCUS              ? [FOCUS.userId]
+                : SCOPE === 'me'   ? [USER_ID]
                 : SCOPE === 'team' ? reporteeIds
                 :                    null;
 
   // The team comparison is meaningless with a single person in scope.
-  data.showTeam = SCOPE !== 'me';
+  data.showTeam = SCOPE !== 'me' && !FOCUS;
+  data.canOpenQueue = !!MANAGER_PAGE && reporteeIds.length > 0;
 
   // Export is built in the browser from what `data` already carries, so the
   // server only says whether to offer it. Money is not re-sent or re-derived:
@@ -227,10 +244,41 @@
     return 'me';
   }
 
+  /**
+   * Resolve a drill-through's person against the scope already granted.
+   * Returns {userId, name} or null. The person must lie inside what the scope
+   * covers: yourself for 'me', a direct reportee for 'team', any real user for
+   * 'org' (which already sees everyone). Anything else is refused without
+   * saying whether the user exists.
+   */
+  function resolveFocus(requested) {
+    var id = trim(requested);
+    if (!id) return null;
+    var covered = SCOPE === 'me'   ? id === USER_ID
+                : SCOPE === 'team' ? reporteeIds.indexOf(id) !== -1
+                :                    true;
+    var gr = new GlideRecord('sys_user');
+    if (covered && gr.get(id)) {
+      return { userId: id, name: gr.getValue('name') || gr.getValue('user_name') || '' };
+    }
+    gs.warn('[ShiftPay] ' + USER_ID + ' asked to focus reporting on a person outside scope "' + SCOPE + '"; ignored.');
+    return null;
+  }
+
   /** Apply the scope's user filter to a query. No-op for the org scope. */
   function applyScope(gr, field) {
     if (!SCOPE_IDS) return;
     gr.addQuery(field, 'IN', SCOPE_IDS.join(','));
+  }
+
+  /**
+   * May the viewer open this person's timesheet on the approvals page? Only a
+   * direct reportee. Offering the link to anyone else would be a dead end (the
+   * destination refuses a non-reportee), so it is withheld rather than shown
+   * and refused. The destination checks again; this is not the guard.
+   */
+  function reviewable(userId) {
+    return !!MANAGER_PAGE && reporteeIds.indexOf(userId) !== -1;
   }
 
   function loadReporteeIds() {
@@ -472,6 +520,7 @@
       rows[i].name       = p.name;
       rows[i].initials   = p.initials;
       rows[i].employeeId = p.employeeId;
+      rows[i].canReview  = reviewable(rows[i].userId);
     }
     return rows;
   }
@@ -491,7 +540,8 @@
   function buildActivity(rows, perUserMonth) {
     var months = [];
     for (var p = 0; p < WINDOW.periods.length; p++) {
-      months.push({ key: WINDOW.periods[p].key, label: WINDOW.periods[p].label });
+      months.push({ key: WINDOW.periods[p].key, label: WINDOW.periods[p].label,
+                    year: WINDOW.periods[p].y, month: WINDOW.periods[p].m });
     }
 
     var max = 0;
@@ -501,6 +551,7 @@
       for (var m = 0; m < cells.length; m++) if (cells[m] > max) max = cells[m];
       out.push({
         userId:     rows[i].userId,
+        canReview:  reviewable(rows[i].userId),
         name:       rows[i].name,
         initials:   rows[i].initials,
         employeeId: rows[i].employeeId,
@@ -596,6 +647,8 @@
       out.months.push({
         key:   WINDOW.periods[p].key,
         label: WINDOW.periods[p].label,
+        year:  WINDOW.periods[p].y,
+        month: WINDOW.periods[p].m,
         submitted: 0, approved: 0, rejected: 0,
         submitLag: null, decisionLag: null,
         _sLagSum: 0, _sLagN: 0, _dLagSum: 0, _dLagN: 0
