@@ -144,3 +144,17 @@ node tools/analyst/deduction-check.mjs \
 ```
 
 Writes `deduction-check.csv` and `deduction-summary.csv`. `--grace-minutes` and `--late-basis` (`full` or `excess`) are required. `deduction-check-definitions.md` states each rule.
+
+## Pay run exceptions (SP-276)
+
+`payrun-exceptions.mjs` lists, for each pay run, the workers paid zero hours or well above their scheduled hours, checks the approved timesheet and leave behind each, and judges every exception `GENUINE` or `DATA_ERROR`.
+
+```
+node tools/analyst/payrun-exceptions.mjs \
+  --pay-runs tools/analyst/samples/payrun-exceptions/pay-runs.csv \
+  --schedule tools/analyst/samples/payrun-exceptions/schedule.csv \
+  --timesheets tools/analyst/samples/payrun-exceptions/timesheets.csv \
+  --leave tools/analyst/samples/payrun-exceptions/leave.csv --above-hours 4 --out-dir out
+```
+
+Writes `payrun-exceptions.csv` and `payrun-exceptions-by-run.csv`. `--above-hours` is required; `--leave` is optional. `payrun-exceptions-definitions.md` states how each verdict is reached.

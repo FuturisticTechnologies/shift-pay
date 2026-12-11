@@ -1,0 +1,8 @@
+run_id,worker_id,exception,scheduled_hours,paid_hours,timesheet_hours,on_leave,verdict,reason
+R1,W02,ZERO_PAID,40.00,0.00,,Y,GENUINE,approved leave for the run
+R1,W03,ZERO_PAID,40.00,0.00,38.00,,DATA_ERROR,approved timesheet has 38.00 hours but none were paid
+R1,W04,ABOVE_EXPECTED,40.00,52.00,52.00,,GENUINE,approved timesheet covers the hours paid
+R1,W05,ABOVE_EXPECTED,20.00,32.00,20.00,,DATA_ERROR,paid 32.00 but the approved timesheet has 20.00
+R1,W06,ZERO_PAID,40.00,0.00,,,DATA_ERROR,no approved timesheet for the run
+R1,W07,ABOVE_EXPECTED,0.00,8.00,,,DATA_ERROR,paid above schedule with no approved timesheet
+R2,W02,ZERO_PAID,40.00,0.00,0.00,,GENUINE,approved timesheet records no hours
