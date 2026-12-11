@@ -1,0 +1,7 @@
+worker_id,date,deduction_type,amount
+W01,2026-09-07,late,0.60
+W01,2026-09-08,late,4.00
+W01,2026-09-09,unpaid_leave,96.00
+W02,2026-09-07,late,2.50
+W02,2026-09-09,unpaid_leave,240.00
+W02,2026-09-10,late,6.25

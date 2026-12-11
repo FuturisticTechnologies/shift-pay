@@ -1,6 +1,6 @@
 # Analyst tools
 
-Read-only CSV tools for the analyst tickets SP-158 to SP-163. Each one reads CSV extracts and writes CSV; none calls the instance. The export generator (SP-124/125/130) and the ledger, roster and reminder sources are not in the repository, so each tool states the CSV it expects at the top of its source file.
+Read-only CSV tools for the analyst tickets SP-158 to SP-163 and SP-270 onwards. Each one reads CSV extracts and writes CSV; none calls the instance. The export generator (SP-124/125/130) and the ledger, roster and reminder sources are not in the repository, so each tool states the CSV it expects at the top of its source file.
 
 Run the unit tests with `node --test "testing/unit/*.test.mjs"`. Sample inputs are in `samples/`.
 
@@ -72,3 +72,75 @@ node tools/analyst/check-export-format.mjs \
 ```
 
 The records for `origin/main` and `development` are in `record/`. The checker exits 1 when it finds a violation.
+
+## Rounding and unpaid break check (SP-270)
+
+`rounding-break-check.mjs` runs each timesheet through its configured rounding and unpaid break rule and compares the paid hours with the exported hours, using a hand-calculated value where one is given. A difference is traced to the rule that was left out.
+
+```
+node tools/analyst/rounding-break-check.mjs \
+  --rules tools/analyst/samples/rounding-break/rules.csv \
+  --timesheets tools/analyst/samples/rounding-break/timesheets.csv \
+  --exported tools/analyst/samples/rounding-break/exported.csv --out-dir out
+```
+
+Writes `rounding-break-check.csv` and `rounding-break-by-rule.csv`. Statuses: `OK`, `DIFFERENCE`, `HAND_CALC_DISAGREES`, `MISSING_EXPORT`, `EXPORT_WITHOUT_TIMESHEET`. `rounding-break-definitions.md` states the order the rules apply in.
+
+## Missed clock events (SP-271)
+
+`missed-punches.mjs` counts missed and corrected clock-in and clock-out events by site, shift and week, ranks the sites by rate, lists the recorded causes and says whether the overall rate is rising or falling.
+
+```
+node tools/analyst/missed-punches.mjs \
+  --punches tools/analyst/samples/missed-punches/punches.csv --min-punches 6 --out-dir out
+```
+
+Writes `punch-weekly.csv`, `punch-site-ranking.csv`, `punch-causes.csv` and `punch-trend.csv`. `--min-punches` is required: a site below it is listed as `LOW_VOLUME` and not ranked. `missed-punches-definitions.md` states what is counted.
+
+## Pay rate change audit (SP-272)
+
+`rate-change-audit.mjs` compares each rate change with the approved rate card for the same grade and effective date, flags a rate that differs, a change applied late and a change never applied, and reports the pay impact of each.
+
+```
+node tools/analyst/rate-change-audit.mjs \
+  --rate-cards tools/analyst/samples/rate-change-audit/rate-cards.csv \
+  --changes tools/analyst/samples/rate-change-audit/rate-changes.csv --out-dir out
+```
+
+Writes `rate-audit.csv` and `rate-audit-by-grade.csv`. Flags: `RATE_DIFFERS`, `APPLIED_LATE`, `NOT_APPLIED`, `NO_CARD`. A negative impact is an underpayment. `rate-change-audit-definitions.md` states how each impact is worked out.
+
+## Duplicate shift and timesheet entries (SP-273)
+
+`duplicate-entries.mjs` finds shifts or timesheet entries recorded twice for the same worker, site and start, totals the hours and pay the duplicates add, and reports which source created each one.
+
+```
+node tools/analyst/duplicate-entries.mjs \
+  --records tools/analyst/samples/duplicate-entries/records.csv --out-dir out
+```
+
+Writes `duplicate-entries.csv`, `duplicate-by-source.csv` and `duplicate-totals.csv`. Only the duplicates count towards the totals, not the original. `duplicate-entries-definitions.md` states what counts as a duplicate.
+
+## Swap and cover requests (SP-274)
+
+`swap-requests.mjs` counts the swap and cover requests raised, approved, rejected and pending by site and week, reports the time to decision, and shows how many approved requests changed the paid hours.
+
+```
+node tools/analyst/swap-requests.mjs \
+  --requests tools/analyst/samples/swap-requests/requests.csv --out-dir out
+```
+
+Writes `swap-weekly.csv`, `swap-decision-time.csv` and `swap-paid-hours.csv`. Pending requests are counted but have no decision time. `swap-requests-definitions.md` states what is measured.
+
+## Late and unpaid-leave deduction check (SP-275)
+
+`deduction-check.mjs` recalculates late-arrival and unpaid-leave deductions from the raw attendance records and compares them with the deductions that were applied, naming the likeliest cause of each difference.
+
+```
+node tools/analyst/deduction-check.mjs \
+  --attendance tools/analyst/samples/deduction-check/attendance.csv \
+  --rates tools/analyst/samples/deduction-check/rates.csv \
+  --applied tools/analyst/samples/deduction-check/applied.csv \
+  --grace-minutes 5 --late-basis full --out-dir out
+```
+
+Writes `deduction-check.csv` and `deduction-summary.csv`. `--grace-minutes` and `--late-basis` (`full` or `excess`) are required. `deduction-check-definitions.md` states each rule.

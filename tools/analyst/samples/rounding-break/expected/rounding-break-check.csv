@@ -1,0 +1,13 @@
+timesheet_id,date,rule_id,span_minutes,calculated_hours,hand_hours,exported_hours,difference,status,cause
+T001,2026-09-07,R15N,480,7.50,7.50,7.50,,OK,
+T002,2026-09-07,R15N,500,7.75,7.75,7.83,0.08,DIFFERENCE,rounding not applied
+T003,2026-09-08,R15N,360,6.00,6.00,6.00,,OK,
+T004,2026-09-08,R06U,243,4.10,4.10,4.05,-0.05,DIFFERENCE,rounding not applied
+T005,2026-09-09,R05D,487,7.83,8.08,8.08,,HAND_CALC_DISAGREES,hand value 8.08 differs from the R05D rule result 7.83
+T006,2026-09-09,R00,480,8.00,8.00,8.00,,OK,
+T007,2026-09-10,R15N,490,7.75,7.75,7.75,,OK,
+T008,2026-09-10,R06U,200,3.40,3.40,3.40,,OK,
+T009,2026-09-11,R15N,480,7.50,7.50,,,MISSING_EXPORT,
+T010,2026-09-11,R05D,300,5.00,5.00,5.00,,OK,
+T011,2026-09-11,R15N,240,4.00,4.25,4.25,,HAND_CALC_DISAGREES,hand value 4.25 differs from the R15N rule result 4.00
+X001,,,,,,2.00,,EXPORT_WITHOUT_TIMESHEET,

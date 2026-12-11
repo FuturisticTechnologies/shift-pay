@@ -1,0 +1,13 @@
+request_id,request_type,site,raised_on,status,decided_on,paid_hours_before,paid_hours_after
+Q01,swap,LDN,2026-09-07 08:00,approved,2026-09-07 10:00,16.00,16.00
+Q02,swap,LDN,2026-09-08 09:00,approved,2026-09-09 09:00,16.00,15.50
+Q03,cover,LDN,2026-09-08 12:00,rejected,2026-09-08 15:30,,
+Q04,cover,MAN,2026-09-09 07:30,approved,2026-09-09 09:30,8.00,8.00
+Q05,swap,MAN,2026-09-10 10:00,pending,,,
+Q06,swap,MAN,2026-09-14 08:00,approved,2026-09-14 12:00,16.00,16.00
+Q07,swap,BHM,2026-09-15 11:00,rejected,2026-09-17 11:00,,
+Q08,cover,BHM,2026-09-16 06:00,approved,2026-09-16 07:00,8.00,10.00
+Q09,cover,LDN,2026-09-17 13:00,pending,,,
+Q10,swap,LDN,2026-09-21 09:00,approved,2026-09-22 15:00,16.00,17.00
+Q11,swap,LDN,2026-09-22 09:00,approved,2026-09-22 10:00,16.00,16.00
+Q12,cover,MAN,2026-09-22 14:00,approved,2026-09-23 08:00,8.00,6.00

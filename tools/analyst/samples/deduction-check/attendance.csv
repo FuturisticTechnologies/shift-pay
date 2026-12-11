@@ -1,0 +1,9 @@
+worker_id,date,status,scheduled_start,actual_start
+W01,2026-09-07,present,09:00,09:03
+W01,2026-09-08,present,09:00,09:20
+W01,2026-09-09,unpaid_leave,09:00,
+W01,2026-09-10,present,09:00,09:15
+W02,2026-09-07,present,08:00,08:10
+W02,2026-09-08,present,08:00,08:05
+W02,2026-09-09,unpaid_leave,08:00,
+W02,2026-09-10,present,08:00,08:30
