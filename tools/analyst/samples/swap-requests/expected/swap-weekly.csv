@@ -1,0 +1,11 @@
+site,week_start,request_type,raised,approved,rejected,pending
+BHM,2026-09-14,cover,1,1,0,0
+BHM,2026-09-14,swap,1,0,1,0
+LDN,2026-09-07,cover,1,0,1,0
+LDN,2026-09-07,swap,2,2,0,0
+LDN,2026-09-14,cover,1,0,0,1
+LDN,2026-09-21,swap,2,2,0,0
+MAN,2026-09-07,cover,1,1,0,0
+MAN,2026-09-07,swap,1,0,0,1
+MAN,2026-09-14,swap,1,1,0,0
+MAN,2026-09-21,cover,1,1,0,0

@@ -1,0 +1,9 @@
+site,request_type,decided,average_hours,median_hours,longest_hours
+BHM,cover,1,1.00,1.00,1.00
+BHM,swap,1,48.00,48.00,48.00
+LDN,cover,1,3.50,3.50,3.50
+LDN,swap,4,14.25,13.00,30.00
+MAN,cover,2,10.00,10.00,18.00
+MAN,swap,1,4.00,4.00,4.00
+ALL,cover,4,6.13,2.75,18.00
+ALL,swap,6,18.17,14.00,48.00
