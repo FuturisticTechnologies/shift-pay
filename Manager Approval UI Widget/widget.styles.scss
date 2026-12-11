@@ -1247,11 +1247,8 @@
     gap: 6px;
     flex-direction: column;
   }
-  /* Ledger below days rather than beside them; the panel fills the screen. */
-  .shift-mgr__panel {
-    width: calc(100% - 16px);
-    max-height: calc(100vh - 24px);
-  }
+  /* Ledger below days rather than beside them. The panel itself becomes a
+     full-screen sheet in the compact block at the end of this file. */
   .shift-mgr__panelbody {
     flex-direction: column;
   }
@@ -1369,4 +1366,226 @@
   background: var(--shift-bg-footer);
   font-size: 13px;
   color: var(--shift-text-body);
+}
+
+/* =========================================================
+   Compact queue: cards (SP-288)
+   ========================================================= */
+.shift-mgr__cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+}
+.shift-mgr__cardsall {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--shift-text-body);
+}
+.shift-mgr__card {
+  border: 1px solid var(--shift-border);
+  border-radius: var(--shift-radius);
+  background: var(--shift-surface);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.shift-mgr__card--sel {
+  border-color: var(--shift-text);
+  background: var(--shift-bg-subtle);
+}
+.shift-mgr__cardtop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.shift-mgr__cardtop .shift-mgr__person {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.shift-mgr__cardcheck {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -8px 0 -8px -8px;
+}
+.shift-mgr__cardstatus {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.shift-mgr__figures {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+.shift-mgr__figures dt {
+  font-family: var(--shift-mono);
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--shift-text-faint);
+  font-weight: 700;
+}
+.shift-mgr__figures dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Overflow menu: one button, a short list underneath it */
+.shift-mgr__menuwrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+.shift-mgr__menubtn {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--shift-border);
+  border-radius: var(--shift-radius-sm);
+  background: var(--shift-surface);
+  color: var(--shift-text);
+  font-size: 16px;
+  cursor: pointer;
+}
+.shift-mgr__menubtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.shift-mgr__menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  min-width: 170px;
+  background: var(--shift-surface);
+  border: 1px solid var(--shift-border-2);
+  border-radius: var(--shift-radius);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.16);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.shift-mgr__menuitem {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--shift-divider);
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--shift-text);
+  cursor: pointer;
+}
+.shift-mgr__menuitem:last-child {
+  border-bottom: 0;
+}
+.shift-mgr__menuitem:hover,
+.shift-mgr__menuitem:focus-visible {
+  background: var(--shift-bg-subtle);
+}
+.shift-mgr__menuitem--danger {
+  color: var(--shift-red);
+}
+
+/* =========================================================
+   Compact: sticky bulk bar (SP-288)
+   ========================================================= */
+@media (max-width: 767px) {
+  /* fixed, not sticky: the widget frame clips overflow, which would pin a sticky
+     bar to the widget's own edge instead of the screen's */
+  .shift-mgr__bulkbar--sticky {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1040;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--shift-border-2);
+    border-bottom: 0;
+    background: var(--shift-surface);
+    box-shadow: 0 -4px 14px rgba(15, 23, 42, 0.12);
+  }
+  /* room so the last card is never hidden behind the bar */
+  .shift-mgr--hasbulk {
+    padding-bottom: 150px;
+  }
+  .shift-mgr__bulkbar--sticky .shift-mgr__spacer {
+    display: none;
+  }
+  .shift-mgr__bulkbar--sticky .shift-mgr__bulkcount {
+    flex: 1 1 100%;
+  }
+}
+
+/* =========================================================
+   Compact: full-screen review sheet (SP-288)
+   ========================================================= */
+@media (max-width: 767px) {
+  .shift-mgr__panel {
+    top: 0;
+    left: 0;
+    transform: none;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .shift-mgr__panelhead {
+    padding: 12px 14px;
+  }
+  .shift-mgr__panelbody {
+    flex: 1 1 auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .shift-mgr__panelleft,
+  .shift-mgr__panelright {
+    padding: 14px;
+  }
+  .shift-mgr__panelfoot {
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--shift-border-2);
+  }
+}
+
+/* =========================================================
+   Compact: touch targets (SP-288)
+   ========================================================= */
+@media (max-width: 767px) {
+  .shift-mgr__btn,
+  .shift-mgr__quickbtn,
+  .shift-mgr__resetview,
+  .shift-mgr__select {
+    min-height: 44px;
+  }
+  .shift-mgr__tab {
+    min-height: 44px;
+  }
+  .shift-mgr__search {
+    min-height: 44px;
+    max-width: none;
+    flex: 1 1 100%;
+  }
+  .shift-mgr__cards input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+  }
+  /* the shortcut list is for a keyboard */
+  .shift-mgr__helpwrap {
+    display: none;
+  }
 }

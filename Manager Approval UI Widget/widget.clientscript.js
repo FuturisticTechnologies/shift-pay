@@ -57,6 +57,32 @@ api.controller = function ($scope, $element, $timeout) {
   // never renders.
 
 
+  // ───── Compact (phone) layout ─────────────────────────────────────────────
+  // Below the tablet breakpoint the queue is a list of cards instead of a wide
+  // table. This matches the 767px media query in the styles, so markup and CSS
+  // always switch together. The query is watched, not read once, so rotating a
+  // tablet or resizing a window swaps layouts without a reload.
+  var COMPACT_QUERY = '(max-width: 767px)';
+  var compactMq = window.matchMedia ? window.matchMedia(COMPACT_QUERY) : null;
+  c.isCompact = !!(compactMq && compactMq.matches);
+  c.menuFor = null;   // userId of the card whose overflow menu is open
+
+  function onCompactChange(e) {
+    $scope.$evalAsync(function () {
+      c.isCompact = e.matches;
+      c.menuFor = null;
+    });
+  }
+  if (compactMq) {
+    if (compactMq.addEventListener) compactMq.addEventListener('change', onCompactChange);
+    else if (compactMq.addListener) compactMq.addListener(onCompactChange);   // older Safari
+  }
+  $scope.$on('$destroy', function () {
+    if (!compactMq) return;
+    if (compactMq.removeEventListener) compactMq.removeEventListener('change', onCompactChange);
+    else if (compactMq.removeListener) compactMq.removeListener(onCompactChange);
+  });
+
   // ───── Public API ─────────────────────────────────────────────────────────
 
   c.setFilter = function (key) {
@@ -476,6 +502,21 @@ api.controller = function ($scope, $element, $timeout) {
       }
     });
   };
+
+  // ───── Card overflow menu (compact layout) ────────────────────────────────
+  // One menu open at a time. Every item calls the same c.openDetail / c.approve /
+  // c.openReject the table buttons do, so the guards and the server checks are
+  // identical on a phone; the menu only changes where the buttons live.
+  c.toggleMenu = function (row) {
+    if (!row || c.saving) return;
+    c.menuFor = c.menuFor === row.userId ? null : row.userId;
+  };
+
+  c.closeMenu = function () { c.menuFor = null; };
+
+  c.menuReview = function (row) { c.menuFor = null; c.openDetail(row); };
+  c.menuApprove = function (row) { c.menuFor = null; c.approve(row); };
+  c.menuReject = function (row) { c.menuFor = null; c.openReject(row); };
 
   c.approve = function (row) {
     if (!row || !row.canAction || c.saving) return;
@@ -914,6 +955,7 @@ api.controller = function ($scope, $element, $timeout) {
       }
       return;
     }
+    if (e.key === 'Escape' && c.menuFor) { c.menuFor = null; return; }
     if (e.key === 'Escape' && c.helpOpen) { c.helpOpen = false; return; }
     if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
 
@@ -948,10 +990,18 @@ api.controller = function ($scope, $element, $timeout) {
   var returnStack = [];
 
   rootEl.addEventListener('focusin', function (e) { lastFocused = e.target; });
+
+  // A tap anywhere outside the open card menu closes it.
+  rootEl.addEventListener('click', function (e) {
+    if (!c.menuFor) return;
+    var t = e.target;
+    if (t && t.closest && t.closest('.shift-mgr__menuwrap')) return;
+    $scope.$evalAsync(function () { c.menuFor = null; });
+  });
   $scope.$on('$destroy', function () { returnStack = []; lastFocused = null; });
 
   function rowIdOf(el) {
-    var tr = el && el.closest ? el.closest('tr[data-user]') : null;
+    var tr = el && el.closest ? el.closest('tr[data-user], .shift-mgr__card[data-user]') : null;
     return tr ? tr.getAttribute('data-user') : '';
   }
 
@@ -973,7 +1023,7 @@ api.controller = function ($scope, $element, $timeout) {
     if (!entry) return;
     var el = entry.el;
     if (el && document.body.contains(el) && !el.disabled) { el.focus(); return; }
-    var row = entry.rowId ? rootEl.querySelector('tr[data-user="' + entry.rowId + '"]') : null;
+    var row = entry.rowId ? rootEl.querySelector('[data-user="' + entry.rowId + '"]') : null;
     if (row) { row.focus(); return; }
     rootEl.focus();
   }
