@@ -1,0 +1,6 @@
+site,month,sick_days,other_absence_days,paid_sickness_cost
+BHM,2026-08,4,0,200.00
+BHM,2026-09,1,0,50.00
+LDN,2026-08,6,0,360.00
+MAN,2026-08,3,1,165.00
+ALL,ALL,14,1,775.00

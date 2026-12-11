@@ -208,3 +208,15 @@ node tools/analyst/budget-variance.mjs \
 ```
 
 Writes `variance-by-site-month.csv` and `variance-by-site.csv`. A positive variance is an overspend; the three effects add up to it exactly. `budget-variance-definitions.md` states how the effects are worked out.
+
+## Absence and sickness patterns (SP-281)
+
+`absence-patterns.mjs` analyses absence and sickness by site, day of week and month, flags sites and workers with repeated Monday or Friday sickness, and totals the cost of paid sickness.
+
+```
+node tools/analyst/absence-patterns.mjs \
+  --absences tools/analyst/samples/absence-patterns/absences.csv \
+  --flag-share-pct 55 --min-days 3 --out-dir out
+```
+
+Writes `absence-by-weekday.csv`, `absence-by-month.csv` and `absence-flags.csv`. `--flag-share-pct` and `--min-days` are required. A flag is a pattern, not a finding about a person. `absence-patterns-definitions.md` states what is counted.
