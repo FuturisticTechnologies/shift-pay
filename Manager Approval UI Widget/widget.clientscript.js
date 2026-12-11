@@ -74,6 +74,41 @@ api.controller = function ($scope, $element, $timeout) {
     }
   };
 
+  // ───── History tab state ──────────────────────────────────────────────────
+  c.hist = { from: '', to: '', decision: '', rows: [], meta: null, loaded: false };
+
+  // The last 24 calendar months, newest first, for the from/to pickers. A select
+  // rather than <input type="month">, which desktop Safari does not support.
+  c.histMonths = (function () {
+    var out = [], y = c.data.year, m = c.data.month;
+    for (var i = 0; i < 24; i++) {
+      out.push({ value: y + '-' + pad2(m + 1), label: monthName(y, m) });
+      m--; if (m < 0) { m = 11; y--; }
+    }
+    return out;
+  })();
+
+  c.openHistory = function () {
+    if (c.saving) return;
+    c.filter = 'history';
+    c.clearSelection();
+    c.closeDetail();
+    loadHistoryPage(0);
+  };
+
+  c.applyHistoryFilters = function () { loadHistoryPage(0); };
+
+  c.loadMoreHistory = function () {
+    if (c.hist.meta && c.hist.meta.hasMore) loadHistoryPage(c.hist.rows.length);
+  };
+
+  c.historyFiltered = function () { return !!(c.hist.from || c.hist.to || c.hist.decision); };
+
+  c.clearHistoryFilters = function () {
+    c.hist.from = c.hist.to = c.hist.decision = '';
+    loadHistoryPage(0);
+  };
+
   /** Re-fetch the decision log — it is stale as soon as anything is actioned. */
   c.refreshHistory = function () {
     if (!c.saving) loadHistory();
@@ -678,14 +713,28 @@ api.controller = function ($scope, $element, $timeout) {
    * want the generic post-write reseed to blow it away — every other action
    * returns history: null.
    */
-  function loadHistory() {
+  function loadHistory() { loadHistoryPage(0); }
+
+  /**
+   * One page of the log. offset 0 replaces the list (first load, or a filter
+   * changed); a later offset appends. The rows are copied onto c.hist because
+   * every other action's response carries history: null and would wipe them.
+   */
+  function loadHistoryPage(offset) {
+    if (c.saving) return;
     c.saving = true;
-    c.server.get({ action: 'loadHistory', year: c.data.year, month: c.data.month })
-      .then(function (r) {
-        c.data   = r.data;
-        c.saving = false;
-        c.recalc();
-      }, function () { c.saving = false; });
+    c.server.get({
+      action: 'loadHistory', year: c.data.year, month: c.data.month,
+      from: c.hist.from, to: c.hist.to, decision: c.hist.decision, offset: offset
+    }).then(function (r) {
+      c.data   = r.data;
+      c.saving = false;
+      var page = r.data.history || [];
+      c.hist.rows   = offset ? c.hist.rows.concat(page) : page;
+      c.hist.meta   = r.data.historyMeta || { total: c.hist.rows.length, hasMore: false };
+      c.hist.loaded = true;
+      c.recalc();
+    }, function () { c.saving = false; });
   }
 
   function loadMonth(y, m, done) {
@@ -750,6 +799,13 @@ api.controller = function ($scope, $element, $timeout) {
   }
 
   function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+  // The array lives inside the function: c.histMonths calls this during
+  // bootstrap, before any later `var` in the controller has been assigned.
+  function monthName(y, m) {
+    return ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+            'August', 'September', 'October', 'November', 'December'][m] + ' ' + y;
+  }
 
   /**
    * Indian digit grouping (1,84,500) — the last three digits, then pairs.
@@ -1033,6 +1089,11 @@ api.controller = function ($scope, $element, $timeout) {
     c.closeDetail();
     try { window.localStorage.removeItem(storeKey()); } catch (e) { /* nothing to forget */ }
     var home = c.tabs[0];
+    // Leaving History: its filters and loaded pages go with it.
+    if (c.filter === 'history') {
+      c.filter = home.key;
+      c.hist = { from: '', to: '', decision: '', rows: [], meta: null, loaded: false };
+    }
     if (c.data.year !== home.year || c.data.month !== home.month) {
       c.filter = home.key;
       loadMonth(home.year, home.month);

@@ -407,7 +407,7 @@ Any page opens directly as `https://<instance>.service-now.com/shiftpay?id=<page
 | `subtitle` | "Review and approve your team's monthly shift submissions" | Context line |
 | `show_pay_amounts` | `true` | When off, **no** monetary value is sent to the browser. Enforced server-side. |
 | `manager_field` | `manager` | Field on `sys_user` holding the approving manager |
-| `history_limit` | `100` | Decisions loaded by the History tab, newest first |
+| `history_limit` | `100` | Decisions per History page, newest first; further pages load on demand and the tab shows "Showing N of M" while older ones remain |
 | `enable_co_entitlement` | `true` | Must match the calendar's setting — the two screens disagreeing is worse than either alone |
 | `shift_table` | `x_1995110_shift_0_u_shift_submission` | Day-entry table |
 | `lock_table` | `x_1995110_shift_0_monthly_timesheet` | Monthly timesheet table |

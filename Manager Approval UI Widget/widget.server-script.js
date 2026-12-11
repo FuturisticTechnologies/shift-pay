@@ -167,6 +167,7 @@
   data.actionError = '';
   data.detail  = null;   // populated only by the loadDetail action
   data.history = null;   // populated only by the loadHistory action
+  data.historyMeta = null;   // {total, offset, pageSize, hasMore} for that page
   if (input && input.action) handleAction(input);
 
   // ── Build the queue ──────────────────────────────────────────────────────
@@ -184,7 +185,7 @@
     if (action === 'loadHistory') {
       // Fetched on demand rather than on every load: it is a whole-history
       // query and most visits to this screen never open the tab.
-      data.history = readHistory();
+      data.history = readHistory(inp);
       return;
     }
 
@@ -1034,6 +1035,11 @@
    * means it needs no reportee gate: the query cannot return anyone else's
    * decisions.
    *
+   * One page of HISTORY_LIMIT rows starting at input.offset, with the true
+   * match count in data.historyMeta so the screen can say "Showing 100 of 240"
+   * instead of silently dropping the older ones. Optional input.from / input.to
+   * ('YYYY-MM', on the timesheet's month) and input.decision narrow the set.
+   *
    * HONEST LIMITATION, inherited from keeping approval state on the timesheet
    * row: `submitMonth` clears approver/actioned_on/manager_comment when an
    * employee resubmits after a rejection. So a rejection that has since been
@@ -1041,20 +1047,37 @@
    * stand, not every decision ever taken. Retaining superseded rounds needs a
    * separate history table, which was explicitly traded away.
    */
-  function readHistory() {
+  function readHistory(inp) {
     var rows = [];
+    inp = inp || {};
+
+    // Filters are requests, validated here. `approver = me` below is never
+    // relaxed by any of them, so a crafted payload still cannot see another
+    // manager's decisions. The month range is on the timesheet's month, not on
+    // when it was decided, and is applied in the loop because u_year and
+    // u_month are separate columns with no single comparable value to query.
+    var from = ymIndex(inp.from), to = ymIndex(inp.to);
+    if (from !== null && to !== null && from > to) { var swap = from; from = to; to = swap; }
+    var decision = (inp.decision === 'approved' || inp.decision === 'rejected') ? inp.decision : '';
+    var offset = Math.max(0, parseInt(inp.offset, 10) || 0);
+
     var gr = new GlideRecord(TABLE_LOCK);
     gr.addQuery('approver', USER_ID);
-    gr.addQuery('status', 'IN', 'approved,rejected');
+    gr.addQuery('status', 'IN', decision || 'approved,rejected');
     gr.orderByDesc('actioned_on');
-    gr.setLimit(HISTORY_LIMIT);
     gr.query();
 
+    // Walk every match so the total is honest, but build only one page of rows.
+    var total = 0;
     var userIds = {};
     while (gr.next()) {
       var uid = gr.getValue('u_user');
       var y   = parseInt(gr.getValue('u_year'), 10);
       var m   = parseInt(gr.getValue('u_month'), 10) - 1;   // stored 1-indexed
+      var ym  = y * 12 + m;
+      if ((from !== null && ym < from) || (to !== null && ym > to)) continue;
+      total++;
+      if (total <= offset || rows.length >= HISTORY_LIMIT) continue;
       userIds[uid] = true;
       rows.push({
         userId:         uid,
@@ -1068,6 +1091,12 @@
         managerComment: gr.getValue('manager_comment') || ''
       });
     }
+    data.historyMeta = {
+      total:    total,
+      offset:   offset,
+      pageSize: HISTORY_LIMIT,
+      hasMore:  offset + rows.length < total
+    };
     if (!rows.length) return rows;
 
     var people  = readPeople(userIds);
@@ -1143,6 +1172,14 @@
   }
 
   function periodKey(userId, y, m) { return userId + '|' + y + '|' + m; }
+
+  /** 'YYYY-MM' (1-indexed, as people write it) to a comparable month number, or null. */
+  function ymIndex(v) {
+    var p = ('' + (v === undefined || v === null ? '' : v)).split('-');
+    if (p.length !== 2) return null;
+    var y = parseInt(p[0], 10), mo = parseInt(p[1], 10);
+    return (y >= 2000 && y <= 2100 && mo >= 1 && mo <= 12) ? y * 12 + (mo - 1) : null;
+  }
 
   function byCatalogueOrder(a, b) {
     var an = (a.name || '').toLowerCase();

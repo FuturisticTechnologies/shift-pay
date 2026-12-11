@@ -87,10 +87,10 @@
   },
   {
     "name": "history_limit",
-    "label": "Decisions shown in History",
+    "label": "Decisions per History page",
     "type": "integer",
     "default": 100,
-    "hint": "How many past approve/reject decisions the History tab loads, newest first. Bounded on purpose — it is a recent-activity log, not a payroll export.",
+    "hint": "How many past approve/reject decisions the History tab loads at a time, newest first. Further pages load on demand with Load more, and the tab says 'Showing N of M' while older decisions remain. Bounded per page on purpose — it is a recent-activity log, not a payroll export.",
     "section": "Behaviour"
   },
   {

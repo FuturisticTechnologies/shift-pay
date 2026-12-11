@@ -30,7 +30,7 @@
       </p>
     </div>
 
-    <div class="shift-mgr__headeractions" ng-if="c.data.canManage">
+    <div class="shift-mgr__headeractions" ng-if="c.data.canManage && c.filter !== 'history'">
       <select class="shift-mgr__select" ng-model="c.statusFilter" ng-change="c.onFilterChange()">
         <!-- Each count is the same data.counts value the stat strip shows, so the
              filter and the tile beside it cannot disagree. -->
@@ -71,7 +71,18 @@
         <span>{{t.label}}</span>
         <span class="shift-mgr__tabcount" ng-if="t.count">{{c.data.counts[t.count]}}</span>
       </button>
+      <!-- History spans every month, so it is its own tab rather than a month. -->
+      <button type="button" class="shift-mgr__tab shift-mgr__tab--history"
+              ng-class="{'shift-mgr__tab--on': c.filter === 'history'}"
+              ng-click="c.openHistory()" ng-disabled="c.saving"
+              role="tab" aria-selected="{{c.filter === 'history'}}">
+        <i class="fa fa-history" aria-hidden="true"></i> History
+      </button>
     </div>
+
+    <!-- Queue: stat strip, toolbar, bulk bar, table, pager. Not shown on History,
+         which has no month, no counts and nothing to approve. -->
+    <div ng-if="c.filter !== 'history'">
 
     <!-- Stat strip ============================================== -->
     <div class="shift-mgr__strip">
@@ -353,8 +364,108 @@
       </nav>
     </div>
 
+    </div><!-- /queue -->
+
     <!-- History ================================================= -->
-    <!-- Removed: Replaced with per-month tabs -->
+    <div class="shift-mgr__history" ng-if="c.filter === 'history'">
+
+      <!-- Filters: a from/to month on the timesheet's month, and the decision. -->
+      <div class="shift-mgr__histfilters">
+        <label class="shift-mgr__histfield">From
+          <select class="shift-mgr__select" ng-model="c.hist.from" ng-change="c.applyHistoryFilters()"
+                  ng-disabled="c.saving">
+            <option value="">Earliest</option>
+            <option ng-repeat="o in c.histMonths track by o.value" value="{{o.value}}">{{o.label}}</option>
+          </select>
+        </label>
+        <label class="shift-mgr__histfield">To
+          <select class="shift-mgr__select" ng-model="c.hist.to" ng-change="c.applyHistoryFilters()"
+                  ng-disabled="c.saving">
+            <option value="">Latest</option>
+            <option ng-repeat="o in c.histMonths track by o.value" value="{{o.value}}">{{o.label}}</option>
+          </select>
+        </label>
+        <label class="shift-mgr__histfield">Decision
+          <select class="shift-mgr__select" ng-model="c.hist.decision" ng-change="c.applyHistoryFilters()"
+                  ng-disabled="c.saving">
+            <option value="">Approved and rejected</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
+        </label>
+        <button type="button" class="shift-mgr__resetview" ng-if="c.historyFiltered()"
+                ng-click="c.clearHistoryFilters()" ng-disabled="c.saving">
+          <i class="fa fa-undo" aria-hidden="true"></i> Clear filters
+        </button>
+      </div>
+
+      <div class="shift-mgr__tablewrap" ng-if="c.hist.rows.length">
+        <table class="shift-mgr__table">
+          <thead>
+            <tr>
+              <th>Employee</th>
+              <th>Month</th>
+              <th>Decision</th>
+              <th>Decided</th>
+              <th class="shift-mgr__num">Shifts</th>
+              <th ng-if="c.data.showPay" class="shift-mgr__num">Total pay</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr ng-repeat="h in c.hist.rows track by $index">
+              <td>
+                <div class="shift-mgr__person">
+                  <span class="shift-mgr__avatar">{{h.initials}}</span>
+                  <span class="shift-mgr__personname">
+                    <span class="shift-mgr__nm">{{h.name}}</span>
+                    <span class="shift-mgr__id" ng-if="h.employeeId">{{h.employeeId}}</span>
+                  </span>
+                </div>
+              </td>
+              <td>{{h.monthLabel}}</td>
+              <td>
+                <span class="shift-mgr__pill" ng-class="c.pillClass(h.status)">
+                  <span class="shift-mgr__pillglyph" aria-hidden="true">{{c.pillGlyph(h.status)}}</span>
+                  {{h.statusLabel}}
+                </span>
+              </td>
+              <td class="shift-mgr__when">{{h.actionedOn || '—'}}</td>
+              <td class="shift-mgr__num">{{h.totalShifts}}</td>
+              <td class="shift-mgr__num" ng-if="c.data.showPay">{{c.moneyList(h.totalAmounts)}}</td>
+              <td>
+                <div class="shift-mgr__reason" ng-if="h.managerComment" title="{{h.managerComment}}">{{h.managerComment}}</div>
+                <span class="shift-mgr__muted" ng-if="!h.managerComment">—</span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Truncation notice: said whenever older decisions are not on screen yet. -->
+      <div class="shift-mgr__histmore" ng-if="c.hist.rows.length && c.hist.meta.hasMore" role="status">
+        <span>Showing {{c.hist.rows.length}} of {{c.hist.meta.total}} decisions, newest first.</span>
+        <button type="button" class="shift-mgr__btn" ng-click="c.loadMoreHistory()" ng-disabled="c.saving">
+          Load {{c.hist.meta.total - c.hist.rows.length > c.hist.meta.pageSize ? c.hist.meta.pageSize : c.hist.meta.total - c.hist.rows.length}} more
+        </button>
+      </div>
+      <div class="shift-mgr__histmore" ng-if="c.hist.rows.length && !c.hist.meta.hasMore && c.hist.loaded" role="status">
+        <span>Showing all {{c.hist.meta.total}} decision{{c.hist.meta.total === 1 ? '' : 's'}}.</span>
+      </div>
+
+      <!-- Empty state: also explains why a decision the manager remembers may be missing. -->
+      <div class="shift-mgr__empty" ng-if="c.hist.loaded && !c.hist.rows.length && !c.saving">
+        <i class="fa fa-history" aria-hidden="true"></i>
+        <div class="shift-mgr__empty-title">
+          {{c.historyFiltered() ? 'No decisions match these filters' : 'No decisions yet'}}
+        </div>
+        <p class="shift-mgr__empty-body">
+          This log lists approvals and rejections that still stand. A rejection the
+          employee has since fixed and resubmitted drops off it until you decide again,
+          so a decision you remember making may not appear here.
+        </p>
+      </div>
+    </div>
 
     <div class="shift-mgr__footer">
       <span ng-if="c.filter !== 'history'">Chip colours and rates come from the shift catalogue.</span>
