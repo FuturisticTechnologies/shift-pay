@@ -1,0 +1,31 @@
+name: payroll-api-test
+
+# Confirms the payroll integration role is read-only and cannot read submissions, approvals or rates.
+
+on:
+  pull_request:
+    paths:
+      - "deploy/payroll-api/**"
+      - "tools/payroll-api/**"
+      - "testing/unit/payroll-api.test.mjs"
+  push:
+    branches: [development, main]
+    paths:
+      - "deploy/payroll-api/**"
+      - "tools/payroll-api/**"
+      - "testing/unit/payroll-api.test.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  role:
+    name: payroll role checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test testing/unit/payroll-api.test.mjs

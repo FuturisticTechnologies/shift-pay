@@ -41,3 +41,16 @@ __pycache__/
 #IDE files
 .idea/
 *.iml
+
+
+# Terraform (pipeline infrastructure). Local state and provider caches never go to
+# git: remote state lives in S3 behind a DynamoDB lock. The provider lock file is kept.
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+infra/pipeline/backend.hcl
+

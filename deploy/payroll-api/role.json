@@ -1,0 +1,6 @@
+{
+  "role": "x_1995110_shift_0.payroll_integration",
+  "read": ["export_run", "attachment"],
+  "denied": ["submissions", "approvals", "rates"],
+  "write": []
+}

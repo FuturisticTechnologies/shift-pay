@@ -1,0 +1,35 @@
+name: visual
+
+# Runs on every pull request that touches the UI. Differences above the threshold fail the check.
+# A new baseline is approved by the pull request that adds it.
+
+on:
+  pull_request:
+    paths:
+      - "Employee Calendar UI Widget/**"
+      - "Manager Approval UI Widget/**"
+      - "Reporting UI Widget/**"
+      - "deploy/visual/**"
+
+permissions:
+  contents: read
+
+jobs:
+  visual:
+    name: visual regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VISUAL_BASE_URL: ${{ vars.VISUAL_BASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright
+        run: npm install --no-save playwright
+
+      - name: Capture the screens
+        run: node tools/visual/capture.mjs

@@ -1,0 +1,30 @@
+name: install-validate
+
+# Runs the post-install checks on a snapshot exported from a freshly installed instance. Run it after
+# every install, before the instance is handed over.
+
+on:
+  workflow_dispatch:
+    inputs:
+      snapshot:
+        description: path of the install snapshot JSON in the repo
+        required: true
+        default: deploy/install/example-snapshot.json
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: post-install checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run the checks
+        run: node tools/install/validate.mjs "${{ inputs.snapshot }}"

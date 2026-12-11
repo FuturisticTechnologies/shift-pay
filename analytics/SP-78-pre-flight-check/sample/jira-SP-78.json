@@ -1,0 +1,21 @@
+{
+  "key": "SP-78",
+  "summary": "Assert the two configuration findings as a pre-flight check",
+  "type": "Task",
+  "parent": {"key": "SP-5", "summary": "Test automation and evidence pack", "status": "In Progress"},
+  "status": "Done",
+  "resolution": "Done",
+  "resolutiondate": "2026-12-02",
+  "labels": ["backlog"],
+  "description": "TC-SP-030 and TC-SP-031 are real findings that produce no screenshot, so neither is automated today.",
+  "comments": [
+    {"date": "2026-09-03", "author": "Jira comment", "text": "A pre-flight step that asserts the holiday property exists and that each of the five configured table names resolves to a real table would catch both without needing a screenshot. Would also catch the same class of misconfiguration on any future instance move."},
+    {"date": "2026-09-09", "author": "Neha Chauhan", "text": "working on it"},
+    {"date": "2026-09-14", "author": "Neha Chauhan", "text": "going through the existing test flow and checking the expected behaviour so these can be covered as pre-flight assertions."},
+    {"date": "2026-11-24", "author": "Maram Divyamadhuri", "text": "TC-SP-030 and TC-SP-031 have now been completed. Both configuration findings have been addressed, and the task is now ready for review and approval in Jira."},
+    {"date": "2026-12-01", "author": "Yadagiri Jupally", "text": "Please clarify whether completion includes the pre-flight assertions for both findings: checking that the holiday property exists and that all five configured table names resolve to valid tables. Once confirmed, I can approve closure."},
+    {"date": "2026-12-01", "author": "Maram Divyamadhuri", "text": "Yes, completion includes the pre-flight assertions for both findings. The pre-flight step asserts the holiday property exists and fails before the first test case if missing; checks each of the five table names resolves and fails naming any that does not. Both run before the pack and passed on the latest run. Ready for your approval to close."},
+    {"date": "2026-12-02", "author": "Yadagiri Jupally", "text": "Thanks for confirming both pre-flight assertions run before the test pack and passed on the latest run. Approved for closure and moving the ticket to Done."}
+  ],
+  "snapshot_note": "Recorded from the Jira issue on 2026-12-03. The pre-flight is claimed as complete in comments; the repo does not contain it on this branch. The branch feature/SP-78-pre-flight-check is at main with no SP-78 commits."
+}

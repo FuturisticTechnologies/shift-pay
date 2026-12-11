@@ -1,0 +1,87 @@
+name: hotfix
+
+# A hotfix branch (hotfix/<version>) starts from the release tag. Each mandatory gate runs as its own
+# job, and the release only goes ahead when all of them pass. Target: commit to UAT in under 2 hours.
+
+on:
+  push:
+    branches: ["hotfix/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/lint/check-staged.mjs --all
+
+  acl-tests:
+    name: ACL and guard tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test "testing/unit/*.test.mjs"
+
+  csv-validation:
+    name: CSV validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test testing/unit/holidays.test.mjs
+
+  scan:
+    name: pay-value scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test testing/unit/pay-scan.test.mjs
+
+  upgrade-test:
+    name: upgrade checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test testing/unit/upgrade.test.mjs
+
+  merge-back:
+    name: merge the hotfix back to main
+    needs: [lint, acl-tests, csv-validation, scan, upgrade-test]
+    if: success()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge the hotfix into main
+        run: |
+          git config user.name "shiftpay-release"
+          git config user.email "release@example.invalid"
+          git checkout main
+          git merge --no-ff "origin/${GITHUB_REF_NAME}" -m "Merge ${GITHUB_REF_NAME} into main"
+          git push origin main

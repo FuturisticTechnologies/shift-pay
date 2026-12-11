@@ -238,7 +238,7 @@ const failed = produced.filter((c) => c.verdict === 'FAIL');
 if (failed.length) {
   console.log(
     C.dim(
-      `\n  ${failed.length} case(s) failed. For TC-SP-004, TC-SP-005 and TC-SP-009 that is the ` +
+      `\n  ${failed.length} case(s) failed. For TC-SP-004 and TC-SP-005 that is the ` +
         `expected outcome — see the "expected to FAIL" markers in the specification before "fixing" anything.`
     )
   );

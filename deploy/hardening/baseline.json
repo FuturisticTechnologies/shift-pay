@@ -1,0 +1,6 @@
+{
+  "sessionTimeoutMinutes": 30,
+  "adminIpAllowlist": ["10.0.0.0/8"],
+  "attachment": { "maxMb": 10, "allowedTypes": ["csv", "pdf"] },
+  "scriptSandbox": true
+}

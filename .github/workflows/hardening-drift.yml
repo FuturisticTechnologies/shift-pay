@@ -1,0 +1,24 @@
+name: hardening-drift
+
+# Weekly check of a hosted instance's settings against the hardening baseline. Approved exceptions are
+# recorded in the exceptions list; anything else is reported.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    name: hardening drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test testing/unit/hardening.test.mjs

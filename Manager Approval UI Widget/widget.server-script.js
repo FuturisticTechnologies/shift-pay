@@ -20,6 +20,9 @@
    * before any write, because `c.server.get({...})` is callable from the
    * browser with any payload the user cares to type.
    *
+   * Money. Totals are lists of {currency, amount}, built by ShiftPayMoney, so
+   * different currencies are never added together (BR-X6).
+   *
    * Shared logic. Nothing about shift rules or pay is reimplemented here:
    *   ShiftPayCalendarRules  what a reportee may legally log on a date
    *   ShiftPayEntitlements   the CO lifecycle (obtained via the rules object)
@@ -44,18 +47,53 @@
   // recent-activity log, not an export.
   var HISTORY_LIMIT = parseInt(options.history_limit, 10) || 100;
 
+  // Queue page sizes the manager can pick from, and which one a fresh load
+  // starts on. Anything not in the list falls back to 25 rather than being
+  // trusted, so a typo in the option cannot produce a one-row or unbounded page.
+  var PAGE_SIZES = [10, 25, 50, 100];
+  var PAGE_SIZE  = parseInt(options.default_page_size, 10);
+  if (PAGE_SIZES.indexOf(PAGE_SIZE) === -1) PAGE_SIZE = 25;
+
+  // manager_comment is String(1000). The platform truncates silently past that, so
+  // the limit is stated and enforced here; the dialogs' counters read the same
+  // number from data.commentMax rather than repeating it.
+  var COMMENT_MAX = 1000;
+
+  // Quick reasons for the reject dialogs, from a '|'-separated option. Cleaned
+  // here, not trusted: blanks and duplicates dropped, each capped, at most ten.
+  // Same default as option-schema.json: an option never saved reads as undefined,
+  // and an empty string is a deliberate "no quick reasons".
+  var DEFAULT_REASONS = 'Missing on-call dates|Wrong shift on holiday|Weekdays not fully logged|Leave days need a comment';
+  var REASON_MAX_LEN = 200, REASON_MAX_COUNT = 10;
+  var REJECTION_REASONS = (function (raw) {
+    var out = [], seen = {};
+    var parts = ('' + (raw === undefined || raw === null ? '' : raw)).split('|');
+    for (var i = 0; i < parts.length && out.length < REASON_MAX_COUNT; i++) {
+      var t = parts[i].replace(/^\s+|\s+$/g, '').substring(0, REASON_MAX_LEN);
+      if (t && !seen[t.toLowerCase()]) { seen[t.toLowerCase()] = true; out.push(t); }
+    }
+    return out;
+  })(options.rejection_reasons === undefined ? DEFAULT_REASONS : options.rejection_reasons);
+
+  // Thresholds for the advisory review flags. Each is clamped to a sane range and
+  // falls back to its default when absent or junk, so a bad option can neither
+  // disable the flags by accident nor flag every month.
+  function intOption(name, fallback, min, max) {
+    var n = parseInt(options[name], 10);
+    return (isNaN(n) || n < min || n > max) ? fallback : n;
+  }
+  var FLAG_ONCALL_DAYS    = intOption('variance_oncall_days', 6, 1, 31);
+  var FLAG_COST_PCT       = intOption('variance_cost_pct', 20, 1, 500);
+  var FLAG_BASELINE_MONTHS = intOption('variance_baseline_months', 3, 1, 12);
+  var FLAG_MAX_RUN_DAYS   = intOption('variance_max_run_days', 10, 3, 31);
+
   var USER_ID = gs.getUserID();
 
   // Must match the employee calendar's option of the same name: a correction
   // applies the identical entitlement rules the employee was held to, and the
   // two screens disagreeing about whether CO exists would be worse than either
   // setting on its own.
-  var CO_ENABLED = (options.enable_co_entitlement === undefined ||
-                    options.enable_co_entitlement === '' ||
-                    options.enable_co_entitlement === null)
-                   ? true
-                   : (options.enable_co_entitlement === true ||
-                      options.enable_co_entitlement === 'true');
+  var CO_ENABLED = ShiftPayFeatures.coEnabled(options.enable_co_entitlement);
 
   // Whether this manager may see money at all. Enforced server-side: when off,
   // amounts are never put on `data`, rather than merely hidden by the template.
@@ -67,6 +105,13 @@
                     options.show_pay_amounts === 'true');
 
   data.showPay = SHOW_PAY;
+  data.pageSizes = PAGE_SIZES;
+  data.commentMax = COMMENT_MAX;
+  data.rejectionReasons = REJECTION_REASONS;
+  // The signed-in manager's own id: the client keys their saved view on it, so two
+  // managers sharing a browser never inherit each other's filters.
+  data.userId = USER_ID;
+  data.defaultPageSize = PAGE_SIZE;
 
   // ── Which month are we showing ───────────────────────────────────────────
   var now = new GlideDateTime();
@@ -75,6 +120,16 @@
   data.month = (input && input.month != null) ? parseInt(input.month, 10)
                                               : parseInt(now.getMonthLocalTime(), 10) - 1;
   data.monthLabel = monthLabel(data.year, data.month);
+
+  // Generate last 6 months for tabs
+  data.months = [];
+  var tempY = data.year;
+  var tempM = data.month;
+  for (var i = 0; i < 6; i++) {
+    data.months.push({ year: tempY, month: tempM, label: monthLabel(tempY, tempM) });
+    tempM--;
+    if (tempM < 0) { tempM = 11; tempY--; }
+  }
 
   // ── Who reports to me ────────────────────────────────────────────────────
   // Built before any action runs: it is both the queue's row set and the
@@ -99,6 +154,10 @@
   var catalogById = CATALOGUE_RULES.catalogById();
   data.shiftCatalogue = projectCatalogue(catalogue);
   data.configError    = CATALOGUE_RULES.configError();
+
+  // Labels a total of nothing; every other currency comes off the summary rows.
+  var MONEY         = new ShiftPayMoney();
+  var ZERO_CURRENCY = MONEY.sharedCurrency(catalogue);
 
   // ── Actions run before the re-read, so the response is already fresh ─────
   data.actionError = '';
@@ -141,8 +200,9 @@
     else if (action === 'reject') {
       // A reason is the entire point of a rejection — the employee has to know
       // what to fix. Enforced here, not only in the dialog.
-      if (!trim(inp.comment)) {
-        fail('A reason is required to reject a timesheet.');
+      var rReasonErr = reasonError(inp.comment);
+      if (rReasonErr) {
+        fail(rReasonErr);
         return;
       }
       var rErr = actionOne(inp.userId, data.year, data.month, 'rejected', trim(inp.comment));
@@ -153,8 +213,9 @@
       var isReject = action === 'bulkReject';
       var bComment = trim(inp.comment);
       // One comment, applied to every rejected timesheet — FR-M7.
-      if (isReject && !bComment) {
-        fail('A reason is required to reject a timesheet.');
+      var bReasonErr = isReject ? reasonError(inp.comment) : '';
+      if (bReasonErr) {
+        fail(bReasonErr);
         return;
       }
       var ids = inp.userIds || [];
@@ -505,10 +566,14 @@
   function loadQueueInto(out, y, m) {
     out.rows = [];
     out.counts = { submitted: 0, approved: 0, rejected: 0, notSubmitted: 0, all: 0 };
-    out.totals = { pendingAmount: 0, approvedAmount: 0, currency: 'INR' };
+    out.totals = null;
+    var pending = {}, approved = {};
     out.weekdaysInMonth = weekdaysIn(y, m);
 
-    if (!reportees.length) return;
+    if (!reportees.length) {
+      if (SHOW_PAY) out.totals = queueTotals(pending, approved);
+      return;
+    }
 
     var ids = [];
     for (var i = 0; i < reportees.length; i++) ids.push(reportees[i].userId);
@@ -517,11 +582,12 @@
     var timesheets = readTimesheets(idList, y, m);
     var summaries  = readSummaries(idList, y, m);
     var coverage   = readCoverage(idList, y, m);
+    var corrected  = readCorrectionCounts(idList, y, m);
 
     for (var r = 0; r < reportees.length; r++) {
       var rep = reportees[r];
       var ts  = timesheets[rep.userId] || null;
-      var sum = summaries[rep.userId]  || { mix: [], totalShifts: 0, totalAmount: 0, currency: 'INR' };
+      var sum = summaries[rep.userId]  || { mix: [], totalShifts: 0, money: {} };
       var cov = coverage[rep.userId]   || { weekdaysLogged: 0 };
 
       var status = ts ? ts.status : '';
@@ -533,19 +599,18 @@
         status:         status,
         statusLabel:    statusLabel(status),
         submittedOn:    ts ? ts.submittedOn : '',
+        submittedRaw:   ts ? ts.submittedRaw : '',
         approver:       ts ? ts.approver : '',
         actionedOn:     ts ? ts.actionedOn : '',
         managerComment: ts ? ts.managerComment : '',
         mix:            sum.mix,
         totalShifts:    sum.totalShifts,
         weekdaysLogged: cov.weekdaysLogged,
+        correctionCount: corrected[rep.userId] || 0,
         // Only a submitted timesheet is actionable — BR-M1.
         canAction:      status === 'submitted'
       };
-      if (SHOW_PAY) {
-        row.totalAmount = sum.totalAmount;
-        row.currency    = sum.currency;
-      }
+      if (SHOW_PAY) row.totalAmounts = moneyList(sum.money);
       out.rows.push(row);
 
       out.counts.all++;
@@ -555,13 +620,23 @@
       else                             out.counts.notSubmitted++;
 
       if (SHOW_PAY) {
-        if (status === 'submitted')     out.totals.pendingAmount  += sum.totalAmount;
-        else if (status === 'approved') out.totals.approvedAmount += sum.totalAmount;
-        if (sum.currency) out.totals.currency = sum.currency;
+        if (status === 'submitted')     addBag(pending,  sum.money);
+        else if (status === 'approved') addBag(approved, sum.money);
       }
     }
 
-    if (!SHOW_PAY) out.totals = null;
+    if (SHOW_PAY) out.totals = queueTotals(pending, approved);
+  }
+
+  function queueTotals(pending, approved) {
+    return { pendingAmounts: moneyList(pending), approvedAmounts: moneyList(approved) };
+  }
+
+  function moneyList(bag) { return MONEY.toList(bag, ZERO_CURRENCY); }
+
+  /** Fold one per-currency bag into another, currency by currency. */
+  function addBag(into, from) {
+    for (var code in from) MONEY.add(into, code, from[code]);
   }
 
   function readTimesheets(idList, y, m) {
@@ -578,6 +653,9 @@
         // presence used to mean "submitted", so that is what they become.
         status:         gr.getValue('status') || 'submitted',
         submittedOn:    gr.getDisplayValue('u_submitted_on') || '',
+        // Stored GMT 'YYYY-MM-DD hh:mm:ss': the display value follows the user's
+        // date format and does not sort, this does. Used only to order the queue.
+        submittedRaw:   gr.getValue('u_submitted_on') || '',
         approver:       gr.getDisplayValue('approver') || '',
         actionedOn:     gr.getDisplayValue('actioned_on') || '',
         managerComment: gr.getValue('manager_comment') || ''
@@ -603,7 +681,7 @@
     gr.query();
     while (gr.next()) {
       var uid = gr.getValue('u_user');
-      if (!map[uid]) map[uid] = { mix: [], totalShifts: 0, totalAmount: 0, currency: 'INR' };
+      if (!map[uid]) map[uid] = { mix: [], totalShifts: 0, money: {} };
       var bucket  = map[uid];
       var shiftId = gr.getValue('u_shift_type');
       var cat     = catalogById[shiftId] || {};
@@ -617,13 +695,13 @@
         count:     count
       };
       if (SHOW_PAY) {
-        entry.rate   = gr.getValue('u_rate_snapshot') || '0';
-        entry.amount = amount;
+        entry.rate     = gr.getValue('u_rate_snapshot') || '0';
+        entry.amount   = amount;
+        entry.currency = gr.getValue('u_currency') || '';
       }
       bucket.mix.push(entry);
       bucket.totalShifts += count;
-      if (SHOW_PAY) bucket.totalAmount += amount;
-      bucket.currency = gr.getValue('u_currency') || bucket.currency;
+      if (SHOW_PAY) MONEY.add(bucket.money, entry.currency, amount);
     }
 
     // Present the mix in catalogue order so every row's chips line up.
@@ -653,6 +731,153 @@
       if (!isWeekend(gr.getValue('u_date'))) map[uid].weekdaysLogged++;
     }
     return map;
+  }
+
+  /** How many manager corrections touch each reportee's month, one grouped read. */
+  function readCorrectionCounts(idList, y, m) {
+    var map = {};
+    var from = y + '-' + pad(m + 1) + '-01';
+    var to   = y + '-' + pad(m + 1) + '-' + pad(daysInMonth(y, m));
+    var gr = new GlideRecord(TABLE_AUDIT);
+    gr.addQuery('user', 'IN', idList);
+    gr.addQuery('date', '>=', from);
+    gr.addQuery('date', '<=', to);
+    gr.query();
+    while (gr.next()) {
+      var uid = gr.getValue('user');
+      map[uid] = (map[uid] || 0) + 1;
+    }
+    return map;
+  }
+
+  // ───── Review flags (advisory) ────────────────────────────────────────────
+  // Things a manager would otherwise have to spot by eye, each with the evidence
+  // that raised it. They are information only: nothing here is read by approve,
+  // reject or any other write, and a flagged month can be approved as it stands.
+  //
+  // What counts as on-call, and as a day off, comes from the catalogue columns
+  // (allow_weekday / allow_weekend_holiday / day_category), never from a name.
+
+  /** "Fri 14" for a YYYY-MM-DD key. */
+  function dayLabel(key) {
+    var DOW_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    var d = new Date(Date.UTC(parseInt(key.substring(0, 4), 10),
+                              parseInt(key.substring(5, 7), 10) - 1,
+                              parseInt(key.substring(8, 10), 10)));
+    return DOW_SHORT[d.getUTCDay()] + ' ' + parseInt(key.substring(8, 10), 10);
+  }
+
+  function shortDate(key) {
+    var MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return parseInt(key.substring(8, 10), 10) + ' ' + MONTH_SHORT[parseInt(key.substring(5, 7), 10) - 1];
+  }
+
+  function dayAfter(key) {
+    var d = new Date(Date.UTC(parseInt(key.substring(0, 4), 10),
+                              parseInt(key.substring(5, 7), 10) - 1,
+                              parseInt(key.substring(8, 10), 10) + 1));
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+
+  // Allowed at weekends/holidays but not on weekdays: that is what makes a shift on-call.
+  function isOnCall(cat) { return !!cat && cat.allow_weekend_holiday && !cat.allow_weekday; }
+
+  // A shift of a type that has since been removed is not known to be a day off,
+  // so it counts as worked rather than quietly breaking a run.
+  function isWorked(cat) { return !cat || cat.day_category !== 'off'; }
+
+  function onCallFlag(keys, days) {
+    var hits = [];
+    for (var i = 0; i < keys.length; i++) {
+      if (isOnCall(catalogById[days[keys[i]].shiftId])) hits.push(keys[i]);
+    }
+    if (hits.length < FLAG_ONCALL_DAYS) return null;
+    var shown = [];
+    for (var j = 0; j < hits.length && j < 8; j++) shown.push(parseInt(hits[j].substring(8, 10), 10));
+    return {
+      kind: 'oncall',
+      title: 'Many on-call days',
+      evidence: hits.length + ' on-call days this month (' + shown.join(', ') +
+                (hits.length > 8 ? ', …' : '') + '). Flagged at ' + FLAG_ONCALL_DAYS + ' or more.'
+    };
+  }
+
+  // The longest unbroken stretch of worked calendar days inside the month. It does
+  // not look across the month boundary: the detail only holds this month's days.
+  function longRunFlag(keys, days) {
+    var best = 0, bestStart = '', bestEnd = '';
+    var len = 0, start = '', prev = '';
+    for (var i = 0; i < keys.length; i++) {
+      var key = keys[i];
+      if (!isWorked(catalogById[days[key].shiftId])) { prev = ''; len = 0; continue; }
+      if (prev && dayAfter(prev) === key) len++;
+      else { len = 1; start = key; }
+      prev = key;
+      if (len > best) { best = len; bestStart = start; bestEnd = key; }
+    }
+    if (best < FLAG_MAX_RUN_DAYS) return null;
+    return {
+      kind: 'run',
+      title: 'Long run without a day off',
+      evidence: best + ' days in a row, ' + shortDate(bestStart) + ' to ' + shortDate(bestEnd) +
+                '. Flagged at ' + FLAG_MAX_RUN_DAYS + ' or more, counted within this month.'
+    };
+  }
+
+  // Cost against the trailing average, by ShiftPayVariance: the same comparison
+  // the payroll variance report makes, on the same snapshotted month rows, with
+  // week rows left out and currencies never added. Pay is withheld from the
+  // browser when show_pay_amounts is off, so this flag does not exist then.
+  function costFlag(userId, y, m) {
+    var curIdx = y * 12 + m;
+    var rows = [];
+    var gr = new GlideRecord(TABLE_SUM);
+    gr.addQuery('u_user', userId);
+    gr.addQuery('u_period_type', 'month');
+    gr.addQuery('u_year', '>=', y - 1);
+    gr.query();
+    while (gr.next()) {
+      var ry = parseInt(gr.getValue('u_year'), 10);
+      var rm = parseInt(gr.getValue('u_month'), 10);          // stored 1-indexed
+      var idx = ry * 12 + (rm - 1);
+      if (idx > curIdx) continue;                              // nothing after the month under review
+      rows.push({ userId: userId, periodType: 'month', year: ry, month: rm,
+                  currency: gr.getValue('u_currency') || '',
+                  amount: parseFloat(gr.getValue('u_amount')) || 0 });
+    }
+    var result = new ShiftPayVariance({
+      baselineMonths: FLAG_BASELINE_MONTHS,
+      threshold:      FLAG_COST_PCT / 100
+    }).compute(rows);
+
+    var parts = [];
+    for (var i = 0; i < result.rows.length; i++) {
+      var r = result.rows[i];
+      if (r.year !== y || r.month !== m + 1 || r.status !== 'increase') continue;
+      parts.push((r.currency ? r.currency + ' ' : '') + Math.round(r.current) + ' against an average of ' +
+                 (r.currency ? r.currency + ' ' : '') + Math.round(r.baseline) +
+                 (r.variancePct === null ? '' : ' (+' + Math.round(r.variancePct * 100) + '%)') +
+                 ' over the ' + r.baselineMonths + ' prior month' + (r.baselineMonths === 1 ? '' : 's'));
+    }
+    if (!parts.length) return null;
+    return {
+      kind: 'cost',
+      title: 'Cost well above the usual',
+      evidence: parts.join('; ') + '. Flagged at +' + FLAG_COST_PCT + '% or more.'
+    };
+  }
+
+  function reviewFlags(userId, y, m, detail) {
+    var days = detail.days || {};
+    var keys = Object.keys(days).sort();
+    var flags = [];
+    var cost = SHOW_PAY ? costFlag(userId, y, m) : null;
+    var oc   = onCallFlag(keys, days);
+    var run  = longRunFlag(keys, days);
+    if (cost) flags.push(cost);
+    if (oc)   flags.push(oc);
+    if (run)  flags.push(run);
+    return flags;
   }
 
   /**
@@ -696,6 +921,7 @@
       ledger:   [],
       weeks:    [],
       changes:  [],
+      corrected: {},
       // What this employee could legally log on each day of the month — the
       // reportee's own entitlement windows, not the manager's. The correction
       // dropdown filters on this; the server re-checks it on the write.
@@ -731,13 +957,10 @@
     if (monthly) {
       detail.ledger      = monthly.mix;
       detail.totalShifts = monthly.totalShifts;
-      if (SHOW_PAY) {
-        detail.totalAmount = monthly.totalAmount;
-        detail.currency    = monthly.currency;
-      }
+      if (SHOW_PAY) detail.totalAmounts = moneyList(monthly.money);
     } else {
       detail.totalShifts = 0;
-      if (SHOW_PAY) { detail.totalAmount = 0; detail.currency = 'INR'; }
+      if (SHOW_PAY) detail.totalAmounts = moneyList({});
     }
 
     // ── weekly split, from the same snapshotted summary rows ──
@@ -752,15 +975,16 @@
     while (wk.next()) {
       var ps = wk.getValue('u_period_start');
       if (!weekMap[ps]) {
-        weekMap[ps] = { periodStart: ps, count: 0, amount: 0 };
+        weekMap[ps] = { periodStart: ps, count: 0, money: {} };
         weekOrder.push(ps);
       }
       weekMap[ps].count += parseInt(wk.getValue('u_count'), 10) || 0;
-      if (SHOW_PAY) weekMap[ps].amount += parseFloat(wk.getValue('u_amount')) || 0;
+      if (SHOW_PAY) MONEY.add(weekMap[ps].money, wk.getValue('u_currency'), wk.getValue('u_amount'));
     }
     for (var w = 0; w < weekOrder.length; w++) {
       var row = weekMap[weekOrder[w]];
-      if (!SHOW_PAY) row.amount = null;
+      row.amounts = SHOW_PAY ? moneyList(row.money) : null;
+      delete row.money;
       detail.weeks.push(row);
     }
 
@@ -774,8 +998,10 @@
     while (au.next()) {
       var pv = catalogById[au.getValue('previous_shift')] || {};
       var nv = catalogById[au.getValue('new_shift')]      || {};
-      detail.changes.push({
-        date:      au.getValue('date'),
+      var cd = au.getValue('date');
+      var change = {
+        date:      cd,
+        label:     dayLabel(cd),
         fromName:  pv.name || '(empty)',
         fromColor: pv.color_hex || '',
         toName:    nv.name || '(cleared)',
@@ -783,8 +1009,14 @@
         reason:    au.getValue('reason') || '',
         changedBy: au.getDisplayValue('changed_by') || '',
         changedOn: au.getDisplayValue('changed_on') || ''
-      });
+      };
+      detail.changes.push(change);
+      // changes run newest first, so the first one seen for a day is its latest
+      if (!detail.corrected[cd]) detail.corrected[cd] = change;
     }
+
+    // Advisory only: computed for display and read by nothing that writes.
+    detail.flags = reviewFlags(userId, y, m, detail);
 
     return detail;
   }
@@ -842,12 +1074,9 @@
       rows[i].initials   = p.initials;
       rows[i].employeeId = p.employeeId;
       var t = totals[periodKey(rows[i].userId, rows[i].year, rows[i].month)] ||
-              { totalShifts: 0, totalAmount: 0, currency: 'INR' };
+              { totalShifts: 0, money: {} };
       rows[i].totalShifts = t.totalShifts;
-      if (SHOW_PAY) {
-        rows[i].totalAmount = t.totalAmount;
-        rows[i].currency    = t.currency;
-      }
+      if (SHOW_PAY) rows[i].totalAmounts = moneyList(t.money);
     }
     return rows;
   }
@@ -902,10 +1131,9 @@
                           parseInt(gr.getValue('u_year'), 10),
                           parseInt(gr.getValue('u_month'), 10) - 1);
       if (!wanted[key]) continue;
-      if (!map[key]) map[key] = { totalShifts: 0, totalAmount: 0, currency: 'INR' };
+      if (!map[key]) map[key] = { totalShifts: 0, money: {} };
       map[key].totalShifts += parseInt(gr.getValue('u_count'), 10) || 0;
-      if (SHOW_PAY) map[key].totalAmount += parseFloat(gr.getValue('u_amount')) || 0;
-      map[key].currency = gr.getValue('u_currency') || map[key].currency;
+      if (SHOW_PAY) MONEY.add(map[key].money, gr.getValue('u_currency'), gr.getValue('u_amount'));
     }
     return map;
   }
@@ -975,6 +1203,20 @@
     var names = ['January', 'February', 'March', 'April', 'May', 'June',
                  'July', 'August', 'September', 'October', 'November', 'December'];
     return names[m] + ' ' + y;
+  }
+
+  /**
+   * Why a rejection reason is not acceptable, or '' when it is. Blank and
+   * whitespace-only are refused, and so is anything past the column's length,
+   * which the platform would otherwise truncate without a word.
+   */
+  function reasonError(raw) {
+    var t = trim(raw);
+    if (!t) return 'A reason is required to reject a timesheet.';
+    if (t.length > COMMENT_MAX) {
+      return 'The reason is too long (' + t.length + ' of ' + COMMENT_MAX + ' characters).';
+    }
+    return '';
   }
 
   function trim(s) {

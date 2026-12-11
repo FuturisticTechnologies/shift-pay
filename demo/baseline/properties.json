@@ -1,0 +1,9 @@
+{
+  "description": "System properties a demo instance must hold. The nightly reset writes these back. Email and export targets are platform settings, not repo settings: see demo/README.md.",
+  "properties": {
+    "x_1995110_shift_0.demo_instance": "true",
+    "x_1995110_shift_0.co_module_enabled": "true",
+    "x_1995110_shift_0.export_split_by": "none",
+    "x_1995110_shift_0.siem_endpoint": ""
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "_note": "Snapshot of SP-143 read on 2026-12-04 via the Atlassian MCP (view evidence). Names replaced by roles.",
+  "key": "SP-143",
+  "summary": "Import historical months at go-live",
+  "status": "Done",
+  "resolution": "Done",
+  "resolved": "2026-12-03",
+  "labels": ["future", "role-admin"],
+  "parent": "SP-109",
+  "description": "BRD 5.2 excludes back-loading for this release. New customers may want prior months in reports. Must write through the aggregator so snapshots stay correct, and needs an agreed rate source for those months.",
+  "comments": [
+    {"date": "2026-11-24", "author": "analyst", "summary": "Back-loading out of scope for this release per BRD 5.2; capture as future requirement; route history through the aggregator; agree rate source first."},
+    {"date": "2026-11-25", "author": "analyst", "summary": "Discussed: history must go through the aggregator; historical rate source still to be agreed."},
+    {"date": "2026-11-27", "author": "analyst", "summary": "Treat as future enhancement; need confirmed rate source and aggregator routing before implementation."},
+    {"date": "2026-11-30", "author": "analyst", "summary": "Proposed approach: (1) replay months through the aggregator, no direct inserts; (2) rate source = rate table effective on each historical month; (3) validate by reconciling imported month totals to customer payroll."},
+    {"date": "2026-12-01", "author": "data-analyst", "summary": "Data rules: replay oldest first; re-run replaces a month, never adds; tag source = historical_import plus import date; rate on each shift date; lock rates once imported; reconcile month, employee and cost centre on gross pay, hours and headcount with an agreed tolerance; pre-load checks (employee ids, duplicates, dates in month, missing rates). Open: how many months back; who supplies the file and format; future enhancement or change request."},
+    {"date": "2026-12-03", "author": "developer", "summary": "Implementation completed: data processing in Python, Power BI reports for historical months, initial validation done, latest code pushed to the feature branch, ready for testing."},
+    {"date": "2026-12-03", "author": "tester", "summary": "Testing completed; evidence attached as 'SP-143 Test Execution.xlsx' (not read by this pack)."}
+  ],
+  "attachments": ["SP-143 Test Execution.xlsx"],
+  "development_panel": {
+    "branches": 1,
+    "branch_last_updated": "2026-11-23",
+    "successful_builds": 1,
+    "failed_builds": 0,
+    "stale": true
+  },
+  "open_questions": [
+    {"question": "How many months back do we support (e.g. 12 or current financial year)?", "resolved": false},
+    {"question": "Who supplies the input file, and in what format?", "resolved": false},
+    {"question": "Stays a future enhancement under BRD 5.2, or needs a change request?", "resolved": false},
+    {"question": "Agreed reconciliation tolerance (hours exact; pay tolerance)?", "resolved": false},
+    {"question": "Customer sign-off of historical rate history?", "resolved": false}
+  ]
+}

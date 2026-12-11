@@ -1,0 +1,30 @@
+name: integrity-manifest
+
+# On a published release, writes a SHA256SUMS manifest for the package and attaches it to the release.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  manifest:
+    name: checksums for the release package
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Write the manifest
+        run: node tools/integrity/cli.mjs manifest "release/shiftpay-${{ github.event.release.tag_name }}.zip" > SHA256SUMS
+
+      - name: Attach the manifest to the release
+        run: gh release upload "${{ github.event.release.tag_name }}" SHA256SUMS --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

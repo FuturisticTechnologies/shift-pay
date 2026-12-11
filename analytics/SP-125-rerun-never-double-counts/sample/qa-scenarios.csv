@@ -1,0 +1,9 @@
+n,qa_scenario,ticket_wording,how_checked,status,test_name
+1,Run the export for a month; the file has the correct pay lines,FR-X5 export produces lines,SP-108 validate_export.py on the real file (not in this branch),instance-only,
+2,Re-run the same month; the file is replaced rather than duplicated,AC-7 regenerates and replaces the file,Summary level: two and five runs give identical rows,automated,two runs over the same dates give identical rows
+3,Export log entry is updated or replaced rather than added,AC-7 log entry replaced,Run table x_1995110_shift_0_export_run is not created (SP-126); no log to check,instance-only,
+4,Amounts reflect the summary snapshot,amounts stay on the summary snapshot,Month row amount equals count x rate,automated,month rows carry the day count and the amount for each shift type
+5,Filtering by month shows correct amounts with no duplication,filter to month rows,Month rows total 5500; all-rows sum is 11000,automated,summing every period row double-counts; summing month rows does not
+6,Clipped week rows are not double-counted,clipped week rows double-count,Week rows for August sum to the month total,automated,clipped week rows for a month add up to the month total
+7,Results stay consistent after several re-runs,repeated exports produce consistent results,Five re-runs give the same rows as one,automated,five re-runs give the same rows as one
+8,Rate change after export keeps the exported amount,amounts stay on the summary snapshot,Aggregator reprices a past month on recompute (by design),open-question,a re-run after a rate change keeps the amounts on the original snapshot

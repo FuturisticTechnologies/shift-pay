@@ -1,0 +1,7 @@
+sys_id,name,active,oc_role,allow_weekday,allow_weekend_holiday,day_category,rate,currency
+st-uk,UK,true,none,true,false,regular,10,AAA
+st-us,US,true,none,false,false,regular,12,AAA
+st-l,L,true,none,true,true,,0,
+st-co,CO,true,consumes_co,true,false,holiday,0,
+st-co2,Time in lieu,true,consumes_co,true,false,off,0,
+st-paid,Paid extra,true,none,true,false,regular,25,

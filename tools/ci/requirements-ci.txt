@@ -1,0 +1,3 @@
+# CI tools. Pinned so cached installs are reproducible. Change deliberately.
+flake8==7.1.1
+pytest==8.3.3

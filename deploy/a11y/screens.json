@@ -1,0 +1,9 @@
+{
+  "description": "Screens the accessibility scan covers. dialog marks a screen with a dialog, which gets the Esc check.",
+  "screens": [
+    { "name": "calendar", "path": "/calendar", "dialog": false },
+    { "name": "day-editor", "path": "/calendar/day-editor", "dialog": true },
+    { "name": "dashboard", "path": "/manager/dashboard", "dialog": false },
+    { "name": "drill-in", "path": "/manager/drill-in", "dialog": false }
+  ]
+}

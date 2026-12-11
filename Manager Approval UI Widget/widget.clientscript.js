@@ -1,4 +1,4 @@
-api.controller = function ($scope) {
+api.controller = function ($scope, $element, $timeout) {
   /**
    * Team Timesheet Approvals — Client Script
    * ========================================
@@ -16,9 +16,10 @@ api.controller = function ($scope) {
   // data.rows            [{userId, name, initials, employeeId, status,
   //                        statusLabel, submittedOn, approver, actionedOn,
   //                        managerComment, mix[], totalShifts, weekdaysLogged,
-  //                        canAction, totalAmount?, currency?}]
+  //                        canAction, totalAmounts?}]
   // data.counts          {submitted, approved, rejected, notSubmitted, all}
-  // data.totals          {pendingAmount, approvedAmount, currency} | null
+  // data.totals          {pendingAmounts, approvedAmounts} | null
+  //                      each ...Amounts is [{currency, amount}], one per currency
   // data.showPay         boolean — false means amounts were never sent
   // data.weekdaysInMonth number
   // data.monthLabel      'August 2026'
@@ -42,14 +43,11 @@ api.controller = function ($scope) {
   // The first five filter the selected month. History is the odd one out: it
   // spans every month, so it has no count from data.counts and it ignores the
   // month picker entirely.
-  c.tabs = [
-    { key: 'submitted',    label: 'Awaiting me',   count: 'submitted' },
-    { key: 'approved',     label: 'Approved',      count: 'approved' },
-    { key: 'rejected',     label: 'Rejected',      count: 'rejected' },
-    { key: 'notSubmitted', label: 'Not submitted', count: 'notSubmitted' },
-    { key: 'all',          label: 'All',           count: 'all' },
-    { key: 'history',      label: 'History',       count: null }
-  ];
+  c.tabs = c.data.months.map(function(m) {
+    return { key: m.year + '-' + m.month, label: m.label, year: m.year, month: m.month };
+  });
+  c.filter = c.tabs[0].key;
+  c.statusFilter = 'all'; // New status filter
 
   var CURRENCY = { INR: '₹', USD: '$', GBP: '£', EUR: '€' };
 
@@ -66,10 +64,14 @@ api.controller = function ($scope) {
     // Selection is per view. Carrying it across tabs would let a manager
     // bulk-action rows they can no longer see, which is how accidents happen.
     c.clearSelection();
-    c.recalc();
-    // History is a whole-history query, so it is fetched the first time the tab
-    // is opened rather than on every load of the screen.
-    if (key === 'history' && !c.data.history && !c.saving) loadHistory();
+    
+    // Find the month data for the tab
+    var monthData = c.tabs.find(function(t) { return t.key === key; });
+    if (monthData) {
+      loadMonth(monthData.year, monthData.month);
+    } else {
+      c.recalc();
+    }
   };
 
   /** Re-fetch the decision log — it is stale as soon as anything is actioned. */
@@ -95,11 +97,9 @@ api.controller = function ($scope) {
   };
 
   c.selectedIds = function () {
-    var ids = [], visible = c.visible || [];
-    // Derived from what is on screen, so a row filtered out of view can never
-    // be swept into a bulk action by a stale entry in the map.
-    for (var i = 0; i < visible.length; i++) {
-      if (visible[i].canAction && c.selected[visible[i].userId]) ids.push(visible[i].userId);
+    var ids = [];
+    for (var userId in c.selected) {
+      ids.push(userId);
     }
     return ids;
   };
@@ -117,6 +117,9 @@ api.controller = function ($scope) {
     return total > 0 && c.selectedCount() === total;
   };
 
+  // "Matching" is every row the current filter and search leave in c.visible,
+  // across all pages. "Page" is just the rows on screen. Both draw only from
+  // c.visible, so neither can reach a row the filters have hidden.
   c.toggleAll = function () {
     var select = !c.allSelected();
     var visible = c.visible || [];
@@ -126,6 +129,47 @@ api.controller = function ($scope) {
         if (visible[i].canAction) c.selected[visible[i].userId] = true;
       }
     }
+  };
+
+  c.pageActionable = function () {
+    var n = 0, rows = c.pageRows || [];
+    for (var i = 0; i < rows.length; i++) if (rows[i].canAction) n++;
+    return n;
+  };
+
+  c.pageAllSelected = function () {
+    var rows = c.pageRows || [], total = 0;
+    for (var i = 0; i < rows.length; i++) {
+      if (!rows[i].canAction) continue;
+      total++;
+      if (!c.selected[rows[i].userId]) return false;
+    }
+    return total > 0;
+  };
+
+  // Header checkbox: add or drop the rows on this page, leaving other pages' picks alone.
+  c.togglePage = function () {
+    var select = !c.pageAllSelected();
+    var rows = c.pageRows || [];
+    for (var i = 0; i < rows.length; i++) {
+      if (!rows[i].canAction) continue;
+      if (select) c.selected[rows[i].userId] = true;
+      else delete c.selected[rows[i].userId];
+    }
+  };
+
+  // Selected rows that are not on the page being shown, so the bulk bar can say so.
+  c.selectedOffPage = function () {
+    var onPage = {}, rows = c.pageRows || [], n = 0;
+    for (var i = 0; i < rows.length; i++) onPage[rows[i].userId] = true;
+    for (var id in c.selected) if (!onPage[id]) n++;
+    return n;
+  };
+
+  // Filter or search changed: the old page number means nothing now.
+  c.onFilterChange = function () {
+    c.pageIndex = 0;
+    c.recalc();
   };
 
   c.bulkApprove = function () {
@@ -151,8 +195,9 @@ api.controller = function ($scope) {
   c.confirmBulkReject = function () {
     if (!c.bulkRejecting || c.saving) return;
     var comment = (c.bulkComment || '').replace(/^\s+|\s+$/g, '');
-    if (!comment) {
-      c.bulkError = 'A reason is required to reject a timesheet.';
+    var problem = reasonProblem(comment);
+    if (problem) {
+      c.bulkError = problem;
       return;
     }
     var ids = c.selectedIds();
@@ -164,6 +209,74 @@ api.controller = function ($scope) {
     send({ action: 'bulkReject', userIds: ids, comment: comment,
            year: c.data.year, month: c.data.month },
          function () { c.clearSelection(); });
+  };
+
+  // ───── Sorting ────────────────────────────────────────────────────────────
+  // Click a header: ascending, click again: descending, a third click returns to
+  // the server's order. Sorting reorders c.visible (every matching row) before it
+  // is cut into pages, so page 1 is always the top of the whole result.
+  c.sortKey = '';
+  c.sortDir = 'asc';
+
+  // Needs-action first when sorting by status, then the others in the order a
+  // manager works through them.
+  var STATUS_RANK = { submitted: 0, rejected: 1, approved: 2, '': 3 };
+
+  function cmp(a, b) { return a < b ? -1 : (a > b ? 1 : 0); }
+
+  var COMPARE = {
+    name:      function (a, b) { return cmp((a.name || '').toLowerCase(), (b.name || '').toLowerCase()); },
+    days:      function (a, b) { return cmp(a.weekdaysLogged || 0, b.weekdaysLogged || 0); },
+    // Never adds across currencies: rows are ordered by currency code first, then
+    // by amount within a currency. totalAmounts is already [{currency, amount}].
+    cost:      function (a, b) {
+      var x = (a.totalAmounts && a.totalAmounts[0]) || { currency: '', amount: 0 };
+      var y = (b.totalAmounts && b.totalAmounts[0]) || { currency: '', amount: 0 };
+      return cmp(x.currency, y.currency) || cmp(x.amount, y.amount);
+    },
+    submitted: function (a, b) { return cmp(a.submittedRaw || '', b.submittedRaw || ''); },
+    status:    function (a, b) { return cmp(STATUS_RANK[a.status || ''], STATUS_RANK[b.status || '']); }
+  };
+
+  c.sortBy = function (key) {
+    if (!COMPARE[key]) return;
+    if (c.sortKey !== key)        { c.sortKey = key; c.sortDir = 'asc'; }
+    else if (c.sortDir === 'asc') { c.sortDir = 'desc'; }
+    else                          { c.sortKey = ''; c.sortDir = 'asc'; }
+    c.pageIndex = 0;
+    c.recalc();
+  };
+
+  // For aria-sort on the <th>: only the active column announces a direction.
+  c.ariaSort = function (key) {
+    if (c.sortKey !== key) return 'none';
+    return c.sortDir === 'asc' ? 'ascending' : 'descending';
+  };
+
+  function sortRows(rows) {
+    if (!c.sortKey) return rows;
+    var f = COMPARE[c.sortKey], sign = c.sortDir === 'asc' ? 1 : -1;
+    // decorate with the original index so equal rows keep the server's order
+    return rows.map(function (r, i) { return { r: r, i: i }; })
+      .sort(function (p, q) { return sign * f(p.r, q.r) || (p.i - q.i); })
+      .map(function (p) { return p.r; });
+  }
+
+  // ───── Paging ─────────────────────────────────────────────────────────────
+  c.pageSize  = (c.data && c.data.defaultPageSize) || 25;
+  c.pageIndex = 0;
+  c.pageRows  = [];
+  c.pageCount = 1;
+
+  c.setPageSize = function (n) {
+    c.pageSize  = Number(n) || 25;
+    c.pageIndex = 0;
+    c.recalc();
+  };
+
+  c.goToPage = function (i) {
+    c.pageIndex = Math.max(0, Math.min(c.pageCount - 1, i));
+    c.recalc();
   };
 
   /**
@@ -182,22 +295,33 @@ api.controller = function ($scope) {
              (r.employeeId || '').toLowerCase().indexOf(needle) !== -1;
     }
 
-    // History spans every month and has no per-month status filter, so it is
-    // derived separately and the queue list is emptied — nothing selectable,
-    // nothing actionable, no bulk bar.
-    if (c.filter === 'history') {
-      c.visible = [];
-      c.historyVisible = ((c.data && c.data.history) || []).filter(matches);
-      return;
-    }
-
-    c.historyVisible = [];
+    // Status filter
     var rows = (c.data && c.data.rows) || [];
     c.visible = rows.filter(function (r) {
-      if (c.filter === 'notSubmitted') { if (r.status) return false; }
-      else if (c.filter !== 'all')     { if (r.status !== c.filter) return false; }
+      if (c.statusFilter === 'notSubmitted') { if (r.status) return false; }
+      else if (c.statusFilter !== 'all')     { if (r.status !== c.statusFilter) return false; }
       return matches(r);
     });
+    c.visible = sortRows(c.visible);
+
+    // Cut the matching rows into pages. A filter, search or reload can leave the
+    // current page past the end, so clamp rather than show an empty table.
+    c.pageCount = Math.max(1, Math.ceil(c.visible.length / c.pageSize));
+    if (c.pageIndex > c.pageCount - 1) c.pageIndex = c.pageCount - 1;
+    c.pageRows = c.visible.slice(c.pageIndex * c.pageSize, (c.pageIndex + 1) * c.pageSize);
+
+    // Sync selection — against every matching row, not just this page, so a
+    // selection made on page 1 survives a trip to page 2 but never outlives the
+    // filter or search that made the row visible.
+    var visibleIds = {};
+    for (var i = 0; i < c.visible.length; i++) {
+      visibleIds[c.visible[i].userId] = true;
+    }
+    for (var userId in c.selected) {
+      if (!visibleIds[userId]) delete c.selected[userId];
+    }
+
+    saveView();   // every state the view cares about changes through here
   };
 
   c.prevMonth = function () {
@@ -213,8 +337,8 @@ api.controller = function ($scope) {
   };
 
   /** Drill into one reportee's month. The detail is fetched, never derived. */
-  c.openDetail = function (row) {
-    if (!row || c.saving) return;
+  c.openDetail = function (row, done) {
+    if (!row || c.saving) { if (done) done(); return; }
     c.saving = true;
     c.server.get({ action: 'loadDetail', userId: row.userId, year: c.data.year, month: c.data.month })
       .then(function (r) {
@@ -222,13 +346,15 @@ api.controller = function ($scope) {
         c.saving = false;
         c.recalc();
         c.detailCells = c.data.detail ? buildDetailCells(c.data.detail) : [];
-      }, function () { c.saving = false; });
+        if (done) done();
+      }, function () { c.saving = false; if (done) done(); });
   };
 
   c.closeDetail = function () {
     c.data.detail = null;
     c.detailCells = [];
     c.cancelCorrect();
+    saveView();   // closing the drill-in does not recalc; drop ?review= from the URL
   };
 
   // ───── Per-day correction ─────────────────────────────────────────────────
@@ -337,12 +463,43 @@ api.controller = function ($scope) {
     c.rejectError   = '';
   };
 
+  // ───── Rejection reasons: quick picks, counter, inline checks ──────────────
+  // The counter and the checks use the same number the server enforces
+  // (data.commentMax, the manager_comment column length) and count the trimmed
+  // text, which is what the server measures, so what the counter says is what
+  // the server will accept.
+  c.reasonMax = function () { return (c.data && c.data.commentMax) || 1000; };
+
+  c.reasonLength = function (text) {
+    return (text || '').replace(/^\s+|\s+$/g, '').length;
+  };
+
+  c.reasonNearLimit = function (text) { return c.reasonLength(text) > c.reasonMax() * 0.9; };
+
+  function reasonProblem(text) {
+    var n = c.reasonLength(text), max = c.reasonMax();
+    if (!n) return 'A reason is required. Spaces alone do not count.';
+    if (n > max) return 'Shorten the reason by ' + (n - max) + ' character' + (n - max === 1 ? '' : 's') + '.';
+    return '';
+  }
+
+  // A quick reason replaces whatever is in the box (it is a starting point, not an
+  // append) and leaves the box editable, with focus in it, ready to refine.
+  c.useReason = function (which, text) {
+    var id;
+    if (which === 'bulk') { c.bulkComment = text; c.bulkError = ''; id = 'shift-mgr-bulkreason'; }
+    else                  { c.rejectComment = text; c.rejectError = ''; id = 'shift-mgr-reason'; }
+    var box = document.getElementById(id);
+    if (box) { box.focus(); if (box.setSelectionRange) box.setSelectionRange(text.length, text.length); }
+  };
+
   c.confirmReject = function () {
     if (!c.rejecting || c.saving) return;
     var comment = (c.rejectComment || '').replace(/^\s+|\s+$/g, '');
-    if (!comment) {
-      // Belt and braces — the button is disabled and the server refuses too.
-      c.rejectError = 'A reason is required to reject a timesheet.';
+    var problem = reasonProblem(comment);
+    if (problem) {
+      // The button stays enabled so this can be shown; the server refuses too.
+      c.rejectError = problem;
       return;
     }
     var row = c.rejecting;
@@ -375,11 +532,38 @@ api.controller = function ($scope) {
     return '○';                              // hollow circle — nothing yet
   };
 
+  /** Tooltip for a corrected day: what it was, what it became, why. */
+  c.correctionTip = function (ch) {
+    if (!ch) return '';
+    return 'Corrected: ' + ch.fromName + ' to ' + ch.toName + ' — "' + ch.reason + '" (' + ch.changedBy + ', ' + ch.changedOn + ')';
+  };
+
+  // Review flags are advisory. The glyph is decoration; the title and evidence carry the meaning.
+  c.flagGlyph = function (kind) {
+    if (kind === 'cost')   return '₹';
+    if (kind === 'oncall') return '☾';
+    if (kind === 'run')    return '↔';
+    return '!';
+  };
+
+  /**
+   * One amount in its own currency. A code with no symbol here is printed as
+   * the code, and a missing one as a bare number — never as some other currency.
+   */
   c.money = function (amount, currency) {
     if (amount === null || amount === undefined) return '';
-    var sym = CURRENCY[currency || 'INR'] || '';
-    var n = Math.round(Number(amount) || 0);
-    return sym + groupDigits(n);
+    var n = groupDigits(Math.round(Number(amount) || 0));
+    if (!currency) return n;
+    return CURRENCY[currency] ? CURRENCY[currency] + n : currency + ' ' + n;
+  };
+
+  /** A total: one subtotal per currency, side by side and never added (BR-X6). */
+  c.moneyList = function (list) {
+    if (!list) return '';
+    return list.map(function (t) {
+      var text = c.money(t.amount, t.currency);
+      return (!t.currency && list.length > 1) ? text + ' (no currency)' : text;
+    }).join(' + ');
   };
 
 
@@ -409,8 +593,9 @@ api.controller = function ($scope) {
       }, function () { c.saving = false; });
   }
 
-  function loadMonth(y, m) {
+  function loadMonth(y, m, done) {
     c.saving = true;
+    c.pageIndex = 0;   // a different month is a different list
     c.cancelReject();
     c.cancelCorrect();
     c.clearSelection();
@@ -418,7 +603,8 @@ api.controller = function ($scope) {
       c.data   = r.data;
       c.saving = false;
       c.recalc();
-    });
+      if (done) done();
+    }, function () { c.saving = false; if (done) done(); });
   }
 
   function send(payload, onDone) {
@@ -458,7 +644,8 @@ api.controller = function ($scope) {
         day:     d,
         weekend: dow === 0 || dow === 6,
         shift:   entry,
-        comment: entry ? entry.comment : ''
+        comment: entry ? entry.comment : '',
+        correction: (detail.corrected || {})[key] || null
       });
     }
     while (cells.length % 7 !== 0) {
@@ -485,7 +672,310 @@ api.controller = function ($scope) {
   }
 
 
+  // ───── Dialogs: focus trap, Escape, focus return ──────────────────────────
+  // The review panel, single reject, bulk reject and correction dialogs are all
+  // ng-if'd elements with role="dialog", appended in that order, so the last one
+  // in the DOM is the one on top. One helper serves all four, rather than four
+  // copies that drift.
+  var rootEl = $element[0];
+  var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), ' +
+                  'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  function topDialog() {
+    var all = rootEl.querySelectorAll('[role="dialog"]');
+    return all.length ? all[all.length - 1] : null;
+  }
+
+  function focusablesIn(el) {
+    return Array.prototype.filter.call(el.querySelectorAll(FOCUSABLE), function (n) {
+      return n.offsetParent !== null;
+    });
+  }
+
+  // Tab wraps inside the dialog instead of walking out into the page behind it.
+  function trapTab(e, dlg) {
+    var list = focusablesIn(dlg);
+    if (!list.length) { e.preventDefault(); dlg.focus(); return; }
+    var first = list[0], last = list[list.length - 1], active = document.activeElement;
+    if (!dlg.contains(active)) { e.preventDefault(); first.focus(); }
+    else if (e.shiftKey && (active === first || active === dlg)) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+  }
+
+  // Closes only the dialog on top. Priority mirrors the DOM order above.
+  function closeTopDialog() {
+    if (c.correcting)          { c.cancelCorrect(); return true; }
+    if (c.bulkRejecting)       { c.cancelBulkReject(); return true; }
+    if (c.rejecting)           { c.cancelReject(); return true; }
+    if (c.data && c.data.detail) { c.closeDetail(); return true; }
+    return false;
+  }
+
+  // ───── List shortcuts ─────────────────────────────────────────────────────
+  // J / K move between rows, A approves and R rejects the focused row, / jumps
+  // to search, ? shows the list. They are plain letters, so they are ignored
+  // while typing, with a modifier held, and whenever a dialog is open. A and R
+  // act only on a row the manager has deliberately moved to: there is no
+  // "current row" to approve by accident from a fresh page.
+  c.helpOpen = false;
+  c.toggleHelp = function () { c.helpOpen = !c.helpOpen; };
+
+  function isTyping(t) {
+    if (!t) return false;
+    var tag = (t.tagName || '').toLowerCase();
+    return tag === 'input' || tag === 'textarea' || tag === 'select' || !!t.isContentEditable;
+  }
+
+  function focusedRowEl() {
+    var a = document.activeElement;
+    return a && a.closest ? a.closest('tbody tr[data-user]') : null;
+  }
+
+  function moveRow(delta) {
+    var list = rootEl.querySelectorAll('tbody tr[data-user]');
+    if (!list.length) return;
+    var cur = focusedRowEl(), idx = -1;
+    for (var i = 0; i < list.length; i++) if (list[i] === cur) idx = i;
+    var next = idx === -1 ? (delta > 0 ? 0 : list.length - 1)
+                          : Math.max(0, Math.min(list.length - 1, idx + delta));
+    list[next].focus();
+    if (list[next].scrollIntoView) list[next].scrollIntoView({ block: 'nearest' });
+  }
+
+  function focusedRow() {
+    var el = focusedRowEl();
+    if (!el) return null;
+    var id = el.getAttribute('data-user'), rows = c.pageRows || [];
+    for (var i = 0; i < rows.length; i++) if (rows[i].userId === id) return rows[i];
+    return null;
+  }
+
+  c.onKeydown = function (e) {
+    var dlg = topDialog();
+    if (dlg) {
+      if (e.key === 'Escape') {
+        // Esc closes the dialog, never the page behind it, and never while a write
+        // is in flight (the dialog would vanish under a request still deciding).
+        e.preventDefault();
+        if (!c.saving) closeTopDialog();
+      } else if (e.key === 'Tab') {
+        trapTab(e, dlg);
+      }
+      return;
+    }
+    if (e.key === 'Escape' && c.helpOpen) { c.helpOpen = false; return; }
+    if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
+
+    var row;
+    switch (e.key) {
+      case 'j': e.preventDefault(); moveRow(1);  break;
+      case 'k': e.preventDefault(); moveRow(-1); break;
+      case 'a':
+        row = focusedRow();
+        if (row && row.canAction && !c.saving) { e.preventDefault(); c.approve(row); }
+        break;
+      case 'r':
+        row = focusedRow();
+        if (row && row.canAction && !c.saving) { e.preventDefault(); c.openReject(row); }
+        break;
+      case '/':
+        var box = rootEl.querySelector('.shift-mgr__search input');
+        if (box) { e.preventDefault(); box.focus(); }
+        break;
+      case '?':
+        e.preventDefault();
+        c.helpOpen = !c.helpOpen;
+        break;
+    }
+  };
+
+  // Focus goes into a dialog when it opens and back to what opened it when it
+  // closes. The invoker is remembered as it was at the moment of the click: a
+  // Review button is disabled while its request runs, and the row itself can be
+  // re-rendered by the reload, so the row id is kept as a fallback target.
+  var lastFocused = null;
+  var returnStack = [];
+
+  rootEl.addEventListener('focusin', function (e) { lastFocused = e.target; });
+  $scope.$on('$destroy', function () { returnStack = []; lastFocused = null; });
+
+  function rowIdOf(el) {
+    var tr = el && el.closest ? el.closest('tr[data-user]') : null;
+    return tr ? tr.getAttribute('data-user') : '';
+  }
+
+  function openDialogCount() {
+    return (c.data && c.data.detail ? 1 : 0) + (c.rejecting ? 1 : 0) +
+           (c.bulkRejecting ? 1 : 0) + (c.correcting ? 1 : 0);
+  }
+
+  function focusIntoDialog() {
+    var dlg = topDialog();
+    if (!dlg) return;
+    // a text box first (reject / correct reasons), otherwise the first control
+    var target = dlg.querySelector('textarea, input:not([type="checkbox"])') || focusablesIn(dlg)[0];
+    if (!target) { dlg.setAttribute('tabindex', '-1'); target = dlg; }
+    target.focus();
+  }
+
+  function restoreFocus(entry) {
+    if (!entry) return;
+    var el = entry.el;
+    if (el && document.body.contains(el) && !el.disabled) { el.focus(); return; }
+    var row = entry.rowId ? rootEl.querySelector('tr[data-user="' + entry.rowId + '"]') : null;
+    if (row) { row.focus(); return; }
+    rootEl.focus();
+  }
+
+  $scope.$watch(openDialogCount, function (now, before) {
+    if (now === before) return;
+    var popped = null, i;
+    for (i = before; i < now; i++) returnStack.push({ el: lastFocused, rowId: rowIdOf(lastFocused) });
+    for (i = now; i < before; i++) popped = returnStack.pop();
+    // wait a tick so the dialog (or the row) is in the DOM before focusing
+    $timeout(function () {
+      if (now > before) focusIntoDialog();
+      else restoreFocus(popped);
+    }, 0);
+  });
+
+  // ───── Saved and shareable view ───────────────────────────────────────────
+  // The month, status filter, search text and open review live in the URL query
+  // string, so a link reproduces the screen. The URL wins; localStorage (per
+  // manager, behind the remember_view option) fills in whatever the URL does not
+  // say. The open review is deliberately URL-only: reopening last week's drill-in
+  // on every visit would be a surprise, but a link that points at one is intent.
+  //
+  // Everything read back is validated, and the review id still goes through the
+  // server's assertReportee on loadDetail. A tampered link can ask; it cannot get.
+  var STATUS_VALUES = ['all', 'submitted', 'approved', 'rejected', 'notSubmitted'];
+  var restoring = true;   // no writes until the restore has finished
+
+  function persistOn() {
+    var v = c.options && c.options.remember_view;
+    return !(v === false || v === 'false');
+  }
+
+  function storeKey() { return 'shiftpay.mgr.view.' + (c.data.userId || 'anon'); }
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  // 'YYYY-MM' (1-indexed, as people write it) -> {y, m} with m 0-indexed.
+  function parseMonth(v) {
+    var p = String(v || '').split('-');
+    if (p.length !== 2 || p[0].length !== 4 || p[1].length !== 2) return null;
+    var y = Number(p[0]), m = Number(p[1]);
+    return (y >= 2000 && y <= 2100 && m >= 1 && m <= 12) ? { y: y, m: m - 1 } : null;
+  }
+
+  function isSysId(v) {
+    return typeof v === 'string' && v.length === 32 && /^[0-9a-f]+$/.test(v);
+  }
+
+  function cleanView(raw) {
+    var out = {};
+    var month = parseMonth(raw.month);
+    if (month) out.month = month;
+    if (STATUS_VALUES.indexOf(raw.status) !== -1 && raw.status !== 'all') out.status = raw.status;
+    if (typeof raw.q === 'string' && raw.q.replace(/\s+/g, '') !== '') out.q = raw.q.slice(0, 100);
+    if (isSysId(raw.review)) out.review = raw.review;
+    return out;
+  }
+
+  function readUrlView() {
+    try {
+      var p = new URLSearchParams(window.location.search);
+      return { month: p.get('month'), status: p.get('status'), q: p.get('q'), review: p.get('review') };
+    } catch (e) { return {}; }
+  }
+
+  function readStoredView() {
+    if (!persistOn()) return {};
+    try { return JSON.parse(window.localStorage.getItem(storeKey()) || '{}') || {}; }
+    catch (e) { return {}; }
+  }
+
+  function currentView() {
+    return {
+      month:  c.data.year + '-' + pad2(c.data.month + 1),
+      status: c.statusFilter !== 'all' ? c.statusFilter : '',
+      q:      (c.search || '').replace(/^\s+|\s+$/g, ''),
+      review: (c.data.detail && c.data.detail.userId) || ''
+    };
+  }
+
+  function saveView() {
+    if (restoring || !c.data) return;
+    var v = currentView();
+    try {
+      var p = new URLSearchParams(window.location.search);
+      ['month', 'status', 'q', 'review'].forEach(function (k) {
+        if (v[k]) p.set(k, v[k]); else p.delete(k);
+      });
+      var qs = p.toString();
+      window.history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : '') + window.location.hash);
+    } catch (e) { /* sandboxed frame: the URL just stays as it was */ }
+    if (persistOn()) {
+      try { window.localStorage.setItem(storeKey(), JSON.stringify({ month: v.month, status: v.status, q: v.q })); }
+      catch (e) { /* storage full or blocked: the view simply is not remembered */ }
+    }
+  }
+
+  // Differs from what a first-time visitor sees?
+  c.viewIsCustom = function () {
+    return c.statusFilter !== 'all' || !!(c.search || '').replace(/\s+/g, '') ||
+           !!c.sortKey || !!(c.data.detail) ||
+           c.data.year !== c.tabs[0].year || c.data.month !== c.tabs[0].month;
+  };
+
+  c.resetView = function () {
+    c.statusFilter = 'all';
+    c.search = '';
+    c.sortKey = '';
+    c.sortDir = 'asc';
+    c.pageIndex = 0;
+    c.clearSelection();
+    c.closeDetail();
+    try { window.localStorage.removeItem(storeKey()); } catch (e) { /* nothing to forget */ }
+    var home = c.tabs[0];
+    if (c.data.year !== home.year || c.data.month !== home.month) {
+      c.filter = home.key;
+      loadMonth(home.year, home.month);
+    } else {
+      c.recalc();
+    }
+  };
+
+  function restoreView() {
+    var url = cleanView(readUrlView());
+    var stored = cleanView(readStoredView());
+    // URL first; a stored field fills a gap only if the URL named none of the view
+    var hasUrlView = !!(url.month || url.status || url.q || url.review);
+    var v = hasUrlView ? url : stored;
+    if (v.status) c.statusFilter = v.status;
+    if (v.q) c.search = v.q;
+
+    function finish() {
+      restoring = false;
+      c.recalc();
+    }
+    function openReview() {
+      if (!v.review) { finish(); return; }
+      // A refusal comes back as data.actionError with no detail, and the review
+      // simply is not shown. Either way the restore is over once it answers.
+      c.openDetail({ userId: v.review }, finish);
+    }
+
+    if (v.month && (v.month.y !== c.data.year || v.month.m !== c.data.month)) {
+      c.filter = v.month.y + '-' + v.month.m;
+      loadMonth(v.month.y, v.month.m, openReview);
+    } else {
+      openReview();
+    }
+  }
+
   // ───── Boot ───────────────────────────────────────────────────────────────
   // Last, so every function expression above is assigned before it is called.
   c.recalc();
+  restoreView();
 };

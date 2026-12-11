@@ -1,0 +1,25 @@
+name: concurrency
+
+# Runs the concurrency checks on every change to the timesheet transitions or the store.
+
+on:
+  pull_request:
+    paths:
+      - "tools/concurrency/**"
+      - "testing/unit/concurrency.test.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  concurrency:
+    name: concurrent approval checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test testing/unit/concurrency.test.mjs

@@ -1,0 +1,20 @@
+{
+  "name": "default (BRD section 9.4)",
+  "note": "The default format the ticket asks for: UTF-8, comma, the BRD's minimum columns in BRD order, one row per employee and shift type.",
+  "encoding": "utf-8",
+  "delimiter": ",",
+  "line_ending": "\n",
+  "columns": [
+    {"role": "employee_name", "label": "Employee name"},
+    {"role": "employee_id", "label": "Employee ID"},
+    {"role": "manager", "label": "Manager"},
+    {"role": "period", "label": "Period"},
+    {"role": "shift_type", "label": "Shift type"},
+    {"role": "days", "label": "Days worked"},
+    {"role": "rate", "label": "Rate"},
+    {"role": "currency", "label": "Currency"},
+    {"role": "subtotal", "label": "Shift subtotal"},
+    {"role": "total", "label": "Total monthly pay"},
+    {"role": "approval_date", "label": "Approval date"}
+  ]
+}

@@ -1,0 +1,23 @@
+name: consistency-scan
+
+# Nightly scan for impossible states in the timesheet lifecycle. Reports only, with a link to each record.
+
+on:
+  schedule:
+    - cron: "15 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: lifecycle consistency
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test testing/unit/consistency.test.mjs

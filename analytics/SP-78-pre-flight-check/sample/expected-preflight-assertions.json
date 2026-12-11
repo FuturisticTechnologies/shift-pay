@@ -1,0 +1,21 @@
+{
+  "ticket": "SP-78",
+  "purpose": "The assertions the SP-78 pre-flight must make before the test pack runs. This file is the oracle the checker reads; change it only when the ticket's scope changes.",
+  "holiday_property": {
+    "name": "x_shiftpay.holiday_schedule",
+    "source": "Employee Calendar UI Widget/widget.server-script.js, HOLIDAY_PROP",
+    "finding": "TC-SP-030"
+  },
+  "table_options": [
+    {"option": "shift_table", "default": "x_1995110_shift_0_u_shift_submission"},
+    {"option": "lock_table", "default": "x_1995110_shift_0_monthly_timesheet"},
+    {"option": "catalog_table", "default": "x_1995110_shift_0_shift_type"},
+    {"option": "summary_table", "default": "x_1995110_shift_0_shift_submission_summary"},
+    {"option": "entitlement_table", "default": "x_1995110_shift_0_shift_co_entitlement"}
+  ],
+  "finding_for_tables": "TC-SP-031",
+  "preflight_section_markers": {
+    "start": "// ── 1. Preflight",
+    "end": "// ── 2. Authenticate"
+  }
+}

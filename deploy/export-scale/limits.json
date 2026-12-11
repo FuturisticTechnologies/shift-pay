@@ -1,0 +1,5 @@
+{
+  "attachmentMaxMb": 10,
+  "timeoutSeconds": 600,
+  "employeesTested": 5000
+}

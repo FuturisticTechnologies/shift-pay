@@ -1,0 +1,10 @@
+sys_id,name,active,oc_role,allow_weekday,allow_weekend_holiday,day_category,rate,currency
+st-uk,Day shift UK,true,none,true,false,regular,10,AAA
+st-us,Day shift US,true,none,true,false,regular,12,AAA
+st-l,Leave,true,none,true,true,off,0,
+st-ne,Not eligible for shift,true,none,true,true,off,0,
+st-oc,Weekend on call,true,none,false,true,holiday,0,
+st-co,Time in lieu,true,consumes_co,true,false,holiday,0,
+st-occo,Weekend on call with time in lieu,true,grants_co,false,true,holiday,0,
+st-occouk,On call UK with time in lieu,true,grants_co,false,true,holiday,0,
+st-old,Retired shift,false,none,true,false,,0,
