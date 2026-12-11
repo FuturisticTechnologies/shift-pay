@@ -1,0 +1,5 @@
+premium_day,shifts,ok,underpaid,overpaid,underpaid_value,overpaid_value
+HOLIDAY,2,1,1,0,48.00,0.00
+WEEKEND,3,2,1,0,45.00,0.00
+WEEKDAY,2,1,0,1,0.00,48.00
+ALL,7,4,2,1,93.00,48.00
