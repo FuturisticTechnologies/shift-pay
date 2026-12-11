@@ -1,0 +1,5 @@
+worker_id,site,weeks,scheduled_hours,worked_hours,paid_hours,average_variance,largest_variance,largest_week,paid_minus_worked
+W01,LDN,3,120.00,128.50,128.00,2.83,6.50,2026-09-21,-0.50
+W02,LDN,3,120.00,108.00,108.00,-4.00,-8.00,2026-09-07,0.00
+W03,MAN,3,90.00,82.50,82.50,-2.50,-6.00,2026-09-14,0.00
+W04,BHM,3,60.00,71.00,71.00,3.67,6.00,2026-09-07,0.00
