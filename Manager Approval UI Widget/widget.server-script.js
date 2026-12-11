@@ -104,6 +104,10 @@
                  : (options.show_pay_amounts === true ||
                     options.show_pay_amounts === 'true');
 
+  // Export is a client-side feature, so the server only says whether to offer it.
+  // Anything but an explicit false/'false' leaves it on.
+  data.exportEnabled = !(options.enable_export === false || options.enable_export === 'false');
+
   data.showPay = SHOW_PAY;
   data.pageSizes = PAGE_SIZES;
   data.commentMax = COMMENT_MAX;

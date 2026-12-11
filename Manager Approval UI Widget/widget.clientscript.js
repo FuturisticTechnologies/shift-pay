@@ -567,6 +567,101 @@ api.controller = function ($scope, $element, $timeout) {
   };
 
 
+  // ───── CSV export ─────────────────────────────────────────────────────────
+  // Built from c.visible — the rows the current tab, status filter and search
+  // leave, across every page — so the file is what the manager is looking at.
+  // Money is only ever read from row.totalAmounts, which the server omits when
+  // show_pay_amounts is off, so there is nothing to leak and no column to hide.
+
+  /** One CSV cell. Quotes when needed and defuses spreadsheet formulas. */
+  function csvCell(v) {
+    var s = (v === null || v === undefined) ? '' : String(v);
+    if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  /** Header + one line per visible row. Pure: returns text, touches nothing. */
+  c.buildCsv = function () {
+    var rows = c.visible || [], showPay = !!c.data.showPay;
+    var types = [], typeSeen = {}, currencies = [], curSeen = {}, i, j;
+
+    for (i = 0; i < rows.length; i++) {
+      var mix = rows[i].mix || [];
+      for (j = 0; j < mix.length; j++) {
+        if (!typeSeen[mix[j].shiftId]) { typeSeen[mix[j].shiftId] = true; types.push(mix[j]); }
+      }
+      var amts = showPay ? (rows[i].totalAmounts || []) : [];
+      for (j = 0; j < amts.length; j++) {
+        var cur = amts[j].currency || '';
+        if (!curSeen[cur]) { curSeen[cur] = true; currencies.push(cur); }
+      }
+    }
+
+    var head = ['Name', 'Employee ID', 'Status', 'Weekdays logged', 'Weekdays in month'];
+    types.forEach(function (t) { head.push(t.name); });
+    // One column per currency: totals in different currencies are never summed.
+    currencies.forEach(function (cur) { head.push('Total pay (' + (cur || 'no currency') + ')'); });
+    head.push('Submitted', 'Actioned');
+
+    var lines = [head.map(csvCell).join(',')];
+    rows.forEach(function (r) {
+      var counts = {};
+      (r.mix || []).forEach(function (m) { counts[m.shiftId] = m.count; });
+      var line = [r.name, r.employeeId, r.statusLabel || 'Not submitted',
+                  r.weekdaysLogged, c.data.weekdaysInMonth];
+      types.forEach(function (t) { line.push(counts[t.shiftId] || 0); });
+      currencies.forEach(function (cur) {
+        var hit = (r.totalAmounts || []).filter(function (a) { return (a.currency || '') === cur; })[0];
+        line.push(hit ? Math.round(Number(hit.amount) || 0) : '');
+      });
+      line.push(r.submittedOn || '', r.actionedOn || '');
+      lines.push(line.map(csvCell).join(','));
+    });
+    return lines.join('\r\n');
+  };
+
+  c.exportFileName = function () {
+    var s = c.statusFilter && c.statusFilter !== 'all' ? '-' + c.statusFilter : '';
+    return 'shiftpay-approvals-' + c.data.year + '-' + pad2(c.data.month + 1) + s + '.csv';
+  };
+
+  c.canExport = function () {
+    return !!(c.data && c.data.exportEnabled && c.visible && c.visible.length);
+  };
+
+  c.downloadCsv = function () {
+    if (!c.canExport()) return;
+    // BOM so Excel reads the file as UTF-8 (names, ₹ never appears but accents do)
+    var blob = new Blob(['﻿' + c.buildCsv()], { type: 'text/csv;charset=utf-8;' });
+    var name = c.exportFileName();
+    if (window.navigator.msSaveBlob) { window.navigator.msSaveBlob(blob, name); return; }
+    var url = window.URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    $timeout(function () { window.URL.revokeObjectURL(url); }, 1000);
+  };
+
+  // The print sheet is rendered only while printing: it is a full copy of every
+  // matching row, which is not worth keeping in the DOM the rest of the time.
+  c.printing = false;
+  c.printedOn = '';
+
+  c.printSignoff = function () {
+    if (!c.canExport() || c.printing) return;
+    var d = new Date();
+    c.printedOn = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    c.printing = true;
+    // Wait for the digest to render the sheet, then hand over to the browser.
+    $timeout(function () {
+      window.print();
+      c.printing = false;
+    }, 50);
+  };
+
   // ───── Internals ──────────────────────────────────────────────────────────
 
   /** sys_id → catalogue row, rebuilt from whatever data the server last sent. */

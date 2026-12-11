@@ -94,6 +94,14 @@
     "section": "Behaviour"
   },
   {
+    "name": "enable_export",
+    "label": "Allow CSV export and print view",
+    "type": "boolean",
+    "default": true,
+    "hint": "Shows Download CSV and Print sign-off on the queue. The file is built in the browser from the rows already loaded, so it holds exactly what is on screen for the current tab, status filter and search. When pay amounts are off, no money column is built at all.",
+    "section": "Behaviour"
+  },
+  {
     "name": "enable_co_entitlement",
     "label": "Enable CO entitlement rules",
     "type": "boolean",
