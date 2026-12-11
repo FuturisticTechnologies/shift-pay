@@ -108,6 +108,17 @@
     </div>
   </div>
 
+  <!-- Focus chip ================================================= -->
+  <!-- Outside the hasData block on purpose: a person with nothing in the chosen
+       month must still be able to step back out of the focus. -->
+  <div class="shift-rep__focus" ng-if="c.data.focus" role="status">
+    <i class="fa fa-user" aria-hidden="true"></i>
+    <span>Showing only <strong>{{c.data.focus.name}}</strong> · {{c.data.periodLabel}}</span>
+    <button type="button" class="shift-rep__focusclear" ng-click="c.clearFocus()" ng-disabled="c.loading">
+      <i class="fa fa-times" aria-hidden="true"></i> Show everyone
+    </button>
+  </div>
+
   <!-- Nothing to report ========================================== -->
   <div class="shift-rep__empty" ng-if="!c.data.hasData">
     <i class="fa fa-bar-chart" aria-hidden="true"></i>
@@ -131,6 +142,33 @@
         <i class="fa {{t.icon}}" aria-hidden="true"></i>
         <span>{{t.label}}</span>
       </button>
+    </div>
+
+    <!-- Export =================================================== -->
+    <!-- Acts on the report being shown. Its own row, not part of the tab strip,
+         which scrolls sideways and would clip an open menu. CSV is always there;
+         PNG appears only once the chart has drawn, so a blocked CDN leaves CSV. -->
+    <div class="shift-rep__exportbar" ng-if="c.data.exportEnabled">
+      <span class="shift-rep__exportwrap">
+        <button type="button" class="shift-rep__exportbtn" ng-click="c.toggleExport()"
+                aria-haspopup="true" aria-expanded="{{c.exportOpen ? 'true' : 'false'}}"
+                ng-disabled="c.loading">
+          <i class="fa fa-download" aria-hidden="true"></i> Export
+          <i class="fa fa-caret-down" aria-hidden="true"></i>
+        </button>
+        <div class="shift-rep__exportmenu" role="menu" ng-if="c.exportOpen"
+             ng-keydown="$event.key === 'Escape' && c.closeExport()">
+          <button type="button" role="menuitem" class="shift-rep__exportitem" ng-click="c.downloadCsv()">
+            Download CSV
+            <span class="shift-rep__exportsub">The table below, as shown</span>
+          </button>
+          <button type="button" role="menuitem" class="shift-rep__exportitem"
+                  ng-if="c.canPng()" ng-click="c.downloadPng()">
+            Download PNG
+            <span class="shift-rep__exportsub">The chart as an image</span>
+          </button>
+        </div>
+      </span>
     </div>
 
     <!-- ============================== Cost & volume ============= -->
@@ -262,7 +300,10 @@
             <tr ng-repeat="p in c.data.team">
               <td>
                 <span class="shift-rep__avatar">{{p.initials}}</span>
-                <span class="shift-rep__cellk">{{p.name}}</span>
+                <a class="shift-rep__link shift-rep__cellk" ng-if="p.canReview"
+                   ng-href="{{c.reviewUrl(p.userId, c.data.year, c.data.month)}}"
+                   title="Open {{p.name}}'s {{c.data.monthLabel}} timesheet for review">{{p.name}}</a>
+                <span class="shift-rep__cellk" ng-if="!p.canReview">{{p.name}}</span>
                 <span class="shift-rep__cellsub" ng-if="p.employeeId">{{p.employeeId}}</span>
               </td>
               <td class="shift-rep__num">{{p.shifts}}</td>
@@ -321,12 +362,14 @@
                 <span class="shift-rep__cellk">{{p.name}}</span>
               </td>
               <td class="shift-rep__heatcell" ng-repeat="h in p.heat">
-                <span class="shift-rep__heatbox"
-                      ng-class="{'shift-rep__heatbox--strong': h.strong}"
-                      ng-style="h.style"
-                      title="{{p.name}} · {{c.data.activity.months[$index].label}} · {{h.v}} shifts">
+                <button type="button" class="shift-rep__heatbox"
+                        ng-class="{'shift-rep__heatbox--strong': h.strong}"
+                        ng-style="h.style"
+                        ng-click="c.focusCell(p, c.data.activity.months[$index])"
+                        ng-disabled="c.loading"
+                        title="{{p.name}} · {{c.data.activity.months[$index].label}} · {{h.v}} shifts — click to focus every report on this person and month">
                   {{h.v || ''}}
-                </span>
+                </button>
               </td>
               <td class="shift-rep__num shift-rep__num--total">{{p.total}}</td>
               <td class="shift-rep__num shift-rep__num--quiet">{{p.onCall}}</td>
@@ -401,7 +444,12 @@
           <tbody>
             <tr ng-repeat="m in c.data.approval.months"
                 ng-class="{'shift-rep__row--zero': !m.submitted && !m.approved && !m.rejected}">
-              <td class="shift-rep__cellk">{{m.label}}</td>
+              <td class="shift-rep__cellk">
+                <a class="shift-rep__link" ng-if="c.data.canOpenQueue"
+                   ng-href="{{c.reviewUrl('', m.year, m.month)}}"
+                   title="Open {{m.label}} in the approvals queue">{{m.label}}</a>
+                <span ng-if="!c.data.canOpenQueue">{{m.label}}</span>
+              </td>
               <td class="shift-rep__num">{{c.lagLabel(m.submitLag)}}</td>
               <td class="shift-rep__num shift-rep__num--quiet">{{c.lagLabel(m.decisionLag)}}</td>
               <td class="shift-rep__num shift-rep__num--quiet">{{m.submitted}}</td>

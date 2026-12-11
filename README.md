@@ -407,13 +407,16 @@ Any page opens directly as `https://<instance>.service-now.com/shiftpay?id=<page
 | `subtitle` | "Review and approve your team's monthly shift submissions" | Context line |
 | `show_pay_amounts` | `true` | When off, **no** monetary value is sent to the browser. Enforced server-side. |
 | `manager_field` | `manager` | Field on `sys_user` holding the approving manager |
-| `history_limit` | `100` | Decisions loaded by the History tab, newest first |
+| `history_limit` | `100` | Decisions per History page, newest first; further pages load on demand and the tab shows "Showing N of M" while older ones remain |
+| `enable_reminders` | `true` | Not submitted tab with single and bulk Send reminder |
+| `submission_window_days` | `5` | Days after month end before a timesheet counts as overdue (0–31) |
 | `enable_co_entitlement` | `true` | Must match the calendar's setting — the two screens disagreeing is worse than either alone |
 | `shift_table` | `x_1995110_shift_0_u_shift_submission` | Day-entry table |
 | `lock_table` | `x_1995110_shift_0_monthly_timesheet` | Monthly timesheet table |
 | `catalog_table` | `x_1995110_shift_0_shift_type` | Shift catalogue table |
 | `summary_table` | `x_1995110_shift_0_shift_submission_summary` | Aggregate summary table |
 | `audit_table` | `x_1995110_shift_0_shift_day_change` | Day-change audit table |
+| `reminder_table` | `x_1995110_shift_0_shift_reminder` | Reminder log: `user`, `period` (YYYY-MM), `sent_by`, `sent_on`. **Must be created on the instance** — it limits a reportee to one reminder a day and shows the last reminder time. A reminder is also queued as the event `x_1995110_shift_0.timesheet_reminder`, which needs a notification to email anyone |
 | `entitlement_table` | `x_1995110_shift_0_shift_co_entitlement` | CO entitlement table |
 
 ### Reports options
@@ -423,6 +426,8 @@ Any page opens directly as `https://<instance>.service-now.com/shiftpay?id=<page
 | `title` | "ShiftPay Reporting" | Widget heading |
 | `chart_lib_url` | jsDelivr Chart.js 4.4.1 | Loaded only if `window.Chart` is undefined. Prefer an `sp_dependency`; point at a local UI Script for portals with no CDN access. |
 | `trend_months` | `12` | Months in the trend, clamped server-side to 1–36 |
+| `enable_export` | `true` | Export menu: Download CSV (the paired table, one cost column per currency, no money when pay is hidden) and Download PNG (charts only; absent when the chart library did not load) |
+| `manager_page_id` | `manager_approval` | Approvals page for drill-through: team rows open a reportee's month there (`?id=..&month=YYYY-MM&review=<user>`), and timeliness months open that month's queue. Only direct reportees get a link; the approvals page re-checks the reporting line. Heatmap cells re-run every report for one person and month, only for someone the scope already covers. Empty switches the links off |
 | `team_limit` | `25` | Bars in the per-person comparison, clamped to 1–100 |
 | `show_pay_amounts` | `true` | When off, money never reaches the browser and the team ranking switches to shift count so the ordering cannot leak it |
 | `enable_co_entitlement` | `true` | When off, the CO health tab is not offered and the entitlement table is never read |

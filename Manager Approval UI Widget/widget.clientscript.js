@@ -57,6 +57,32 @@ api.controller = function ($scope, $element, $timeout) {
   // never renders.
 
 
+  // ───── Compact (phone) layout ─────────────────────────────────────────────
+  // Below the tablet breakpoint the queue is a list of cards instead of a wide
+  // table. This matches the 767px media query in the styles, so markup and CSS
+  // always switch together. The query is watched, not read once, so rotating a
+  // tablet or resizing a window swaps layouts without a reload.
+  var COMPACT_QUERY = '(max-width: 767px)';
+  var compactMq = window.matchMedia ? window.matchMedia(COMPACT_QUERY) : null;
+  c.isCompact = !!(compactMq && compactMq.matches);
+  c.menuFor = null;   // userId of the card whose overflow menu is open
+
+  function onCompactChange(e) {
+    $scope.$evalAsync(function () {
+      c.isCompact = e.matches;
+      c.menuFor = null;
+    });
+  }
+  if (compactMq) {
+    if (compactMq.addEventListener) compactMq.addEventListener('change', onCompactChange);
+    else if (compactMq.addListener) compactMq.addListener(onCompactChange);   // older Safari
+  }
+  $scope.$on('$destroy', function () {
+    if (!compactMq) return;
+    if (compactMq.removeEventListener) compactMq.removeEventListener('change', onCompactChange);
+    else if (compactMq.removeListener) compactMq.removeListener(onCompactChange);
+  });
+
   // ───── Public API ─────────────────────────────────────────────────────────
 
   c.setFilter = function (key) {
@@ -72,6 +98,101 @@ api.controller = function ($scope, $element, $timeout) {
     } else {
       c.recalc();
     }
+  };
+
+  // ───── Not submitted tab (reminders) ──────────────────────────────────────
+  // Rows come from the same data.rows as the queue; the server marks which are
+  // remindable (canRemind) and which were already reminded today. The server
+  // decides again on every send, so these checks only shape the screen.
+  c.lateRows = [];
+  c.lateSel  = {};
+  c.lateMonth = c.tabs[0].key;
+
+  c.openLate = function () {
+    if (c.saving) return;
+    c.filter = 'late';
+    c.clearSelection();
+    c.closeDetail();
+    c.lateSel = {};
+    c.recalc();
+  };
+
+  // Choosing a month here reloads the queue for it but stays on this tab.
+  c.setLateMonth = function () {
+    var t = c.tabs.filter(function (x) { return x.key === c.lateMonth; })[0];
+    if (t) { c.lateSel = {}; loadMonth(t.year, t.month); }
+  };
+
+  c.lateSelectable = function (row) { return !!(row && row.canRemind && !row.remindedToday); };
+
+  c.lateSelectedIds = function () { return Object.keys(c.lateSel); };
+
+  c.lateSelectableCount = function () {
+    return (c.lateRows || []).filter(c.lateSelectable).length;
+  };
+
+  c.toggleLate = function (row) {
+    if (!c.lateSelectable(row)) return;
+    if (c.lateSel[row.userId]) delete c.lateSel[row.userId];
+    else c.lateSel[row.userId] = true;
+  };
+
+  c.lateAllSelected = function () {
+    var n = c.lateSelectableCount();
+    return n > 0 && c.lateSelectedIds().length === n;
+  };
+
+  c.toggleLateAll = function () {
+    var select = !c.lateAllSelected();
+    c.lateSel = {};
+    if (select) (c.lateRows || []).forEach(function (r) { if (c.lateSelectable(r)) c.lateSel[r.userId] = true; });
+  };
+
+  c.sendReminder = function (row) {
+    if (!c.lateSelectable(row) || c.saving) return;
+    send({ action: 'sendReminder', userId: row.userId, year: c.data.year, month: c.data.month });
+  };
+
+  c.bulkRemind = function () {
+    var ids = c.lateSelectedIds();
+    if (!ids.length || c.saving) return;
+    send({ action: 'bulkReminder', userIds: ids, year: c.data.year, month: c.data.month },
+         function () { c.lateSel = {}; });
+  };
+
+  // ───── History tab state ──────────────────────────────────────────────────
+  c.hist = { from: '', to: '', decision: '', rows: [], meta: null, loaded: false };
+
+  // The last 24 calendar months, newest first, for the from/to pickers. A select
+  // rather than <input type="month">, which desktop Safari does not support.
+  c.histMonths = (function () {
+    var out = [], y = c.data.year, m = c.data.month;
+    for (var i = 0; i < 24; i++) {
+      out.push({ value: y + '-' + pad2(m + 1), label: monthName(y, m) });
+      m--; if (m < 0) { m = 11; y--; }
+    }
+    return out;
+  })();
+
+  c.openHistory = function () {
+    if (c.saving) return;
+    c.filter = 'history';
+    c.clearSelection();
+    c.closeDetail();
+    loadHistoryPage(0);
+  };
+
+  c.applyHistoryFilters = function () { loadHistoryPage(0); };
+
+  c.loadMoreHistory = function () {
+    if (c.hist.meta && c.hist.meta.hasMore) loadHistoryPage(c.hist.rows.length);
+  };
+
+  c.historyFiltered = function () { return !!(c.hist.from || c.hist.to || c.hist.decision); };
+
+  c.clearHistoryFilters = function () {
+    c.hist.from = c.hist.to = c.hist.decision = '';
+    loadHistoryPage(0);
   };
 
   /** Re-fetch the decision log — it is stale as soon as anything is actioned. */
@@ -304,6 +425,15 @@ api.controller = function ($scope, $element, $timeout) {
     });
     c.visible = sortRows(c.visible);
 
+    // The Not submitted tab: everyone a reminder is for in the loaded month. A
+    // pick survives only while its row is still remindable — after a send, the
+    // row reads "reminded today" and drops out of the selection.
+    c.lateRows = rows.filter(function (r) { return r.canRemind; });
+    for (var lid in c.lateSel) {
+      var lr = rows.filter(function (r) { return r.userId === lid; })[0];
+      if (!lr || !c.lateSelectable(lr)) delete c.lateSel[lid];
+    }
+
     // Cut the matching rows into pages. A filter, search or reload can leave the
     // current page past the end, so clamp rather than show an empty table.
     c.pageCount = Math.max(1, Math.ceil(c.visible.length / c.pageSize));
@@ -442,6 +572,21 @@ api.controller = function ($scope, $element, $timeout) {
     });
   };
 
+  // ───── Card overflow menu (compact layout) ────────────────────────────────
+  // One menu open at a time. Every item calls the same c.openDetail / c.approve /
+  // c.openReject the table buttons do, so the guards and the server checks are
+  // identical on a phone; the menu only changes where the buttons live.
+  c.toggleMenu = function (row) {
+    if (!row || c.saving) return;
+    c.menuFor = c.menuFor === row.userId ? null : row.userId;
+  };
+
+  c.closeMenu = function () { c.menuFor = null; };
+
+  c.menuReview = function (row) { c.menuFor = null; c.openDetail(row); };
+  c.menuApprove = function (row) { c.menuFor = null; c.approve(row); };
+  c.menuReject = function (row) { c.menuFor = null; c.openReject(row); };
+
   c.approve = function (row) {
     if (!row || !row.canAction || c.saving) return;
     // Approving from inside the detail view returns to the queue: the row is
@@ -567,6 +712,101 @@ api.controller = function ($scope, $element, $timeout) {
   };
 
 
+  // ───── CSV export ─────────────────────────────────────────────────────────
+  // Built from c.visible — the rows the current tab, status filter and search
+  // leave, across every page — so the file is what the manager is looking at.
+  // Money is only ever read from row.totalAmounts, which the server omits when
+  // show_pay_amounts is off, so there is nothing to leak and no column to hide.
+
+  /** One CSV cell. Quotes when needed and defuses spreadsheet formulas. */
+  function csvCell(v) {
+    var s = (v === null || v === undefined) ? '' : String(v);
+    if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  /** Header + one line per visible row. Pure: returns text, touches nothing. */
+  c.buildCsv = function () {
+    var rows = c.visible || [], showPay = !!c.data.showPay;
+    var types = [], typeSeen = {}, currencies = [], curSeen = {}, i, j;
+
+    for (i = 0; i < rows.length; i++) {
+      var mix = rows[i].mix || [];
+      for (j = 0; j < mix.length; j++) {
+        if (!typeSeen[mix[j].shiftId]) { typeSeen[mix[j].shiftId] = true; types.push(mix[j]); }
+      }
+      var amts = showPay ? (rows[i].totalAmounts || []) : [];
+      for (j = 0; j < amts.length; j++) {
+        var cur = amts[j].currency || '';
+        if (!curSeen[cur]) { curSeen[cur] = true; currencies.push(cur); }
+      }
+    }
+
+    var head = ['Name', 'Employee ID', 'Status', 'Weekdays logged', 'Weekdays in month'];
+    types.forEach(function (t) { head.push(t.name); });
+    // One column per currency: totals in different currencies are never summed.
+    currencies.forEach(function (cur) { head.push('Total pay (' + (cur || 'no currency') + ')'); });
+    head.push('Submitted', 'Actioned');
+
+    var lines = [head.map(csvCell).join(',')];
+    rows.forEach(function (r) {
+      var counts = {};
+      (r.mix || []).forEach(function (m) { counts[m.shiftId] = m.count; });
+      var line = [r.name, r.employeeId, r.statusLabel || 'Not submitted',
+                  r.weekdaysLogged, c.data.weekdaysInMonth];
+      types.forEach(function (t) { line.push(counts[t.shiftId] || 0); });
+      currencies.forEach(function (cur) {
+        var hit = (r.totalAmounts || []).filter(function (a) { return (a.currency || '') === cur; })[0];
+        line.push(hit ? Math.round(Number(hit.amount) || 0) : '');
+      });
+      line.push(r.submittedOn || '', r.actionedOn || '');
+      lines.push(line.map(csvCell).join(','));
+    });
+    return lines.join('\r\n');
+  };
+
+  c.exportFileName = function () {
+    var s = c.statusFilter && c.statusFilter !== 'all' ? '-' + c.statusFilter : '';
+    return 'shiftpay-approvals-' + c.data.year + '-' + pad2(c.data.month + 1) + s + '.csv';
+  };
+
+  c.canExport = function () {
+    return !!(c.data && c.data.exportEnabled && c.visible && c.visible.length);
+  };
+
+  c.downloadCsv = function () {
+    if (!c.canExport()) return;
+    // BOM so Excel reads the file as UTF-8 (names, ₹ never appears but accents do)
+    var blob = new Blob(['﻿' + c.buildCsv()], { type: 'text/csv;charset=utf-8;' });
+    var name = c.exportFileName();
+    if (window.navigator.msSaveBlob) { window.navigator.msSaveBlob(blob, name); return; }
+    var url = window.URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    $timeout(function () { window.URL.revokeObjectURL(url); }, 1000);
+  };
+
+  // The print sheet is rendered only while printing: it is a full copy of every
+  // matching row, which is not worth keeping in the DOM the rest of the time.
+  c.printing = false;
+  c.printedOn = '';
+
+  c.printSignoff = function () {
+    if (!c.canExport() || c.printing) return;
+    var d = new Date();
+    c.printedOn = d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    c.printing = true;
+    // Wait for the digest to render the sheet, then hand over to the browser.
+    $timeout(function () {
+      window.print();
+      c.printing = false;
+    }, 50);
+  };
+
   // ───── Internals ──────────────────────────────────────────────────────────
 
   /** sys_id → catalogue row, rebuilt from whatever data the server last sent. */
@@ -583,14 +823,28 @@ api.controller = function ($scope, $element, $timeout) {
    * want the generic post-write reseed to blow it away — every other action
    * returns history: null.
    */
-  function loadHistory() {
+  function loadHistory() { loadHistoryPage(0); }
+
+  /**
+   * One page of the log. offset 0 replaces the list (first load, or a filter
+   * changed); a later offset appends. The rows are copied onto c.hist because
+   * every other action's response carries history: null and would wipe them.
+   */
+  function loadHistoryPage(offset) {
+    if (c.saving) return;
     c.saving = true;
-    c.server.get({ action: 'loadHistory', year: c.data.year, month: c.data.month })
-      .then(function (r) {
-        c.data   = r.data;
-        c.saving = false;
-        c.recalc();
-      }, function () { c.saving = false; });
+    c.server.get({
+      action: 'loadHistory', year: c.data.year, month: c.data.month,
+      from: c.hist.from, to: c.hist.to, decision: c.hist.decision, offset: offset
+    }).then(function (r) {
+      c.data   = r.data;
+      c.saving = false;
+      var page = r.data.history || [];
+      c.hist.rows   = offset ? c.hist.rows.concat(page) : page;
+      c.hist.meta   = r.data.historyMeta || { total: c.hist.rows.length, hasMore: false };
+      c.hist.loaded = true;
+      c.recalc();
+    }, function () { c.saving = false; });
   }
 
   function loadMonth(y, m, done) {
@@ -655,6 +909,13 @@ api.controller = function ($scope, $element, $timeout) {
   }
 
   function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+  // The array lives inside the function: c.histMonths calls this during
+  // bootstrap, before any later `var` in the controller has been assigned.
+  function monthName(y, m) {
+    return ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+            'August', 'September', 'October', 'November', 'December'][m] + ' ' + y;
+  }
 
   /**
    * Indian digit grouping (1,84,500) — the last three digits, then pairs.
@@ -763,6 +1024,7 @@ api.controller = function ($scope, $element, $timeout) {
       }
       return;
     }
+    if (e.key === 'Escape' && c.menuFor) { c.menuFor = null; return; }
     if (e.key === 'Escape' && c.helpOpen) { c.helpOpen = false; return; }
     if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return;
 
@@ -797,10 +1059,18 @@ api.controller = function ($scope, $element, $timeout) {
   var returnStack = [];
 
   rootEl.addEventListener('focusin', function (e) { lastFocused = e.target; });
+
+  // A tap anywhere outside the open card menu closes it.
+  rootEl.addEventListener('click', function (e) {
+    if (!c.menuFor) return;
+    var t = e.target;
+    if (t && t.closest && t.closest('.shift-mgr__menuwrap')) return;
+    $scope.$evalAsync(function () { c.menuFor = null; });
+  });
   $scope.$on('$destroy', function () { returnStack = []; lastFocused = null; });
 
   function rowIdOf(el) {
-    var tr = el && el.closest ? el.closest('tr[data-user]') : null;
+    var tr = el && el.closest ? el.closest('tr[data-user], .shift-mgr__card[data-user]') : null;
     return tr ? tr.getAttribute('data-user') : '';
   }
 
@@ -822,7 +1092,7 @@ api.controller = function ($scope, $element, $timeout) {
     if (!entry) return;
     var el = entry.el;
     if (el && document.body.contains(el) && !el.disabled) { el.focus(); return; }
-    var row = entry.rowId ? rootEl.querySelector('tr[data-user="' + entry.rowId + '"]') : null;
+    var row = entry.rowId ? rootEl.querySelector('[data-user="' + entry.rowId + '"]') : null;
     if (row) { row.focus(); return; }
     rootEl.focus();
   }
@@ -938,6 +1208,12 @@ api.controller = function ($scope, $element, $timeout) {
     c.closeDetail();
     try { window.localStorage.removeItem(storeKey()); } catch (e) { /* nothing to forget */ }
     var home = c.tabs[0];
+    // Leaving History: its filters and loaded pages go with it.
+    if (c.filter === 'late') { c.filter = home.key; c.lateMonth = home.key; c.lateSel = {}; }
+    if (c.filter === 'history') {
+      c.filter = home.key;
+      c.hist = { from: '', to: '', decision: '', rows: [], meta: null, loaded: false };
+    }
     if (c.data.year !== home.year || c.data.month !== home.month) {
       c.filter = home.key;
       loadMonth(home.year, home.month);

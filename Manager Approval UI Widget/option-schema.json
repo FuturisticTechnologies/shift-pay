@@ -87,10 +87,34 @@
   },
   {
     "name": "history_limit",
-    "label": "Decisions shown in History",
+    "label": "Decisions per History page",
     "type": "integer",
     "default": 100,
-    "hint": "How many past approve/reject decisions the History tab loads, newest first. Bounded on purpose — it is a recent-activity log, not a payroll export.",
+    "hint": "How many past approve/reject decisions the History tab loads at a time, newest first. Further pages load on demand with Load more, and the tab says 'Showing N of M' while older decisions remain. Bounded per page on purpose — it is a recent-activity log, not a payroll export.",
+    "section": "Behaviour"
+  },
+  {
+    "name": "enable_export",
+    "label": "Allow CSV export and print view",
+    "type": "boolean",
+    "default": true,
+    "hint": "Shows Download CSV and Print sign-off on the queue. The file is built in the browser from the rows already loaded, so it holds exactly what is on screen for the current tab, status filter and search. When pay amounts are off, no money column is built at all.",
+    "section": "Behaviour"
+  },
+  {
+    "name": "enable_reminders",
+    "label": "Allow reminders to late reportees",
+    "type": "boolean",
+    "default": true,
+    "hint": "Shows the Not submitted tab with a Send reminder action. A reminder is an event the platform's notification picks up, and each reportee can be reminded once a day per month.",
+    "section": "Behaviour"
+  },
+  {
+    "name": "submission_window_days",
+    "label": "Days after month end to submit",
+    "type": "integer",
+    "default": 5,
+    "hint": "A timesheet is overdue once this many days have passed since the month ended; the Not submitted tab counts days from there. 0 to 31; anything else falls back to 5.",
     "section": "Behaviour"
   },
   {
@@ -139,6 +163,14 @@
     "type": "string",
     "default": "x_1995110_shift_0_shift_day_change",
     "hint": "Table name. One row per manager correction to a day: user, date, previous_shift, new_shift, reason, changed_by, changed_on.",
+    "section": "Data"
+  },
+  {
+    "name": "reminder_table",
+    "label": "Reminder log table",
+    "type": "string",
+    "default": "x_1995110_shift_0_shift_reminder",
+    "hint": "Table name. One row per reminder sent: user, period (YYYY-MM), sent_by, sent_on. It is what limits a reportee to one reminder a day and shows the last reminder time.",
     "section": "Data"
   },
   {
