@@ -85,3 +85,14 @@ node tools/analyst/rounding-break-check.mjs \
 ```
 
 Writes `rounding-break-check.csv` and `rounding-break-by-rule.csv`. Statuses: `OK`, `DIFFERENCE`, `HAND_CALC_DISAGREES`, `MISSING_EXPORT`, `EXPORT_WITHOUT_TIMESHEET`. `rounding-break-definitions.md` states the order the rules apply in.
+
+## Missed clock events (SP-271)
+
+`missed-punches.mjs` counts missed and corrected clock-in and clock-out events by site, shift and week, ranks the sites by rate, lists the recorded causes and says whether the overall rate is rising or falling.
+
+```
+node tools/analyst/missed-punches.mjs \
+  --punches tools/analyst/samples/missed-punches/punches.csv --min-punches 6 --out-dir out
+```
+
+Writes `punch-weekly.csv`, `punch-site-ranking.csv`, `punch-causes.csv` and `punch-trend.csv`. `--min-punches` is required: a site below it is listed as `LOW_VOLUME` and not ranked. `missed-punches-definitions.md` states what is counted.

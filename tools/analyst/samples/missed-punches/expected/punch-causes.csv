@@ -1,0 +1,9 @@
+site,cause,events,share_pct
+BHM,badge fault,1,100.00
+KWK,device offline,1,100.00
+LDN,badge fault,2,66.67
+LDN,forgot to clock in,1,33.33
+MAN,device offline,4,50.00
+MAN,forgot to clock out,2,25.00
+MAN,forgot to clock in,1,12.50
+MAN,not recorded,1,12.50
