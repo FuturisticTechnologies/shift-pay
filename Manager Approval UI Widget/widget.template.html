@@ -32,7 +32,7 @@
       </p>
     </div>
 
-    <div class="shift-mgr__headeractions" ng-if="c.data.canManage && c.filter !== 'history'">
+    <div class="shift-mgr__headeractions" ng-if="c.data.canManage && c.filter !== 'history' && c.filter !== 'late'">
       <select class="shift-mgr__select" ng-model="c.statusFilter" ng-change="c.onFilterChange()">
         <!-- Each count is the same data.counts value the stat strip shows, so the
              filter and the tile beside it cannot disagree. -->
@@ -73,6 +73,13 @@
         <span>{{t.label}}</span>
         <span class="shift-mgr__tabcount" ng-if="t.count">{{c.data.counts[t.count]}}</span>
       </button>
+      <button type="button" class="shift-mgr__tab shift-mgr__tab--late" ng-if="c.data.remindersEnabled"
+              ng-class="{'shift-mgr__tab--on': c.filter === 'late'}"
+              ng-click="c.openLate()" ng-disabled="c.saving"
+              role="tab" aria-selected="{{c.filter === 'late'}}">
+        <i class="fa fa-clock-o" aria-hidden="true"></i> Not submitted
+        <span class="shift-mgr__tabcount" ng-if="c.data.counts.notSubmitted">{{c.data.counts.notSubmitted}}</span>
+      </button>
       <!-- History spans every month, so it is its own tab rather than a month. -->
       <button type="button" class="shift-mgr__tab shift-mgr__tab--history"
               ng-class="{'shift-mgr__tab--on': c.filter === 'history'}"
@@ -84,7 +91,7 @@
 
     <!-- Queue: stat strip, toolbar, bulk bar, table, pager. Not shown on History,
          which has no month, no counts and nothing to approve. -->
-    <div ng-if="c.filter !== 'history'">
+    <div ng-if="c.filter !== 'history' && c.filter !== 'late'">
 
     <!-- Stat strip ============================================== -->
     <div class="shift-mgr__strip">
@@ -457,6 +464,98 @@
     </div>
 
     </div><!-- /queue -->
+
+    <!-- Not submitted =========================================== -->
+    <!-- Reportees with nothing for the manager to decide: never submitted, or
+         rejected and back with the employee. A reminder is allowed once a day
+         per person; the server enforces that, this only shows it. -->
+    <div class="shift-mgr__late" ng-if="c.filter === 'late'">
+      <div class="shift-mgr__histfilters">
+        <label class="shift-mgr__histfield">Month
+          <select class="shift-mgr__select" ng-model="c.lateMonth" ng-change="c.setLateMonth()"
+                  ng-disabled="c.saving" ng-options="t.key as t.label for t in c.tabs"></select>
+        </label>
+        <span class="shift-mgr__muted">
+          {{c.lateRows.length}} of {{c.data.reporteeCount}} not yet submitted for {{c.data.monthLabel}}
+        </span>
+        <span class="shift-mgr__spacer"></span>
+        <button type="button" class="shift-mgr__btn shift-mgr__btn--pri"
+                ng-if="c.lateSelectedIds().length" ng-click="c.bulkRemind()" ng-disabled="c.saving">
+          <i class="fa fa-bell" aria-hidden="true"></i>
+          Send reminder to {{c.lateSelectedIds().length}}
+        </button>
+      </div>
+
+      <div class="shift-mgr__tablewrap" ng-if="c.lateRows.length">
+        <table class="shift-mgr__table">
+          <thead>
+            <tr>
+              <th class="shift-mgr__selcell">
+                <input type="checkbox" ng-if="c.lateSelectableCount()"
+                       ng-checked="c.lateAllSelected()" ng-click="c.toggleLateAll()"
+                       aria-label="Select everyone who can be reminded">
+              </th>
+              <th>Employee</th>
+              <th>Status</th>
+              <th class="shift-mgr__num">Weekdays logged</th>
+              <th class="shift-mgr__num">Days overdue</th>
+              <th>Last reminder</th>
+              <th class="shift-mgr__actionhead">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr ng-repeat="row in c.lateRows track by row.userId"
+                ng-class="{'shift-mgr__row--sel': c.lateSel[row.userId]}">
+              <td class="shift-mgr__selcell">
+                <input type="checkbox" ng-if="c.lateSelectable(row)"
+                       ng-checked="c.lateSel[row.userId]" ng-click="c.toggleLate(row)"
+                       aria-label="Select {{row.name}}">
+              </td>
+              <td>
+                <div class="shift-mgr__person">
+                  <span class="shift-mgr__avatar">{{row.initials}}</span>
+                  <span class="shift-mgr__personname">
+                    <span class="shift-mgr__nm">{{row.name}}</span>
+                    <span class="shift-mgr__id" ng-if="row.employeeId">{{row.employeeId}}</span>
+                  </span>
+                </div>
+              </td>
+              <td>
+                <span class="shift-mgr__pill" ng-class="c.pillClass(row.status)">
+                  <span class="shift-mgr__pillglyph" aria-hidden="true">{{c.pillGlyph(row.status)}}</span>
+                  {{row.status === 'rejected' ? 'Rejected — resubmit' : 'Not submitted'}}
+                </span>
+              </td>
+              <td class="shift-mgr__num">{{row.weekdaysLogged}} / {{c.data.weekdaysInMonth}}</td>
+              <td class="shift-mgr__num">
+                <span ng-if="row.daysOverdue" class="shift-mgr__short">{{row.daysOverdue}}</span>
+                <span ng-if="!row.daysOverdue" class="shift-mgr__muted">Within window</span>
+              </td>
+              <td class="shift-mgr__when">
+                <span ng-if="row.lastReminder">{{row.lastReminder}}</span>
+                <span class="shift-mgr__muted" ng-if="!row.lastReminder">Never</span>
+              </td>
+              <td>
+                <div class="shift-mgr__acts">
+                  <span class="shift-mgr__btn shift-mgr__btn--ghost" ng-if="row.remindedToday">Reminded today</span>
+                  <button type="button" class="shift-mgr__btn" ng-if="!row.remindedToday"
+                          ng-click="c.sendReminder(row)" ng-disabled="c.saving"
+                          aria-label="Send reminder to {{row.name}}">
+                    <i class="fa fa-bell-o" aria-hidden="true"></i> Send reminder
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="shift-mgr__empty" ng-if="!c.lateRows.length && !c.saving">
+        <i class="fa fa-check-circle-o" aria-hidden="true"></i>
+        <div class="shift-mgr__empty-title">Everyone has submitted {{c.data.monthLabel}}</div>
+        <p class="shift-mgr__empty-body">Nobody on your team is outstanding for this month.</p>
+      </div>
+    </div>
 
     <!-- History ================================================= -->
     <div class="shift-mgr__history" ng-if="c.filter === 'history'">

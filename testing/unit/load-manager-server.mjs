@@ -19,6 +19,7 @@ export const TABLES = {
   day:  'x_1995110_shift_0_u_shift_submission',
   ent:  'x_1995110_shift_0_shift_co_entitlement',
   audit: 'x_1995110_shift_0_shift_day_change',
+  remind: 'x_1995110_shift_0_shift_reminder',
 };
 
 /** Fixed clock: the widget reads "now" through GlideDateTime. */
@@ -37,10 +38,12 @@ export function runManagerServer({ input = {}, user = 'manager-1', seed = {}, op
     [TABLES.day]:  clone(seed.day  || []),
     [TABLES.ent]:  clone(seed.ent  || []),
     [TABLES.audit]: clone(seed.audit || []),
+    [TABLES.remind]: clone(seed.remind || []),
     'sys_user':    clone(seed.sys_user || []),
   };
   const errors = [];
   const info = [];
+  const events = [];
   const gs = {
     getUserID: () => user,
     getProperty: (_name, fallback) => fallback,
@@ -48,6 +51,7 @@ export function runManagerServer({ input = {}, user = 'manager-1', seed = {}, op
     warn: () => {},
     addErrorMessage: (msg) => errors.push(msg),
     addInfoMessage: (msg) => info.push(msg),
+    eventQueue: (...args) => events.push(args),
   };
 
   const sandbox = loadScriptInclude(
@@ -59,7 +63,7 @@ export function runManagerServer({ input = {}, user = 'manager-1', seed = {}, op
   sandbox.data = {};
   vm.runInContext(fs.readFileSync(WIDGET, 'utf8'), sandbox, { filename: WIDGET });
 
-  return { data: sandbox.data, errors, info, tables };
+  return { data: sandbox.data, errors, info, tables, events };
 }
 
 function clone(rows) {

@@ -408,12 +408,15 @@ Any page opens directly as `https://<instance>.service-now.com/shiftpay?id=<page
 | `show_pay_amounts` | `true` | When off, **no** monetary value is sent to the browser. Enforced server-side. |
 | `manager_field` | `manager` | Field on `sys_user` holding the approving manager |
 | `history_limit` | `100` | Decisions per History page, newest first; further pages load on demand and the tab shows "Showing N of M" while older ones remain |
+| `enable_reminders` | `true` | Not submitted tab with single and bulk Send reminder |
+| `submission_window_days` | `5` | Days after month end before a timesheet counts as overdue (0–31) |
 | `enable_co_entitlement` | `true` | Must match the calendar's setting — the two screens disagreeing is worse than either alone |
 | `shift_table` | `x_1995110_shift_0_u_shift_submission` | Day-entry table |
 | `lock_table` | `x_1995110_shift_0_monthly_timesheet` | Monthly timesheet table |
 | `catalog_table` | `x_1995110_shift_0_shift_type` | Shift catalogue table |
 | `summary_table` | `x_1995110_shift_0_shift_submission_summary` | Aggregate summary table |
 | `audit_table` | `x_1995110_shift_0_shift_day_change` | Day-change audit table |
+| `reminder_table` | `x_1995110_shift_0_shift_reminder` | Reminder log: `user`, `period` (YYYY-MM), `sent_by`, `sent_on`. **Must be created on the instance** — it limits a reportee to one reminder a day and shows the last reminder time. A reminder is also queued as the event `x_1995110_shift_0.timesheet_reminder`, which needs a notification to email anyone |
 | `entitlement_table` | `x_1995110_shift_0_shift_co_entitlement` | CO entitlement table |
 
 ### Reports options
