@@ -130,3 +130,17 @@ node tools/analyst/swap-requests.mjs \
 ```
 
 Writes `swap-weekly.csv`, `swap-decision-time.csv` and `swap-paid-hours.csv`. Pending requests are counted but have no decision time. `swap-requests-definitions.md` states what is measured.
+
+## Late and unpaid-leave deduction check (SP-275)
+
+`deduction-check.mjs` recalculates late-arrival and unpaid-leave deductions from the raw attendance records and compares them with the deductions that were applied, naming the likeliest cause of each difference.
+
+```
+node tools/analyst/deduction-check.mjs \
+  --attendance tools/analyst/samples/deduction-check/attendance.csv \
+  --rates tools/analyst/samples/deduction-check/rates.csv \
+  --applied tools/analyst/samples/deduction-check/applied.csv \
+  --grace-minutes 5 --late-basis full --out-dir out
+```
+
+Writes `deduction-check.csv` and `deduction-summary.csv`. `--grace-minutes` and `--late-basis` (`full` or `excess`) are required. `deduction-check-definitions.md` states each rule.
