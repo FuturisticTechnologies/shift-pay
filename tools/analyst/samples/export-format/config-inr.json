@@ -1,0 +1,12 @@
+{
+  "name": "INR, en-IN",
+  "currency": "INR",
+  "decimalSeparator": ".",
+  "groupSeparator": ",",
+  "grouping": "indian",
+  "decimals": 2,
+  "dateFormat": "DD/MM/YYYY",
+  "amountColumns": ["rate", "shift_subtotal", "total_monthly_pay"],
+  "dateColumns": ["approval_date"],
+  "currencyColumn": "currency"
+}

@@ -1,0 +1,5 @@
+level,id,sick_days,monday_friday_days,share_pct,reason
+SITE,BHM,5,4,80.00,80.00% of sick days fall on a Monday or Friday
+SITE,LDN,6,5,83.33,83.33% of sick days fall on a Monday or Friday
+WORKER,W01,3,3,100.00,3 sick days on a Monday or Friday
+WORKER,W06,4,4,100.00,4 sick days on a Monday or Friday

@@ -1,0 +1,6 @@
+pay_period,file_name,kind,group,currency,total,row_count
+2026-09,payroll_2026-09.csv,consolidated,,INR,125000.00,24
+2026-09,payroll_2026-09_m1.csv,split,m1,INR,70000.00,14
+2026-09,payroll_2026-09_m2.csv,split,m2,INR,55000.00,10
+2026-10,payroll_2026-10_run1.csv,consolidated,,INR,131500.50,25
+2026-10,payroll_2026-10_run2.csv,consolidated,,INR,131500.50,25

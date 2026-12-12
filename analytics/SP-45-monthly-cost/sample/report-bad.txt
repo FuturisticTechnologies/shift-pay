@@ -1,0 +1,26 @@
+2026-08 INR: total 45000 over 5 rows
+  by shift type:
+    UK                          33000
+    OC                           6000
+    (Blank)                      6000
+  by manager:
+    Leela Rao                   26000
+    Unknown manager (u-nobody)        10000
+    Meera Iyer                   6000
+    Unknown user                 3000
+page-missing             Monthly cost by shift type   the template has no page with this name
+page-missing             Monthly cost by manager      the template has no page with this name
+page-missing             Employee month detail        the template has no page with this name
+manager-not-modelled     DimUser[manager]             DimUser[manager] is fetched but no relationship or manager table uses it, so cost cannot be grouped by manager
+manager-not-in-directory u-ravi                       u-ravi's manager u-nobody is not in the directory, so their cost cannot roll up
+self-managed             u-meera                      Meera Iyer is their own manager
+user-not-in-directory    cost line 5                  u-ghost is not in the directory; their cost is shown under Unknown user
+blank-shift-type         cost line 6                  a cost row has no shift type; it would fall into (Blank)
+non-month-row            cost line 7                  u_period_type 'week'; the cost pages must sum month rows only (SP-44)
+bad-date                 day line 42                  '2026-8-30' is not a YYYY-MM-DD date
+day-count-mismatch       u-asha 2026-08 UK            drill-through shows 19 days; the month cost counts 20 shifts
+summary-without-days     u-ghost 2026-08 UK           month count is 3, but the drill-through has no day rows for it
+summary-without-days     u-meera 2026-08              month count is 5, but the drill-through has no day rows for it
+days-without-summary     u-meera 2026-08 L            5 day rows, but no month row to explain them
+days-without-summary     u-ravi 2026-08 OC            2 day rows, but no month row to explain them
+findings: 15

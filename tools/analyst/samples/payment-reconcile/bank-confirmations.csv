@@ -1,0 +1,11 @@
+pay_date,payment_ref,status,amount
+2026-09-25,PAY001,confirmed,1200.00
+2026-09-25,PAY002,confirmed,1500.00
+2026-09-25,PAY003,failed,1000.00
+2026-09-25,PAY005,confirmed,950.00
+2026-09-25,PAY005,confirmed,950.00
+2026-09-25,PAY006,confirmed,690.00
+2026-09-25,PAY007,confirmed,500.00
+2026-09-25,PAY099,confirmed,300.00
+2026-10-30,PAY101,confirmed,1200.00
+2026-10-30,PAY102,confirmed,1500.00

@@ -1,0 +1,4 @@
+{
+  "delimiter": ",",
+  "header": ["employee_id", "period", "shift_type", "amount_minor", "currency"]
+}

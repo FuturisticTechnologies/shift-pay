@@ -1,0 +1,12 @@
+measures: 21, reading money or volume: 9, filtered to month or inheriting it: 9
+currency (blank): month 6000, week 0, unfiltered 6000 (1.00x)
+currency INR: month 30000, week 26000, unfiltered 56000 (1.87x)
+currency USD: month 0, week 6000, unfiltered 6000 (n/a)
+amount-without-rate        line 5                             Ravi: amount 10000 with a zero rate snapshot
+zero-rate-snapshot         line 5                             Ravi: 10 shifts at a zero rate snapshot (expected only for unpaid shift types)
+unknown-period-type        line 8                             u_period_type 'Month' is neither month nor week; a month filter silently drops it
+blank-currency             line 9                             a summary row has no currency; it cannot be totalled
+week-only-user             Dev                                has week rows and no month row; the report shows nothing for them
+week-month-mismatch        Asha 2026-8 UK                     weeks sum to 13000, month row is 20000; clipped weeks should partition the month
+multi-currency-sum         (blank), INR, USD                  rows span more than one currency; a single Total Pay adds them, and the total must be shown per currency
+findings: 7

@@ -1,0 +1,44 @@
+[
+  {
+    "target_month": "2026-06",
+    "period_label": "June 2026",
+    "status": "failed",
+    "timesheet_count": null,
+    "total_value": [],
+    "target_record": "",
+    "excluded_count": null,
+    "excluded_list": "Could not be determined. Check the timesheets for this month.",
+    "exception_summary": "Export failed; excluded timesheets unknown",
+    "exception_detail": "Illustrative failure for the fixture. Not a real run.",
+    "started_on": "2026-07-03 09:00:00",
+    "finished_on": "2026-07-03 09:00:04"
+  },
+  {
+    "target_month": "2026-07",
+    "period_label": "July 2026",
+    "status": "completed",
+    "timesheet_count": 3,
+    "total_value": [{"currency": "INR", "amount": "21000.00"}, {"currency": "USD", "amount": "180.00"}],
+    "target_record": "RITM0009876",
+    "excluded_count": 0,
+    "excluded_list": "None",
+    "exception_summary": "",
+    "exception_detail": "",
+    "started_on": "2026-08-03 09:00:00",
+    "finished_on": "2026-08-03 09:00:31"
+  },
+  {
+    "target_month": "2026-08",
+    "period_label": "August 2026",
+    "status": "completed_with_exclusions",
+    "timesheet_count": 2,
+    "total_value": [{"currency": "INR", "amount": "15500.00"}],
+    "target_record": "RITM0010001",
+    "excluded_count": 1,
+    "excluded_list": "Chen Wu - timesheet submitted, not approved",
+    "exception_summary": "",
+    "exception_detail": "",
+    "started_on": "2026-09-03 09:00:00",
+    "finished_on": "2026-09-03 09:00:42"
+  }
+]

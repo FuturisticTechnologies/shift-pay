@@ -1,0 +1,33 @@
+name: ops-report
+
+# Monthly operations report for stakeholders, built from the month's facts after the export day.
+# The facts file is assembled from the export run log, the timesheet counts and the other systems
+# (see docs/ops-report.md). The report carries counts and times only, never pay amounts.
+
+on:
+  schedule:
+    - cron: "0 8 3 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: monthly operations report
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build the report
+        run: node tools/ops-report/run.mjs month-facts.json > ops-report.md
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ops-report
+          path: ops-report.md

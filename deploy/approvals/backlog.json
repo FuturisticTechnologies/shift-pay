@@ -1,0 +1,6 @@
+{
+  "thresholdUnapproved": 5,
+  "daysBeforeExport": 3,
+  "reminderGraceDays": 2,
+  "note": "A manager at or over the threshold alerts ops and the ShiftPay Admin. The reminder grace is how long a manager has after the NF-4 reminder before they count as missed."
+}

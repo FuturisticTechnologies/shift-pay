@@ -1,0 +1,5 @@
+[
+  { "name": "London", "zone": "Europe/London" },
+  { "name": "New York", "zone": "America/New_York" },
+  { "name": "Kolkata", "zone": "Asia/Kolkata" }
+]

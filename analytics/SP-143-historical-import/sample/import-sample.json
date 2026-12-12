@@ -1,0 +1,53 @@
+{
+  "_note": "Synthetic sample for SP-143. Employee ids, rates and currency are invented for the test; no customer data.",
+  "import_date": "2026-12-04",
+  "master": {
+    "E1": {"cost_centre": "CC-1"},
+    "E2": {"cost_centre": "CC-2"}
+  },
+  "rate_history": [
+    {"shift_type": "day",    "rate": "500",  "currency": "INR", "effective_from": "2026-01-01"},
+    {"shift_type": "oncall", "rate": "1500", "currency": "INR", "effective_from": "2026-01-01"},
+    {"shift_type": "day",    "rate": "550",  "currency": "INR", "effective_from": "2026-07-01"}
+  ],
+  "months": {
+    "2026-05": {
+      "rows": [
+        {"employee_id": "E1", "date": "2026-05-04", "shift_type": "day",    "hours": "8"},
+        {"employee_id": "E1", "date": "2026-05-05", "shift_type": "oncall", "hours": "12"},
+        {"employee_id": "E2", "date": "2026-05-04", "shift_type": "day",    "hours": "8"},
+        {"employee_id": "E2", "date": "2026-05-09", "shift_type": "day",    "hours": "8"}
+      ],
+      "source": {
+        "by_employee": [
+          {"employee_id": "E1", "hours": "20", "pay": "2000"},
+          {"employee_id": "E2", "hours": "16", "pay": "1000"}
+        ]
+      }
+    },
+    "2026-06": {
+      "rows": [
+        {"employee_id": "E1", "date": "2026-06-01", "shift_type": "day",    "hours": "8"},
+        {"employee_id": "E2", "date": "2026-06-15", "shift_type": "oncall", "hours": "12"}
+      ],
+      "source": {
+        "by_employee": [
+          {"employee_id": "E1", "hours": "8",  "pay": "500"},
+          {"employee_id": "E2", "hours": "12", "pay": "1500"}
+        ]
+      }
+    },
+    "2026-07": {
+      "rows": [
+        {"employee_id": "E1", "date": "2026-07-02", "shift_type": "day", "hours": "8"},
+        {"employee_id": "E2", "date": "2026-07-03", "shift_type": "day", "hours": "8"}
+      ],
+      "source": {
+        "by_employee": [
+          {"employee_id": "E1", "hours": "8", "pay": "550"},
+          {"employee_id": "E2", "hours": "8", "pay": "550"}
+        ]
+      }
+    }
+  }
+}

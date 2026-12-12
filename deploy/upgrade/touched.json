@@ -1,0 +1,9 @@
+{
+  "version": "1.1.0",
+  "touches": [
+    { "table": "sp_widget", "name": "Employee Calendar" },
+    { "table": "sp_widget", "name": "Manager Approval" },
+    { "table": "sys_script_include", "name": "ShiftPayAggregator" },
+    { "table": "sys_script_include", "name": "ShiftPayEntitlements" }
+  ]
+}

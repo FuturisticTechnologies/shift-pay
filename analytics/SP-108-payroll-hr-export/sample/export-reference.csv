@@ -1,0 +1,4 @@
+Employee name,Employee ID,Manager,Period,Shift type,Days worked,Rate,Currency,Shift subtotal,Total monthly pay,Approval date
+Asha Rao,E001,Priya Nair,2026-08,Day shift,12,500,INR,6000,10500,2026-09-02
+Asha Rao,E001,Priya Nair,2026-08,On call,3,1500,INR,4500,10500,2026-09-02
+Ben Lee,E002,Priya Nair,2026-08,Day shift,10,500,INR,5000,5000,2026-09-03

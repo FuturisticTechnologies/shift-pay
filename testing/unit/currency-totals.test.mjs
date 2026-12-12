@@ -87,7 +87,7 @@ function run(widget, currencies) {
   });
   const data = {};
   const sandbox = loadScriptInclude(
-    ['ShiftPayMoney', 'ShiftPayCalendarRules', 'ShiftPayEntitlements'],
+    ['ShiftPayMoney', 'ShiftPayCalendarRules', 'ShiftPayEntitlements', 'ShiftPayFeatures'],
     {
       GlideRecord: fakeGlide({
         sys_user: people,

@@ -1,0 +1,7 @@
+[
+  {
+    "file": "One Time Scripts/reattribute-metadata-by-scope.js",
+    "rule": "no-hardcoded-sys-id",
+    "reason": "One-time sweep that must name the app scope to find its records. It runs once and is kept as the re-runnable check."
+  }
+]

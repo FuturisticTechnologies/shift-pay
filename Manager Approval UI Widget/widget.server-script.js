@@ -41,11 +41,59 @@
   var TABLE_DAY   = options.shift_table      || 'x_1995110_shift_0_u_shift_submission';
   var TABLE_AUDIT = options.audit_table      || 'x_1995110_shift_0_shift_day_change';
   var TABLE_ENT   = options.entitlement_table || 'x_1995110_shift_0_shift_co_entitlement';
+  var TABLE_REMIND = options.reminder_table  || 'x_1995110_shift_0_shift_reminder';
   var MANAGER_FIELD = options.manager_field  || 'manager';
 
   // How many past decisions the History tab loads. Bounded on purpose: it is a
   // recent-activity log, not an export.
   var HISTORY_LIMIT = parseInt(options.history_limit, 10) || 100;
+
+  // Queue page sizes the manager can pick from, and which one a fresh load
+  // starts on. Anything not in the list falls back to 25 rather than being
+  // trusted, so a typo in the option cannot produce a one-row or unbounded page.
+  var PAGE_SIZES = [10, 25, 50, 100];
+  var PAGE_SIZE  = parseInt(options.default_page_size, 10);
+  if (PAGE_SIZES.indexOf(PAGE_SIZE) === -1) PAGE_SIZE = 25;
+
+  // manager_comment is String(1000). The platform truncates silently past that, so
+  // the limit is stated and enforced here; the dialogs' counters read the same
+  // number from data.commentMax rather than repeating it.
+  var COMMENT_MAX = 1000;
+
+  // Quick reasons for the reject dialogs, from a '|'-separated option. Cleaned
+  // here, not trusted: blanks and duplicates dropped, each capped, at most ten.
+  // Same default as option-schema.json: an option never saved reads as undefined,
+  // and an empty string is a deliberate "no quick reasons".
+  var DEFAULT_REASONS = 'Missing on-call dates|Wrong shift on holiday|Weekdays not fully logged|Leave days need a comment';
+  var REASON_MAX_LEN = 200, REASON_MAX_COUNT = 10;
+  var REJECTION_REASONS = (function (raw) {
+    var out = [], seen = {};
+    var parts = ('' + (raw === undefined || raw === null ? '' : raw)).split('|');
+    for (var i = 0; i < parts.length && out.length < REASON_MAX_COUNT; i++) {
+      var t = parts[i].replace(/^\s+|\s+$/g, '').substring(0, REASON_MAX_LEN);
+      if (t && !seen[t.toLowerCase()]) { seen[t.toLowerCase()] = true; out.push(t); }
+    }
+    return out;
+  })(options.rejection_reasons === undefined ? DEFAULT_REASONS : options.rejection_reasons);
+
+  // Thresholds for the advisory review flags. Each is clamped to a sane range and
+  // falls back to its default when absent or junk, so a bad option can neither
+  // disable the flags by accident nor flag every month.
+  function intOption(name, fallback, min, max) {
+    var n = parseInt(options[name], 10);
+    return (isNaN(n) || n < min || n > max) ? fallback : n;
+  }
+  var FLAG_ONCALL_DAYS    = intOption('variance_oncall_days', 6, 1, 31);
+  var FLAG_COST_PCT       = intOption('variance_cost_pct', 20, 1, 500);
+  var FLAG_BASELINE_MONTHS = intOption('variance_baseline_months', 3, 1, 12);
+  var FLAG_MAX_RUN_DAYS   = intOption('variance_max_run_days', 10, 3, 31);
+
+  // Reminders to reportees who have not submitted. A timesheet is overdue once
+  // SUBMIT_WINDOW_DAYS have passed since the month ended. Same clamp-and-fall-back
+  // treatment as the other numeric options.
+  var REMINDERS_ON = !(options.enable_reminders === false || options.enable_reminders === 'false');
+  var SUBMIT_WINDOW_DAYS = intOption('submission_window_days', 5, 0, 31);
+  var REMINDER_EVENT = 'x_1995110_shift_0.timesheet_reminder';
 
   var USER_ID = gs.getUserID();
 
@@ -53,12 +101,7 @@
   // applies the identical entitlement rules the employee was held to, and the
   // two screens disagreeing about whether CO exists would be worse than either
   // setting on its own.
-  var CO_ENABLED = (options.enable_co_entitlement === undefined ||
-                    options.enable_co_entitlement === '' ||
-                    options.enable_co_entitlement === null)
-                   ? true
-                   : (options.enable_co_entitlement === true ||
-                      options.enable_co_entitlement === 'true');
+  var CO_ENABLED = ShiftPayFeatures.coEnabled(options.enable_co_entitlement);
 
   // Whether this manager may see money at all. Enforced server-side: when off,
   // amounts are never put on `data`, rather than merely hidden by the template.
@@ -69,7 +112,19 @@
                  : (options.show_pay_amounts === true ||
                     options.show_pay_amounts === 'true');
 
+  // Export is a client-side feature, so the server only says whether to offer it.
+  // Anything but an explicit false/'false' leaves it on.
+  data.remindersEnabled = REMINDERS_ON;
+  data.exportEnabled =!(options.enable_export === false || options.enable_export === 'false');
+
   data.showPay = SHOW_PAY;
+  data.pageSizes = PAGE_SIZES;
+  data.commentMax = COMMENT_MAX;
+  data.rejectionReasons = REJECTION_REASONS;
+  // The signed-in manager's own id: the client keys their saved view on it, so two
+  // managers sharing a browser never inherit each other's filters.
+  data.userId = USER_ID;
+  data.defaultPageSize = PAGE_SIZE;
 
   // ── Which month are we showing ───────────────────────────────────────────
   var now = new GlideDateTime();
@@ -78,6 +133,16 @@
   data.month = (input && input.month != null) ? parseInt(input.month, 10)
                                               : parseInt(now.getMonthLocalTime(), 10) - 1;
   data.monthLabel = monthLabel(data.year, data.month);
+
+  // Generate last 6 months for tabs
+  data.months = [];
+  var tempY = data.year;
+  var tempM = data.month;
+  for (var i = 0; i < 6; i++) {
+    data.months.push({ year: tempY, month: tempM, label: monthLabel(tempY, tempM) });
+    tempM--;
+    if (tempM < 0) { tempM = 11; tempY--; }
+  }
 
   // ── Who reports to me ────────────────────────────────────────────────────
   // Built before any action runs: it is both the queue's row set and the
@@ -111,6 +176,7 @@
   data.actionError = '';
   data.detail  = null;   // populated only by the loadDetail action
   data.history = null;   // populated only by the loadHistory action
+  data.historyMeta = null;   // {total, offset, pageSize, hasMore} for that page
   if (input && input.action) handleAction(input);
 
   // ── Build the queue ──────────────────────────────────────────────────────
@@ -128,7 +194,7 @@
     if (action === 'loadHistory') {
       // Fetched on demand rather than on every load: it is a whole-history
       // query and most visits to this screen never open the tab.
-      data.history = readHistory();
+      data.history = readHistory(inp);
       return;
     }
 
@@ -148,8 +214,9 @@
     else if (action === 'reject') {
       // A reason is the entire point of a rejection — the employee has to know
       // what to fix. Enforced here, not only in the dialog.
-      if (!trim(inp.comment)) {
-        fail('A reason is required to reject a timesheet.');
+      var rReasonErr = reasonError(inp.comment);
+      if (rReasonErr) {
+        fail(rReasonErr);
         return;
       }
       var rErr = actionOne(inp.userId, data.year, data.month, 'rejected', trim(inp.comment));
@@ -160,8 +227,9 @@
       var isReject = action === 'bulkReject';
       var bComment = trim(inp.comment);
       // One comment, applied to every rejected timesheet — FR-M7.
-      if (isReject && !bComment) {
-        fail('A reason is required to reject a timesheet.');
+      var bReasonErr = isReject ? reasonError(inp.comment) : '';
+      if (bReasonErr) {
+        fail(bReasonErr);
         return;
       }
       var ids = inp.userIds || [];
@@ -170,6 +238,21 @@
         return;
       }
       actionMany(ids, data.year, data.month, isReject ? 'rejected' : 'approved', bComment);
+    }
+
+    else if (action === 'sendReminder') {
+      var remErr = remindOne(inp.userId, data.year, data.month);
+      if (remErr) fail(remErr);
+      else gs.addInfoMessage('Reminder sent for ' + data.monthLabel + '.');
+    }
+
+    else if (action === 'bulkReminder') {
+      var remIds = inp.userIds || [];
+      if (!remIds.length) {
+        fail('Nothing selected.');
+        return;
+      }
+      remindMany(remIds, data.year, data.month);
     }
 
     else if (action === 'correctDay') {
@@ -370,6 +453,61 @@
     return done;
   }
 
+  /**
+   * Remind one reportee that a month is still outstanding. Like actionOne it
+   * RETURNS its refusal rather than raising it, so the bulk path can fold many
+   * into one line. Every guard is server-side: the button being hidden or
+   * disabled in the template protects nothing.
+   *
+   *  - reportee only (a refusal that does not say whether the user exists)
+   *  - the month must really be outstanding: a submitted or approved timesheet
+   *    needs no nudge, and re-checking here defeats a stale screen
+   *  - one reminder per person per month per day
+   */
+  function remindOne(userId, y, m) {
+    if (!REMINDERS_ON) return 'Reminders are switched off.';
+    if (!isReportee(userId)) return nonReporteeRefusal(userId);
+
+    var ts = readTimesheets(userId, y, m)[userId];
+    if (ts && ts.status !== 'rejected') {
+      return 'That timesheet is already ' + ts.status + ', so there is nothing to remind.';
+    }
+
+    var prior = readReminders(userId, y, m)[userId];
+    if (prior && prior.raw.substring(0, 10) === todayKey()) {
+      return 'They were already reminded today (' + prior.display + ').';
+    }
+
+    var log = new GlideRecord(TABLE_REMIND);
+    log.initialize();
+    log.setValue('user',    userId);
+    log.setValue('period',  periodOf(y, m));
+    log.setValue('sent_by', USER_ID);
+    log.setValue('sent_on', new GlideDateTime());
+    log.insert();
+
+    // The platform's notification does the sending; parm1 is the month label.
+    var target = new GlideRecord('sys_user');
+    if (target.get(userId)) gs.eventQueue(REMINDER_EVENT, target, monthLabel(y, m), USER_ID);
+    return '';
+  }
+
+  /** Remind many; one summary line, never one message per person. */
+  function remindMany(userIds, y, m) {
+    var done = 0, refusals = [];
+    for (var i = 0; i < userIds.length; i++) {
+      var err = remindOne(userIds[i], y, m);
+      if (!err) { done++; continue; }
+      if (refusals.indexOf(err) === -1) refusals.push(err);
+    }
+    if (done) {
+      gs.addInfoMessage('Reminder sent to ' + done + (userIds.length > done ? ' of ' + userIds.length : '') +
+        ' reportee' + (done === 1 ? '' : 's') + ' for ' + data.monthLabel + '.');
+    }
+    if (refusals.length) fail((userIds.length - done) + ' not reminded — ' + refusals.join(' '));
+    return done;
+  }
+
   /** Is this user one of my direct reportees? The pure predicate, no side effects. */
   function isReportee(userId) {
     return !!(userId && reporteeMap[userId]);
@@ -528,6 +666,10 @@
     var timesheets = readTimesheets(idList, y, m);
     var summaries  = readSummaries(idList, y, m);
     var coverage   = readCoverage(idList, y, m);
+    var corrected  = readCorrectionCounts(idList, y, m);
+    var reminders  = REMINDERS_ON ? readReminders(idList, y, m) : {};
+    var overdue    = overdueDays(y, m);
+    var today      = todayKey();
 
     for (var r = 0; r < reportees.length; r++) {
       var rep = reportees[r];
@@ -544,16 +686,28 @@
         status:         status,
         statusLabel:    statusLabel(status),
         submittedOn:    ts ? ts.submittedOn : '',
+        submittedRaw:   ts ? ts.submittedRaw : '',
         approver:       ts ? ts.approver : '',
         actionedOn:     ts ? ts.actionedOn : '',
         managerComment: ts ? ts.managerComment : '',
         mix:            sum.mix,
         totalShifts:    sum.totalShifts,
         weekdaysLogged: cov.weekdaysLogged,
+        correctionCount: corrected[rep.userId] || 0,
         // Only a submitted timesheet is actionable — BR-M1.
         canAction:      status === 'submitted'
       };
       if (SHOW_PAY) row.totalAmounts = moneyList(sum.money);
+
+      // Late = nothing with the manager to decide: never submitted, or rejected
+      // and back with the employee. Those are the people a reminder is for.
+      row.canRemind = REMINDERS_ON && (status === '' || status === 'rejected');
+      if (row.canRemind) {
+        var rem = reminders[rep.userId] || null;
+        row.daysOverdue    = overdue;
+        row.lastReminder   = rem ? rem.display : '';
+        row.remindedToday  = !!(rem && rem.raw.substring(0, 10) === today);
+      }
       out.rows.push(row);
 
       out.counts.all++;
@@ -596,6 +750,9 @@
         // presence used to mean "submitted", so that is what they become.
         status:         gr.getValue('status') || 'submitted',
         submittedOn:    gr.getDisplayValue('u_submitted_on') || '',
+        // Stored GMT 'YYYY-MM-DD hh:mm:ss': the display value follows the user's
+        // date format and does not sort, this does. Used only to order the queue.
+        submittedRaw:   gr.getValue('u_submitted_on') || '',
         approver:       gr.getDisplayValue('approver') || '',
         actionedOn:     gr.getDisplayValue('actioned_on') || '',
         managerComment: gr.getValue('manager_comment') || ''
@@ -673,6 +830,153 @@
     return map;
   }
 
+  /** How many manager corrections touch each reportee's month, one grouped read. */
+  function readCorrectionCounts(idList, y, m) {
+    var map = {};
+    var from = y + '-' + pad(m + 1) + '-01';
+    var to   = y + '-' + pad(m + 1) + '-' + pad(daysInMonth(y, m));
+    var gr = new GlideRecord(TABLE_AUDIT);
+    gr.addQuery('user', 'IN', idList);
+    gr.addQuery('date', '>=', from);
+    gr.addQuery('date', '<=', to);
+    gr.query();
+    while (gr.next()) {
+      var uid = gr.getValue('user');
+      map[uid] = (map[uid] || 0) + 1;
+    }
+    return map;
+  }
+
+  // ───── Review flags (advisory) ────────────────────────────────────────────
+  // Things a manager would otherwise have to spot by eye, each with the evidence
+  // that raised it. They are information only: nothing here is read by approve,
+  // reject or any other write, and a flagged month can be approved as it stands.
+  //
+  // What counts as on-call, and as a day off, comes from the catalogue columns
+  // (allow_weekday / allow_weekend_holiday / day_category), never from a name.
+
+  /** "Fri 14" for a YYYY-MM-DD key. */
+  function dayLabel(key) {
+    var DOW_SHORT = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    var d = new Date(Date.UTC(parseInt(key.substring(0, 4), 10),
+                              parseInt(key.substring(5, 7), 10) - 1,
+                              parseInt(key.substring(8, 10), 10)));
+    return DOW_SHORT[d.getUTCDay()] + ' ' + parseInt(key.substring(8, 10), 10);
+  }
+
+  function shortDate(key) {
+    var MONTH_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    return parseInt(key.substring(8, 10), 10) + ' ' + MONTH_SHORT[parseInt(key.substring(5, 7), 10) - 1];
+  }
+
+  function dayAfter(key) {
+    var d = new Date(Date.UTC(parseInt(key.substring(0, 4), 10),
+                              parseInt(key.substring(5, 7), 10) - 1,
+                              parseInt(key.substring(8, 10), 10) + 1));
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+
+  // Allowed at weekends/holidays but not on weekdays: that is what makes a shift on-call.
+  function isOnCall(cat) { return !!cat && cat.allow_weekend_holiday && !cat.allow_weekday; }
+
+  // A shift of a type that has since been removed is not known to be a day off,
+  // so it counts as worked rather than quietly breaking a run.
+  function isWorked(cat) { return !cat || cat.day_category !== 'off'; }
+
+  function onCallFlag(keys, days) {
+    var hits = [];
+    for (var i = 0; i < keys.length; i++) {
+      if (isOnCall(catalogById[days[keys[i]].shiftId])) hits.push(keys[i]);
+    }
+    if (hits.length < FLAG_ONCALL_DAYS) return null;
+    var shown = [];
+    for (var j = 0; j < hits.length && j < 8; j++) shown.push(parseInt(hits[j].substring(8, 10), 10));
+    return {
+      kind: 'oncall',
+      title: 'Many on-call days',
+      evidence: hits.length + ' on-call days this month (' + shown.join(', ') +
+                (hits.length > 8 ? ', …' : '') + '). Flagged at ' + FLAG_ONCALL_DAYS + ' or more.'
+    };
+  }
+
+  // The longest unbroken stretch of worked calendar days inside the month. It does
+  // not look across the month boundary: the detail only holds this month's days.
+  function longRunFlag(keys, days) {
+    var best = 0, bestStart = '', bestEnd = '';
+    var len = 0, start = '', prev = '';
+    for (var i = 0; i < keys.length; i++) {
+      var key = keys[i];
+      if (!isWorked(catalogById[days[key].shiftId])) { prev = ''; len = 0; continue; }
+      if (prev && dayAfter(prev) === key) len++;
+      else { len = 1; start = key; }
+      prev = key;
+      if (len > best) { best = len; bestStart = start; bestEnd = key; }
+    }
+    if (best < FLAG_MAX_RUN_DAYS) return null;
+    return {
+      kind: 'run',
+      title: 'Long run without a day off',
+      evidence: best + ' days in a row, ' + shortDate(bestStart) + ' to ' + shortDate(bestEnd) +
+                '. Flagged at ' + FLAG_MAX_RUN_DAYS + ' or more, counted within this month.'
+    };
+  }
+
+  // Cost against the trailing average, by ShiftPayVariance: the same comparison
+  // the payroll variance report makes, on the same snapshotted month rows, with
+  // week rows left out and currencies never added. Pay is withheld from the
+  // browser when show_pay_amounts is off, so this flag does not exist then.
+  function costFlag(userId, y, m) {
+    var curIdx = y * 12 + m;
+    var rows = [];
+    var gr = new GlideRecord(TABLE_SUM);
+    gr.addQuery('u_user', userId);
+    gr.addQuery('u_period_type', 'month');
+    gr.addQuery('u_year', '>=', y - 1);
+    gr.query();
+    while (gr.next()) {
+      var ry = parseInt(gr.getValue('u_year'), 10);
+      var rm = parseInt(gr.getValue('u_month'), 10);          // stored 1-indexed
+      var idx = ry * 12 + (rm - 1);
+      if (idx > curIdx) continue;                              // nothing after the month under review
+      rows.push({ userId: userId, periodType: 'month', year: ry, month: rm,
+                  currency: gr.getValue('u_currency') || '',
+                  amount: parseFloat(gr.getValue('u_amount')) || 0 });
+    }
+    var result = new ShiftPayVariance({
+      baselineMonths: FLAG_BASELINE_MONTHS,
+      threshold:      FLAG_COST_PCT / 100
+    }).compute(rows);
+
+    var parts = [];
+    for (var i = 0; i < result.rows.length; i++) {
+      var r = result.rows[i];
+      if (r.year !== y || r.month !== m + 1 || r.status !== 'increase') continue;
+      parts.push((r.currency ? r.currency + ' ' : '') + Math.round(r.current) + ' against an average of ' +
+                 (r.currency ? r.currency + ' ' : '') + Math.round(r.baseline) +
+                 (r.variancePct === null ? '' : ' (+' + Math.round(r.variancePct * 100) + '%)') +
+                 ' over the ' + r.baselineMonths + ' prior month' + (r.baselineMonths === 1 ? '' : 's'));
+    }
+    if (!parts.length) return null;
+    return {
+      kind: 'cost',
+      title: 'Cost well above the usual',
+      evidence: parts.join('; ') + '. Flagged at +' + FLAG_COST_PCT + '% or more.'
+    };
+  }
+
+  function reviewFlags(userId, y, m, detail) {
+    var days = detail.days || {};
+    var keys = Object.keys(days).sort();
+    var flags = [];
+    var cost = SHOW_PAY ? costFlag(userId, y, m) : null;
+    var oc   = onCallFlag(keys, days);
+    var run  = longRunFlag(keys, days);
+    if (cost) flags.push(cost);
+    if (oc)   flags.push(oc);
+    if (run)  flags.push(run);
+    return flags;
+  }
+
   /**
    * Everything behind the Review button for one reportee-month.
    *
@@ -714,6 +1018,7 @@
       ledger:   [],
       weeks:    [],
       changes:  [],
+      corrected: {},
       // What this employee could legally log on each day of the month — the
       // reportee's own entitlement windows, not the manager's. The correction
       // dropdown filters on this; the server re-checks it on the write.
@@ -790,8 +1095,10 @@
     while (au.next()) {
       var pv = catalogById[au.getValue('previous_shift')] || {};
       var nv = catalogById[au.getValue('new_shift')]      || {};
-      detail.changes.push({
-        date:      au.getValue('date'),
+      var cd = au.getValue('date');
+      var change = {
+        date:      cd,
+        label:     dayLabel(cd),
         fromName:  pv.name || '(empty)',
         fromColor: pv.color_hex || '',
         toName:    nv.name || '(cleared)',
@@ -799,8 +1106,14 @@
         reason:    au.getValue('reason') || '',
         changedBy: au.getDisplayValue('changed_by') || '',
         changedOn: au.getDisplayValue('changed_on') || ''
-      });
+      };
+      detail.changes.push(change);
+      // changes run newest first, so the first one seen for a day is its latest
+      if (!detail.corrected[cd]) detail.corrected[cd] = change;
     }
+
+    // Advisory only: computed for display and read by nothing that writes.
+    detail.flags = reviewFlags(userId, y, m, detail);
 
     return detail;
   }
@@ -814,6 +1127,11 @@
    * means it needs no reportee gate: the query cannot return anyone else's
    * decisions.
    *
+   * One page of HISTORY_LIMIT rows starting at input.offset, with the true
+   * match count in data.historyMeta so the screen can say "Showing 100 of 240"
+   * instead of silently dropping the older ones. Optional input.from / input.to
+   * ('YYYY-MM', on the timesheet's month) and input.decision narrow the set.
+   *
    * HONEST LIMITATION, inherited from keeping approval state on the timesheet
    * row: `submitMonth` clears approver/actioned_on/manager_comment when an
    * employee resubmits after a rejection. So a rejection that has since been
@@ -821,20 +1139,37 @@
    * stand, not every decision ever taken. Retaining superseded rounds needs a
    * separate history table, which was explicitly traded away.
    */
-  function readHistory() {
+  function readHistory(inp) {
     var rows = [];
+    inp = inp || {};
+
+    // Filters are requests, validated here. `approver = me` below is never
+    // relaxed by any of them, so a crafted payload still cannot see another
+    // manager's decisions. The month range is on the timesheet's month, not on
+    // when it was decided, and is applied in the loop because u_year and
+    // u_month are separate columns with no single comparable value to query.
+    var from = ymIndex(inp.from), to = ymIndex(inp.to);
+    if (from !== null && to !== null && from > to) { var swap = from; from = to; to = swap; }
+    var decision = (inp.decision === 'approved' || inp.decision === 'rejected') ? inp.decision : '';
+    var offset = Math.max(0, parseInt(inp.offset, 10) || 0);
+
     var gr = new GlideRecord(TABLE_LOCK);
     gr.addQuery('approver', USER_ID);
-    gr.addQuery('status', 'IN', 'approved,rejected');
+    gr.addQuery('status', 'IN', decision || 'approved,rejected');
     gr.orderByDesc('actioned_on');
-    gr.setLimit(HISTORY_LIMIT);
     gr.query();
 
+    // Walk every match so the total is honest, but build only one page of rows.
+    var total = 0;
     var userIds = {};
     while (gr.next()) {
       var uid = gr.getValue('u_user');
       var y   = parseInt(gr.getValue('u_year'), 10);
       var m   = parseInt(gr.getValue('u_month'), 10) - 1;   // stored 1-indexed
+      var ym  = y * 12 + m;
+      if ((from !== null && ym < from) || (to !== null && ym > to)) continue;
+      total++;
+      if (total <= offset || rows.length >= HISTORY_LIMIT) continue;
       userIds[uid] = true;
       rows.push({
         userId:         uid,
@@ -848,6 +1183,12 @@
         managerComment: gr.getValue('manager_comment') || ''
       });
     }
+    data.historyMeta = {
+      total:    total,
+      offset:   offset,
+      pageSize: HISTORY_LIMIT,
+      hasMore:  offset + rows.length < total
+    };
     if (!rows.length) return rows;
 
     var people  = readPeople(userIds);
@@ -924,6 +1265,49 @@
 
   function periodKey(userId, y, m) { return userId + '|' + y + '|' + m; }
 
+  // ── Reminders ────────────────────────────────────────────────────────────
+
+  /** 'YYYY-MM' (1-indexed month). A string, so the 0/1-index trap cannot bite the log. */
+  function periodOf(y, m) { return y + '-' + pad(m + 1); }
+
+  /** Today as 'YYYY-MM-DD' in the platform's stored (GMT) time. */
+  function todayKey() { return new GlideDateTime().toString().substring(0, 10); }
+
+  /**
+   * Whole days past the submission deadline (month end + the window), never
+   * negative: a month still inside its window, or not yet over, is 0 days late.
+   */
+  function overdueDays(y, m) {
+    var t = todayKey().split('-');
+    var todayMs = Date.UTC(parseInt(t[0], 10), parseInt(t[1], 10) - 1, parseInt(t[2], 10));
+    var deadlineMs = Date.UTC(y, m, daysInMonth(y, m)) + SUBMIT_WINDOW_DAYS * 86400000;
+    return Math.max(0, Math.floor((todayMs - deadlineMs) / 86400000));
+  }
+
+  /** Latest reminder per user for the month, one query for the team. */
+  function readReminders(idList, y, m) {
+    var map = {};
+    var gr = new GlideRecord(TABLE_REMIND);
+    gr.addQuery('user', 'IN', idList);
+    gr.addQuery('period', periodOf(y, m));
+    gr.orderByDesc('sent_on');
+    gr.query();
+    while (gr.next()) {
+      var uid = gr.getValue('user');
+      if (map[uid]) continue;   // newest first, so the first seen is the latest
+      map[uid] = { raw: gr.getValue('sent_on') || '', display: gr.getDisplayValue('sent_on') || '' };
+    }
+    return map;
+  }
+
+  /** 'YYYY-MM' (1-indexed, as people write it) to a comparable month number, or null. */
+  function ymIndex(v) {
+    var p = ('' + (v === undefined || v === null ? '' : v)).split('-');
+    if (p.length !== 2) return null;
+    var y = parseInt(p[0], 10), mo = parseInt(p[1], 10);
+    return (y >= 2000 && y <= 2100 && mo >= 1 && mo <= 12) ? y * 12 + (mo - 1) : null;
+  }
+
   function byCatalogueOrder(a, b) {
     var an = (a.name || '').toLowerCase();
     var bn = (b.name || '').toLowerCase();
@@ -987,6 +1371,20 @@
     var names = ['January', 'February', 'March', 'April', 'May', 'June',
                  'July', 'August', 'September', 'October', 'November', 'December'];
     return names[m] + ' ' + y;
+  }
+
+  /**
+   * Why a rejection reason is not acceptable, or '' when it is. Blank and
+   * whitespace-only are refused, and so is anything past the column's length,
+   * which the platform would otherwise truncate without a word.
+   */
+  function reasonError(raw) {
+    var t = trim(raw);
+    if (!t) return 'A reason is required to reject a timesheet.';
+    if (t.length > COMMENT_MAX) {
+      return 'The reason is too long (' + t.length + ' of ' + COMMENT_MAX + ' characters).';
+    }
+    return '';
   }
 
   function trim(s) {

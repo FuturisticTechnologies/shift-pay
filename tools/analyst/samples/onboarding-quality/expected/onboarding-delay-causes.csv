@@ -1,0 +1,5 @@
+field,delayed_workers,total_days_delayed,average_days,with_data_problem
+bank_account,2,15,7.50,2
+tax_code,2,10,5.00,2
+pay_rate,1,4,4.00,1
+sort_code,1,2,2.00,0

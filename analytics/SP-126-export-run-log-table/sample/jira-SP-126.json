@@ -1,0 +1,14 @@
+{
+  "key": "SP-126",
+  "summary": "Export run log table",
+  "type": "Task",
+  "status": "To Do",
+  "priority": "High",
+  "labels": ["backlog", "role-admin"],
+  "parent": {"key": "SP-108", "summary": "Payroll and HR export", "status": "To Do"},
+  "assignee": "Maram Divyamadhuri",
+  "description": "FR-X6, FR-X8 and section 12: record target month, timesheet count, total value, attached record, status, and which timesheets were left out unapproved. This needs a new table, created without the u_ prefix on its columns.",
+  "development": {"branches": [], "pull_requests": []},
+  "comments": 0,
+  "snapshot_note": "Recorded from Jira on 2026-12-04. No comments and no development link at that date. The ticket's branch, feature/SP-126-Export-run-log-table, is checked out locally."
+}

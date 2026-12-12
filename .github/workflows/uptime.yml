@@ -1,0 +1,49 @@
+name: uptime
+
+# Synthetic check of the portal pages as the test user, every five minutes. Two
+# failed checks in a row fail the run and notify the team (see tools/uptime/README.md).
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One check at a time. A slow run queues rather than running alongside the next one.
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: portal pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check portal pages
+        env:
+          SHIFTPAY_BASE_URL: ${{ vars.SHIFTPAY_BASE_URL }}
+          SHIFTPAY_PAGES: ${{ vars.SHIFTPAY_UPTIME_PAGES }}
+          SHIFTPAY_SESSION_COOKIE: ${{ secrets.SHIFTPAY_UPTIME_COOKIE }}
+          NOTIFY_WEBHOOK_URL: ${{ secrets.NOTIFY_WEBHOOK_URL }}
+        run: node tools/uptime/synthetic-check.mjs
+
+      - name: Raise a P2 incident for the failed portal checks
+        if: failure()
+        env:
+          SHIFTPAY_BASE_URL: ${{ vars.SHIFTPAY_BASE_URL }}
+          SHIFTPAY_USER: ${{ secrets.SHIFTPAY_INCIDENT_USER }}
+          SHIFTPAY_PASSWORD: ${{ secrets.SHIFTPAY_INCIDENT_PASSWORD }}
+          ALERT_KIND: portal_down
+          ALERT_SOURCE: portal-pages
+          ALERT_MESSAGE: Two failed portal checks in a row. The run log shows which page failed and why.
+          RUN_LOG_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node tools/incidents/raise-incident.mjs

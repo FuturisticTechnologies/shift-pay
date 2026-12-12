@@ -1,0 +1,37 @@
+name: demo-reset
+
+# Nightly reset of the ShiftPay demo instance to its baseline. The job refuses to run
+# unless the instance is marked as a demo and its host is SHIFTPAY_DEMO_HOST.
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One reset at a time, and a manual run waits for a nightly one rather than racing it.
+concurrency:
+  group: demo-reset
+  cancel-in-progress: false
+
+jobs:
+  reset:
+    name: reset demo to baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SHIFTPAY_BASE_URL: ${{ vars.SHIFTPAY_DEMO_BASE_URL }}
+      SHIFTPAY_DEMO_HOST: ${{ vars.SHIFTPAY_DEMO_HOST }}
+      SHIFTPAY_USER: ${{ secrets.SHIFTPAY_DEMO_USER }}
+      SHIFTPAY_PASSWORD: ${{ secrets.SHIFTPAY_DEMO_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Reset the demo instance to baseline
+        run: node tools/demo/reset-demo.mjs

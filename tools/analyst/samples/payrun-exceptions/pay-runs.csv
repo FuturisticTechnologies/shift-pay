@@ -1,0 +1,9 @@
+run_id,worker_id,paid_hours
+R1,W01,40
+R1,W02,0
+R1,W03,0
+R1,W04,52
+R1,W05,32
+R1,W07,8
+R2,W01,40
+R2,W02,0

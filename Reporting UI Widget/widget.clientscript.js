@@ -105,19 +105,43 @@ api.controller = function ($scope, $element, $timeout) {
 
   c.setTab = function (key) {
     if (c.tab === key) return;
+    c.exportOpen = false;
     c.tab = key;
     draw();
   };
 
   c.setScope = function (key) {
     if (key === c.data.scope) return;
-    reload({ scope: key });
+    // A new scope starts from everyone in it, so any single-person focus is dropped.
+    reload({ scope: key, person: '' });
   };
 
   c.setSpan = function (months) {
     if (months === c.data.trendMonths) return;
     reload({ months: months });
   };
+
+  // ───── Drill-through ──────────────────────────────────────────────────────
+  // Links are plain URLs to the approvals page; that page checks the reporting
+  // line again on arrival, so a hand-edited link gets a refusal, not a record.
+  // `month` here is 0-indexed like everywhere in the client; the URL is 1-indexed.
+
+  /** Approvals page for one person's month, or for a whole month when no person. */
+  c.reviewUrl = function (userId, year, month) {
+    if (!c.data.managerPage) return '';
+    var url = '?id=' + encodeURIComponent(c.data.managerPage) +
+              '&month=' + year + '-' + (month < 9 ? '0' : '') + (month + 1);
+    return userId ? url + '&review=' + encodeURIComponent(userId) : url;
+  };
+
+  /** A heatmap cell: show every tab for that person and month. */
+  c.focusCell = function (person, monthRow) {
+    if (c.loading || !person || !monthRow) return;
+    c.tab = 'trend';
+    reload({ person: person.userId, year: monthRow.year, month: monthRow.month });
+  };
+
+  c.clearFocus = function () { reload({ person: '' }); };
 
   c.prevMonth = function () { stepMonth(-1); };
   c.nextMonth = function () { stepMonth(1); };
@@ -232,6 +256,169 @@ api.controller = function ($scope, $element, $timeout) {
   };
 
 
+  // ───── Export ─────────────────────────────────────────────────────────────
+  // The CSV is the paired table, row for row, built from `c.data` — the same
+  // object the template renders — so what is exported is what is shown, for the
+  // scope, span and month on screen. Nothing is re-queried: the scope was
+  // resolved server-side and `data` already holds only what this user may see.
+
+  /** One CSV cell. Quotes when needed and defuses spreadsheet formulas. */
+  function csvCell(v) {
+    var s = (v === null || v === undefined) ? '' : String(v);
+    if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  /**
+   * Append money columns to a table: one per currency, never one mixed column.
+   * `lists[i]` is row i's [{currency, amount}]. Does nothing when pay is hidden,
+   * so a withheld amount has no column to sit in even if it were present.
+   */
+  function addMoney(head, rows, lists) {
+    if (!c.data.showPay) return;
+    var cur = [], seen = {}, i, j;
+    for (i = 0; i < lists.length; i++) {
+      var l = lists[i] || [];
+      for (j = 0; j < l.length; j++) {
+        var k = l[j].currency || '';
+        if (!seen[k]) { seen[k] = true; cur.push(k); }
+      }
+    }
+    cur.forEach(function (k) { head.push('Cost (' + (k || 'no currency') + ')'); });
+    rows.forEach(function (row, idx) {
+      cur.forEach(function (k) {
+        var hit = (lists[idx] || []).filter(function (a) { return (a.currency || '') === k; })[0];
+        row.push(hit ? Math.round(Number(hit.amount) || 0) : '');
+      });
+    });
+  }
+
+  /** The tables behind one report, as [{head, rows}]. Mirrors the template. */
+  c.exportTables = function (tab) {
+    var d = c.data, head, rows, lists;
+
+    if (tab === 'trend') {
+      head = ['Month', 'Shifts', 'On-call']; if (d.showTeam) head.push('People');
+      rows = []; lists = [];
+      (d.trend || []).forEach(function (t) {
+        var r = [t.label, t.shifts, t.onCall]; if (d.showTeam) r.push(t.people);
+        rows.push(r); lists.push(t.amounts);
+      });
+      addMoney(head, rows, lists);
+      return [{ head: head, rows: rows }];
+    }
+    if (tab === 'mix') {
+      head = ['Shift type', 'Description', 'Shifts', 'Share %'];
+      rows = []; lists = [];
+      (d.mix || []).forEach(function (m) {
+        rows.push([m.name, m.description || '', m.count, c.share(m.count)]); lists.push(m.amounts);
+      });
+      addMoney(head, rows, lists);
+      return [{ head: head, rows: rows }];
+    }
+    if (tab === 'team') {
+      head = ['Person', 'Employee ID', 'Shifts', 'On-call', 'On-call share %'];
+      rows = []; lists = [];
+      (d.team || []).forEach(function (p) {
+        rows.push([p.name, p.employeeId || '', p.shifts, p.onCall, c.onCallShare(p)]); lists.push(p.amounts);
+      });
+      addMoney(head, rows, lists);
+      return [{ head: head, rows: rows }];
+    }
+    if (tab === 'activity') {
+      var a = d.activity || { months: [], rows: [] };
+      head = ['Person'].concat(a.months.map(function (m) { return m.label; }), ['Total', 'On-call']);
+      rows = a.rows.map(function (p) {
+        return [p.name].concat(p.heat.map(function (h) { return h.v; }), [p.total, p.onCall]);
+      });
+      return [{ head: head, rows: rows }];
+    }
+    if (tab === 'timeliness') {
+      head = ['Month', 'Days to submit', 'Days to decide', 'Submitted', 'Approved', 'Rejected'];
+      // A lag with nothing measured stays blank, never 0: a month nobody
+      // submitted did not have a zero-day turnaround.
+      rows = ((d.approval && d.approval.months) || []).map(function (m) {
+        return [m.label, m.submitLag, m.decisionLag, m.submitted, m.approved, m.rejected];
+      });
+      return [{ head: head, rows: rows }];
+    }
+    if (tab === 'co' && d.co) {
+      var out = [{ head: ['Measure', 'Count'], rows: [
+        ['Earned', d.co.earned], ['Used', d.co.consumed], ['Open', d.co.open], ['Expired unused', d.co.expired]
+      ] }];
+      if ((d.co.soon || []).length) {
+        out.push({ head: ['Person', 'On-call worked', 'Take by', 'Days left'], rows: d.co.soon.map(function (e) {
+          return [e.name, e.ocDate, e.windowEnd || '', e.daysLeft];
+        }) });
+      }
+      return out;
+    }
+    return [];
+  };
+
+  c.exportCsv = function (tab) {
+    var parts = c.exportTables(tab).map(function (t) {
+      return [t.head].concat(t.rows).map(function (r) { return r.map(csvCell).join(','); }).join('\r\n');
+    });
+    return parts.join('\r\n\r\n');
+  };
+
+  c.exportName = function (ext) {
+    var span = c.tab === 'trend' || c.tab === 'activity' ? '-' + c.data.trendMonths + 'm' : '';
+    return 'shiftpay-' + c.tab + '-' + c.data.scope + '-' + c.data.year + '-' +
+           (c.data.month < 9 ? '0' : '') + (c.data.month + 1) + span + '.' + ext;
+  };
+
+  function saveBlob(blob, name) {
+    if (window.navigator.msSaveBlob) { window.navigator.msSaveBlob(blob, name); return; }
+    var url = window.URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { window.URL.revokeObjectURL(url); }, 1000);
+  }
+
+  c.downloadCsv = function () {
+    c.exportOpen = false;
+    if (!c.data.exportEnabled) return;
+    // BOM so Excel reads names as UTF-8
+    saveBlob(new Blob(['﻿' + c.exportCsv(c.tab)], { type: 'text/csv;charset=utf-8;' }), c.exportName('csv'));
+  };
+
+  // PNG is offered only where a chart is actually on screen: the tabs with a
+  // canvas, and only once Chart.js has drawn into it. With the CDN blocked
+  // charts[tab] never exists, so this is false and the menu offers CSV alone.
+  c.canPng = function () {
+    var ch = charts[c.tab];
+    return !!(c.data.exportEnabled && ch && ch.canvas && ch.canvas.toDataURL);
+  };
+
+  c.downloadPng = function () {
+    c.exportOpen = false;
+    if (!c.canPng()) return;
+    var src = charts[c.tab].canvas;
+    // Chart.js canvases are transparent; paste onto white so the image is
+    // readable in a deck with a dark theme.
+    var flat = document.createElement('canvas');
+    flat.width = src.width;
+    flat.height = src.height;
+    var g = flat.getContext('2d');
+    g.fillStyle = '#FFFFFF';
+    g.fillRect(0, 0, flat.width, flat.height);
+    g.drawImage(src, 0, 0);
+    if (flat.toBlob) {
+      flat.toBlob(function (b) { if (b) saveBlob(b, c.exportName('png')); }, 'image/png');
+    }
+  };
+
+  c.exportOpen = false;
+  c.toggleExport = function () { c.exportOpen = !c.exportOpen; };
+  c.closeExport = function () { c.exportOpen = false; };
+
+
   // ───── Server round trips ─────────────────────────────────────────────────
 
   function stepMonth(delta) {
@@ -255,7 +442,8 @@ api.controller = function ($scope, $element, $timeout) {
       scope:  c.data.scope,
       year:   c.data.year,
       month:  c.data.month,
-      months: c.data.trendMonths
+      months: c.data.trendMonths,
+      person: c.data.focus ? c.data.focus.userId : ''
     };
     for (var k in changes) payload[k] = changes[k];
 
@@ -758,6 +946,14 @@ api.controller = function ($scope, $element, $timeout) {
     return n + 'd';
   };
 
+
+  // A click anywhere outside the Export menu closes it, and so does a tab change.
+  $element[0].addEventListener('click', function (e) {
+    if (!c.exportOpen) return;
+    var t = e.target;
+    if (t && t.closest && t.closest('.shift-rep__exportwrap')) return;
+    $scope.$evalAsync(function () { c.exportOpen = false; });
+  });
 
   // ───── Initial draw ───────────────────────────────────────────────────────
   c.visibleTabs = computeTabs();

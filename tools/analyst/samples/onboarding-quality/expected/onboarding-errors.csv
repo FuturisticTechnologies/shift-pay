@@ -1,0 +1,8 @@
+worker_id,onboarded_month,field,problem
+W02,2026-07,tax_code,MISSING
+W03,2026-07,bank_account,INVALID
+W05,2026-08,sort_code,INVALID
+W05,2026-08,pay_rate,INVALID
+W06,2026-08,tax_code,MISSING
+W07,2026-08,pay_rate,MISSING
+W09,2026-09,bank_account,MISSING

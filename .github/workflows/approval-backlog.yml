@@ -1,0 +1,23 @@
+name: approval-backlog
+
+# Daily check in the days before export. Prints the managers over the backlog threshold, read-only.
+
+on:
+  schedule:
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  monitor:
+    name: approval backlog
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test testing/unit/approval-backlog.test.mjs

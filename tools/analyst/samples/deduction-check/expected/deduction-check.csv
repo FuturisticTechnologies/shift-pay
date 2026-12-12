@@ -1,0 +1,8 @@
+worker_id,date,deduction_type,late_minutes,expected,applied,difference,status,cause
+W01,2026-09-07,late,3,0.00,0.60,0.60,UNEXPECTED_DEDUCTION,late within the grace period
+W01,2026-09-08,late,20,4.00,4.00,0.00,OK,
+W01,2026-09-09,unpaid_leave,,96.00,96.00,0.00,OK,
+W01,2026-09-10,late,15,3.00,0.00,-3.00,MISSING_DEDUCTION,
+W02,2026-09-07,late,10,2.50,2.50,0.00,OK,
+W02,2026-09-09,unpaid_leave,,120.00,240.00,120.00,AMOUNT_DIFFERS,deducted twice
+W02,2026-09-10,late,30,7.50,6.25,-1.25,AMOUNT_DIFFERS,"late basis ""excess"" used"

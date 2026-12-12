@@ -16,7 +16,7 @@ them, so a document cannot claim an expected result this file does not contain.
 | Instance | `dev227442.service-now.com` |
 | Portal | `/shiftpay` |
 | Baseline captured | 2026-08-20, direct from instance metadata (re-pointed from `dev307042` that day) |
-| Cases | 40 — **9 automated**, 31 pending |
+| Cases | 47 — **9 automated**, 38 pending |
 
 ---
 
@@ -119,8 +119,9 @@ that relative assertion with a fixed number.
 > **2026-07 is the demo month, and its mix is load-bearing.** Five reportees
 > submitted against one approved is what keeps `counts.all` (6) different from
 > `counts.submitted` (5). If every reportee were submitted the two would agree,
-> the TC-SP-009 tile would look correct, and that case would pass for the wrong
-> reason. Do not "tidy" July into a uniform state.
+> the TC-SP-009 tile would look correct whichever count it was bound to, and
+> that case could no longer catch the binding going wrong again. Do not "tidy"
+> July into a uniform state.
 
 ### Configuration
 
@@ -305,18 +306,20 @@ appearing proves the form posted, not that payroll's numbers moved.
 **Note**
 - The rate is asserted as the snapshot on the summary row, not as today's catalogue rate. A catalogue rate change after aggregation must not move an already-computed amount, and reading the live rate would hide it if it did.
 
-### TC-SP-004 — A refused write is painted on screen as though it succeeded
+### TC-SP-004 — A refused write is shown to the user, not painted as success
 
 | | |
 |---|---|
 | **Priority** | P1 |
 | **Type** | Negative |
-| **Component** | `c.saveCell` / `c.clearCell` / `c.bulkApply` vs the server's refusal paths |
+| **Component** | `c.saveCell` / `c.clearCell` / `c.bulkApply` / `c.copyPreviousMonth` / `c.submitMonth` vs the server's refusal paths |
 | **Evidence** | UI+record |
-| **Status** | AUTOMATED — expected to FAIL |
+| **Status** | AUTOMATED |
 
-The server refuses correctly. The screen then shows the opposite of what
-happened, and keeps showing it until the page is reloaded.
+Fixed by SP-164. This case was an expected failure; it is now an expected pass,
+and the change is deliberate, not a silently green run. The widget on the
+instance only changes when it is **redeployed** — until then a run against the
+instance still fails this case, correctly, with the old behaviour.
 
 **Precondition**
 - A `grants_co` shift on a Saturday and a `CO` consuming it on a weekday inside the window — the state TC-SP-003 builds. This case builds its own and tears it down.
@@ -329,22 +332,18 @@ happened, and keeps showing it until the page is reloaded.
 - Reload the page and screenshot the same cell again.
 
 **Expected**
-- The clear is refused, and the user is told so — *"Cannot clear — CO on … depends on this entry."* should appear in `.shift-popover__error`.
-- The Saturday cell keeps its chip.
+- The clear is refused, and the user is told so — *"Cannot clear — CO on … depends on this entry."* appears in `.shift-popover__error` and the popover stays open.
+- The Saturday cell keeps its chip, and the screen matches both the record and a reload.
 
 **Actual**
-- The record is correct: the submission row survives untouched and the entitlement is unchanged. The server did its job.
-- The screen is wrong: the popover closes, no error renders anywhere, and the cell goes **empty** — the client deleted the entry from its local map on the success path.
-- After a reload the chip is back, so two captures of the same day show opposite states.
+- With the fixed widget deployed: the refusal text is shown, the chip is unchanged, the record is untouched.
+- Before the fix (or against an instance not yet redeployed): the popover closed, no error rendered and the cell went empty while the record still held the shift.
 
-**Root cause**
-- `c.saveCell`, `c.clearCell` and `c.bulkApply` all branch on `r.data.error`. The server script never sets `data.error` — all six refusal paths use `gs.addErrorMessage()` instead. `r.data.error` is therefore always `undefined`, the client falls through to its success branch, and it optimistically mutates `c.entries`, closes the popover and repaints.
-
-**Scope of the defect**
-- Not just this refusal. Every server-side refusal in the calendar is invisible: month locked, CO dependency, CO unavailable, bulk-blocked shift type, and the incomplete-month submit refusal.
+**Root cause (historical)**
+- `c.saveCell`, `c.clearCell` and `c.bulkApply` branch on `r.data.error`; the server reported refusals only through `gs.addErrorMessage()`, so the client took its success branch and repainted.
 
 **Fix**
-- Mirror the Manager Approval widget, which gets this right: its `fail()` sets `data.actionError` *and* calls `gs.addErrorMessage`, and its template renders `.shift-mgr__error`. Have the calendar's refusal paths set `data.error` and keep the growl.
+- Every refusal path in the calendar server script now sets `data.error` (same wording as the growl, which is kept) and returns the current stored state without mutating anything. The client shows it in `c.saveError` (popover), `c.bulkError` (bulk bar), `c.copyError` (copy-last-month) and `c.submitError` (submit), and never repaints as success when `data.error` is set. A refused submit does not lock the calendar. The pattern is the Manager Approval widget's `fail()`.
 
 **Note**
 - Self-reversing: the server changed nothing, so teardown is simply clearing the CO and then the OC+CO.
@@ -358,6 +357,10 @@ happened, and keeps showing it until the page is reloaded.
 | **Component** | `u_comment`, `.shift-cell__dot` |
 | **Evidence** | UI+record |
 | **Status** | PENDING |
+
+**Expected**
+- A saved comment shows as a dot on the cell, and the cell's accessible name (`aria-label`) names the full date, the shift and *has comment*, so the dot is not the only signal.
+- Opening a day moves focus into the dialog (`role="dialog"`, `aria-modal`), Tab stays inside it, and closing it returns focus to the same cell.
 
 ### TC-SP-014 — Changing a day's shift updates rather than duplicating
 
@@ -384,6 +387,7 @@ happened, and keeps showing it until the page is reloaded.
 
 **Expected**
 - Weekends cannot be selected in bulk mode; *Select all weekdays* selects exactly the working days; applying writes one row per selected date and recomputes each affected week.
+- Shift-click and Shift+Arrow extend the selection over eligible days only; a weekday chip selects every eligible day on that weekday; *Unlogged only* and *Invert* never include an ineligible day; the live count matches the number of selected days.
 
 ### TC-SP-016 — Bulk edit refuses CO and compound-OC shifts
 
@@ -626,43 +630,39 @@ control is right.
 **Expected**
 - The rendered names equal `sys_user` where `manager = <me>` and `active = true` — no more, no fewer, and nobody who is not a reportee.
 - A reportee with no timesheet appears as *Not submitted* rather than being dropped from the queue.
-- Each row's status matches that reportee's `monthly_timesheet` row for the displayed month, and the **tab badges** reconcile against the same records.
+- Each row's status matches that reportee's `monthly_timesheet` row for the displayed month, and the **status filter's counts** reconcile against the same records.
 
 **Verify**
 - `cnit get sys_user -Query "manager=<me>^active=true" -Fields user_name,name`
 - `cnit get x_1995110_shift_0_monthly_timesheet -Query "u_year=<y>^u_month=<m+1>" -Fields u_user,status`
 
 **Note**
-- This case asserts the tab badges, not the stat strip. The strip's *Awaiting action* tile is TC-SP-009's subject and is known to be wrong; asserting it here would make two cases fail for one defect.
+- This case asserts the status filter's counts, not the stat strip. The strip's *Awaiting action* tile is TC-SP-009's subject; asserting it here would make one defect fail two cases.
 
-### TC-SP-009 — The "Awaiting action" count contradicts the queue beneath it
+### TC-SP-009 — The "Awaiting action" count agrees with the queue beneath it
 
 | | |
 |---|---|
 | **Priority** | P2 |
-| **Type** | Negative |
+| **Type** | Positive |
 | **Component** | `.shift-mgr__stat--lead` binding in `widget.template.html` |
 | **Evidence** | UI+record |
-| **Status** | AUTOMATED — expected to FAIL |
-| **⚠** | INTRODUCED DEFECT — deliberately present, see below |
+| **Status** | AUTOMATED |
 
 **Steps**
 - Open the manager queue on a month where the reportees' statuses differ.
-- Read the *Awaiting action* stat tile, the *Awaiting me* tab badge, and the rows.
+- Read the *Awaiting action* stat tile, the *Awaiting action* count in the status filter, and the rows.
 
 **Expected**
-- *Awaiting action* equals the number of reportees whose timesheet status is `submitted` for the displayed month — the same number the *Awaiting me* tab badge shows.
+- *Awaiting action* equals the number of reportees whose timesheet status is `submitted` for the displayed month — the same number the status filter shows beside *Awaiting action*, and the number of actionable rows in the table below.
+- The *Approved* and *Rejected* tiles equal the number of reportees with that status, and each matches its status-filter option.
 
-**Actual**
-- The tile shows the count of **all** reportees. On a month with three reportees and one submitted timesheet it reads **3** while the tab badge immediately above reads **1** and the table below shows one actionable row. One screenshot carries the whole finding: two parts of the same screen disagreeing, with the record settling which is right.
+**Fix status**
+- Was a defect: the tile was bound to `c.data.counts.all`, so it reported the size of the team rather than the size of the queue. Fixed in source by SP-57; SP-177 added the counts to the status filter and `testing/unit/manager-stat-tiles.test.mjs`, which pins the bindings offline.
+- An instance still running the widget from before SP-57 fails this case, correctly, until the Manager Approval widget is redeployed. Against a redeployed widget it is an expected **pass**.
 
-**⚠ Provenance**
-- This defect was **introduced deliberately**, and is committed to the repository and deployed to the instance, so that the pack demonstrates a failing manager-side case. The manager widget is otherwise correct: `selectedIds()` scopes to the visible rows, `toggleAll` and `allSelected` follow it, `actionOne` re-checks authorisation and state per row, and `fail()` sets `data.actionError` *and* raises the message — which is exactly what the calendar gets wrong in TC-SP-004.
-- It is **cosmetic by construction**. `data.counts` is display-only: nothing in `handleAction`, `actionOne`, `actionMany` or `correctDay` reads it, so the worst case is a wrong number on a tile. A more dramatic candidate — scoping `selectedIds()` to `c.data.rows` so bulk actions sweep in rows hidden by the filter — was rejected precisely because leaving it in place would let a manager approve someone they cannot see.
-- The template line carries a comment naming this case. **Do not "fix" it without updating this case**, or the pack goes green for no visible reason.
-
-**Fix**
-- Bind the tile to `c.data.counts.submitted`. One word.
+**Why it matters**
+- The manager's queue must reconcile at a glance. The stat strip must reflect the action items in the table below, not the total number of reportees in the team.
 
 ### TC-SP-007 — The review drill-in agrees with the records it summarises
 
@@ -923,11 +923,124 @@ holds — the snapshot, not today's catalogue rate.
 - `_deriveSemantics` keeps the **last** `consumes_co` row it sees, ordered by name. A second one would silently change which shift the CO rules apply to.
 - Since SP-118, `configError()` names both rows in the calendar banner. This case still asserts the data itself, because a banner only helps once somebody opens the calendar.
 
+### TC-SP-041 — At phone width the day editor is a bottom sheet and the summary folds away
+
+| | |
+|---|---|
+| **Priority** | P3 |
+| **Type** | Positive |
+| **Component** | `.shift-popover`, `.shift-summary__toggle`, `c.changeMonth` swipe, `(max-width: 760px)` |
+| **Evidence** | UI |
+| **Status** | PENDING |
+
+**Expected**
+- At a 375 x 667 viewport, opening a day shows the editor pinned to the bottom edge with a drag handle, and the Save button stays visible when the content is taller than the sheet.
+- Dragging the handle down more than 90px closes the sheet and returns focus to the cell.
+- The summary and last-month grid are collapsed behind a one-line "Summary" header (`aria-expanded="false"`) and open when it is tapped.
+- Every day cell is at least 44px wide and 44px tall; a horizontal swipe over the grid changes the month, a vertical scroll does not.
+- At 1280px none of this applies: the popover is anchored to its cell and the summary is always open.
+
+### TC-SP-042 — Month navigation: picker, Today, deep link and bounds
+
+| | |
+|---|---|
+| **Priority** | P3 |
+| **Type** | Boundary |
+| **Component** | `c.goToMonth`, `c.canStep`, `?month=YYYY-MM`, `earliest_month` / `latest_month` |
+| **Evidence** | UI |
+| **Status** | PENDING |
+
+**Expected**
+- The month picker jumps to any month inside the configured bounds and disables the months outside them; *Today* returns to the server's current month and is disabled when already there.
+- While a month is loading a skeleton grid shows and the arrows, picker and *Today* are disabled, so rapid clicks cannot interleave two responses.
+- Opening the page with `?month=2026-09` shows September 2026, and the URL follows every month change without adding browser history entries. A `?month` outside the bounds, or malformed, is ignored.
+- With both options blank navigation is unbounded.
+
+### TC-SP-043 — Print and download a copy of the month
+
+| | |
+|---|---|
+| **Priority** | P3 |
+| **Type** | Positive |
+| **Component** | `c.buildCsv`, `c.downloadCsv`, `@media print`, `export_show_pay` |
+| **Evidence** | UI |
+| **Status** | PENDING |
+
+**Expected**
+- *CSV* downloads `my-shifts-YYYY-MM.csv` with one row per day that has a shift or a comment, showing date, weekday, shift name, comment and the month's status; once approved it also carries the approver and actioned date.
+- A comment that starts with `=`, `+`, `-` or `@` is written with a leading apostrophe so a spreadsheet does not run it.
+- The print preview is one page: a header with the user, month and approval status, the grid with its chip colours, and the counts. Buttons, legend, bulk bar, popover and footer are absent.
+- With `show_pay_amounts` off neither copy contains any money; with it on, setting `export_show_pay` to false removes pay from both copies but not from the screen.
+
+### TC-SP-044 — The approval queue sorts and pages without breaking selection
+
+| | |
+|---|---|
+| **Priority** | P2 |
+| **Type** | Boundary |
+| **Component** | `c.sortBy`, `c.recalc` paging, `c.togglePage` / `c.toggleAll`, `default_page_size` |
+| **Evidence** | UI |
+| **Status** | PENDING |
+
+**Expected**
+- Clicking Employee, Weekdays, Total pay, Status or Submitted sorts ascending, then descending, then back to the server's order; the active header carries `aria-sort`, the others `none`. Total pay orders by currency code and then amount, and never adds across currencies. Equal rows keep the server's order.
+- With more than 25 reportees the queue shows `default_page_size` rows, a pager and a rows-per-page selector (10, 25, 50, 100); an invalid option value gives 25. Changing filter, search, sort, page size or month returns to page 1.
+- The header checkbox selects only the awaiting rows on the current page; *Select all N matching* selects every awaiting row the filter and search match, across pages. A selection made on page 1 survives a visit to page 2 and the bulk bar says how many are on other pages.
+- Narrowing the filter or search drops any selected row that is no longer matching, so a bulk action can never include a row the manager cannot see.
+
+### TC-SP-045 — The manager's view survives a reload and can be shared by link
+
+| | |
+|---|---|
+| **Priority** | P2 |
+| **Type** | Positive |
+| **Component** | `restoreView`, `saveView`, `?month=` `?status=` `?q=` `?review=`, `remember_view` |
+| **Evidence** | UI |
+| **Status** | PENDING |
+
+**Expected**
+- Choosing a month, a status filter and a search term puts `month=YYYY-MM`, `status=` and `q=` in the URL without adding history entries; reloading, or opening the copied URL, shows the same screen. The month in the URL is 1-indexed (`2026-10` is October).
+- Opening a reportee's review adds `review=<sys_id>`; closing it removes it. Opening a link with `review=` shows that drill-in. A `review=` for someone who is not the manager's direct reportee is refused by the server, shows no drill-in and leaves the queue usable.
+- With nothing in the URL, the last month, status and search come back from `localStorage` for that manager only; the open review is never restored from storage. With `remember_view` off nothing is written to or read from `localStorage`, but URL links still work.
+- A malformed value (`month=2026-13`, `status=bogus`, a `review` that is not 32 hex characters) is ignored, not applied.
+- *Reset view* appears only when the view differs from the default, and returns to the current month with no filter, search, sort or review, and clears the saved copy.
+
+### TC-SP-046 — Manager dialogs trap focus, close on Escape and return focus; list shortcuts work
+
+| | |
+|---|---|
+| **Priority** | P2 |
+| **Type** | Positive |
+| **Component** | `c.onKeydown`, `trapTab`, `closeTopDialog`, `restoreFocus`, `role="dialog"` |
+| **Evidence** | UI |
+| **Status** | PENDING |
+
+**Expected**
+- Opening the review panel, single reject, bulk reject or a day correction moves focus inside it (a reason box first where there is one). Tab and Shift+Tab wrap inside the dialog and never reach the queue behind it.
+- Escape closes only the topmost dialog — a correction over the review panel closes the correction and leaves the panel — and does nothing while a request is in flight.
+- Closing returns focus to the control that opened it; if that control has gone (the list reloaded), focus lands on the same person's row.
+- With a row focused, J and K move down and up the list, A approves it and R opens the reject dialog; / focuses search; ? opens and closes the shortcut list. None of these fire while typing in a box, with Ctrl/Alt/Cmd held, or with a dialog open, and A and R do nothing until a row has been moved to.
+
+### TC-SP-047 — Quick rejection reasons, the character counter and reason validation
+
+| | |
+|---|---|
+| **Priority** | P2 |
+| **Type** | Boundary |
+| **Component** | `rejection_reasons`, `c.useReason`, `reasonProblem`, `reasonError`, `commentMax` |
+| **Evidence** | UI+record |
+| **Status** | PENDING |
+
+**Expected**
+- Both the single and the bulk reject dialog list the configured quick reasons; choosing one replaces the box's text, leaves it editable and puts focus in it. The option is `|`-separated; blanks and duplicates are dropped, at most 10 reasons of 200 characters are kept, an empty option shows none and a never-saved option shows the four defaults.
+- The counter reads *n / 1000* using the trimmed text, the same number the server measures, and the box stops accepting input at 1000.
+- Choosing *Reject* with an empty or whitespace-only box shows an inline message in the dialog, sends nothing and leaves the timesheet submitted. A hand-made `reject` or `bulkReject` with a blank reason is refused by the server, as is one over 1000 characters; exactly 1000 is accepted. Nothing is stored truncated.
+
 ---
 
 ## Pending, and why
 
-31 of the 40 cases are written but not executed. None is blocked on tooling:
+38 of the 47 cases are written but not executed. None is blocked on tooling:
 
 | Reason | Cases |
 |---|---|
@@ -935,7 +1048,7 @@ holds — the snapshot, not today's catalogue rate.
 | **Mutates the shared catalogue**, which every other case reads | TC-SP-010, 011, 012, 027, 039, 040 |
 | **Writes approval state** that the demo data depends on | TC-SP-022, 023, 028, 032, 034, 036 |
 | **Needs a second login** | TC-SP-038 |
-| **Straightforward, simply not yet written** | TC-SP-013, 014, 015, 017, 019, 021, 024, 026, 033 |
+| **Straightforward, simply not yet written** | TC-SP-013, 014, 015, 017, 019, 021, 024, 026, 033, 041, 042, 043, 044, 045, 046, 047 |
 | **Real finding, no screenshot** — verified, kept out of the automated set because the brief was UI-visible failures | TC-SP-030, 031 |
 
 The nine automated cases were chosen to be read-only or self-reversing, so a

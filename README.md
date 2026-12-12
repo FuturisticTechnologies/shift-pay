@@ -73,6 +73,7 @@ Each widget folder is one Service Portal widget, split into its component fields
 ### 🏠 Landing page
 - Greets the signed-in user by first name
 - Cards through to the calendar, manager approvals and reports
+- Compensatory-off balance: unused entitlements whose window has not closed (today included), with the earliest closing date. Lapsed ones are not counted
 - Every destination page ID is a widget option — no hard-coded portal links
 
 ### 🗓️ Employee calendar
@@ -80,6 +81,10 @@ Each widget folder is one Service Portal widget, split into its component fields
 - Colour-coded shift pills driven by the catalogue's `color_hex`
 - Click-to-edit single-day popovers with shift type and comment
 - **Bulk Edit Mode** — multi-select weekdays and apply one shift type
+- **Accessible calendar** — the grid is `role="grid"` with one tab stop and arrow-key movement; each cell's accessible name carries the full date, shift, comment and lock state; the day editor is a focus-trapped dialog that returns focus to its cell; save, error and lock results are announced through a live region; chip text turns dark when a `color_hex` is too light for white
+- **Phone layout** (<= 760px) — the day editor becomes a bottom sheet with a drag handle and a sticky Save bar, the summary and last-month grid fold behind a one-line header, day cells are at least 44px, and swiping the grid changes month
+- **Month navigation** — arrows, a month/year picker and a *Today* button, all disabled while a month loads (a skeleton grid shows meanwhile); `?month=YYYY-MM` opens a given month and follows every change; `earliest_month` / `latest_month` options bound it
+- **Print and CSV** — *Print* gives a one-page copy of the month (user, status, grid, counts) and *CSV* downloads the days, shifts, comments and approval state, with approver and date once approved; both are built from data already in the browser, and `export_show_pay` can strip pay from them
 - Weekly and monthly totals recomputed live beside the grid
 - Last-month mini-calendar with per-shift counts and lock state
 - Responsive: bottom-sheet popovers on mobile, Escape to close/exit modes
@@ -87,8 +92,13 @@ Each widget folder is one Service Portal widget, split into its component fields
 ### ✅ Manager approvals
 - Per-month tabs over the reportees' submitted timesheets
 - Approve or reject singly or in bulk, with a mandatory comment on rejection
+- Rejecting offers configurable quick reasons (`rejection_reasons`, `|`-separated) that fill an editable reason box, a character counter against the stored limit (1000), and an inline message for an empty or whitespace-only reason, in both the single and bulk dialogs
+- Manager dialogs trap focus, close on Escape and return focus to the row that opened them; list shortcuts (J/K move, A approve, R reject, / search, ? help) are listed under *Shortcuts*
+- The manager's month, status filter, search and open review live in the URL (`?month=`, `?status=`, `?q=`, `?review=`) and, per manager, in `localStorage` (`remember_view`); *Reset view* clears them
+- Sort the queue by name, weekdays logged, total pay, submitted date or status; page it for large teams (`default_page_size`); *select all on this page* versus *select all matching* for bulk actions
 - Review drill-in showing the reportee's month, shift mix and per-shift-type cost
 - **Per-day correction** with a mandatory reason, written to an audit table
+- **Correction history** in the review drill-in: a timeline ("Fri 16: Day shift to Standby, reason, by whom, when"), a badge with a tooltip on each corrected day, and a count on the queue row
 - Cross-month **History** tab of the manager's own past decisions
 - `show_pay_amounts = false` strips money from `data` server-side rather than hiding it in the template
 
@@ -181,7 +191,7 @@ The server script populates `data`; the client copies it off `c.data` at bootstr
 
 | Widget | Actions |
 |---|---|
-| Employee calendar | `loadMonth`, `saveDay`, `clearDay`, `bulkSave`, `submitMonth` |
+| Employee calendar | `loadMonth`, `saveDay`, `clearDay`, `bulkSave`, `copyPreviousMonth`, `submitMonth` |
 | Manager approval | `loadQueue`, `loadDetail`, `loadHistory`, `approve`, `reject`, `bulkApprove`, `bulkReject`, `correctDay` |
 | Reports | none — read-only by design; there is no dispatcher |
 
@@ -366,6 +376,9 @@ Any page opens directly as `https://<instance>.service-now.com/shiftpay?id=<page
 | `calendar_title` / `calendar_description` / `calendar_link_label` / `calendar_page_id` | "My Shift Calendar" … `fill_shift` |
 | `manager_title` / `manager_description` / `manager_link_label` / `manager_page_id` | "Manager Approvals" … `manager_approval` |
 | `reports_title` / `reports_description` / `reports_link_label` / `reports_page_id` | "Reports" … `shift_reports` |
+| `enable_co_entitlement` | `true`. When off, the balance is hidden and the entitlement table is not read |
+| `co_balance_title` | "Compensatory off" |
+| `catalog_table` / `entitlement_table` | Same defaults as the employee calendar |
 
 ### Employee calendar options
 
@@ -394,13 +407,16 @@ Any page opens directly as `https://<instance>.service-now.com/shiftpay?id=<page
 | `subtitle` | "Review and approve your team's monthly shift submissions" | Context line |
 | `show_pay_amounts` | `true` | When off, **no** monetary value is sent to the browser. Enforced server-side. |
 | `manager_field` | `manager` | Field on `sys_user` holding the approving manager |
-| `history_limit` | `100` | Decisions loaded by the History tab, newest first |
+| `history_limit` | `100` | Decisions per History page, newest first; further pages load on demand and the tab shows "Showing N of M" while older ones remain |
+| `enable_reminders` | `true` | Not submitted tab with single and bulk Send reminder |
+| `submission_window_days` | `5` | Days after month end before a timesheet counts as overdue (0–31) |
 | `enable_co_entitlement` | `true` | Must match the calendar's setting — the two screens disagreeing is worse than either alone |
 | `shift_table` | `x_1995110_shift_0_u_shift_submission` | Day-entry table |
 | `lock_table` | `x_1995110_shift_0_monthly_timesheet` | Monthly timesheet table |
 | `catalog_table` | `x_1995110_shift_0_shift_type` | Shift catalogue table |
 | `summary_table` | `x_1995110_shift_0_shift_submission_summary` | Aggregate summary table |
 | `audit_table` | `x_1995110_shift_0_shift_day_change` | Day-change audit table |
+| `reminder_table` | `x_1995110_shift_0_shift_reminder` | Reminder log: `user`, `period` (YYYY-MM), `sent_by`, `sent_on`. **Must be created on the instance** — it limits a reportee to one reminder a day and shows the last reminder time. A reminder is also queued as the event `x_1995110_shift_0.timesheet_reminder`, which needs a notification to email anyone |
 | `entitlement_table` | `x_1995110_shift_0_shift_co_entitlement` | CO entitlement table |
 
 ### Reports options
@@ -410,6 +426,8 @@ Any page opens directly as `https://<instance>.service-now.com/shiftpay?id=<page
 | `title` | "ShiftPay Reporting" | Widget heading |
 | `chart_lib_url` | jsDelivr Chart.js 4.4.1 | Loaded only if `window.Chart` is undefined. Prefer an `sp_dependency`; point at a local UI Script for portals with no CDN access. |
 | `trend_months` | `12` | Months in the trend, clamped server-side to 1–36 |
+| `enable_export` | `true` | Export menu: Download CSV (the paired table, one cost column per currency, no money when pay is hidden) and Download PNG (charts only; absent when the chart library did not load) |
+| `manager_page_id` | `manager_approval` | Approvals page for drill-through: team rows open a reportee's month there (`?id=..&month=YYYY-MM&review=<user>`), and timeliness months open that month's queue. Only direct reportees get a link; the approvals page re-checks the reporting line. Heatmap cells re-run every report for one person and month, only for someone the scope already covers. Empty switches the links off |
 | `team_limit` | `25` | Bars in the per-person comparison, clamped to 1–100 |
 | `show_pay_amounts` | `true` | When off, money never reaches the browser and the team ranking switches to shift count so the ordering cannot leak it |
 | `enable_co_entitlement` | `true` | When off, the CO health tab is not offered and the entitlement table is never read |
@@ -563,11 +581,11 @@ Two rules neither may break:
 .\testing\run-case.ps1 TC-SP-003     # or 'all'; -Headless, -NoOpen, -NoAuth
 ```
 
-- [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md) — **the single source of truth for what a case is.** 40 cases, 9 automated. The Word documents merge this definition with the run's JSON; nothing is retyped between them, so a document cannot claim an expected result the spec does not contain.
+- [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md) — **the single source of truth for what a case is.** 47 cases, 9 automated. The Word documents merge this definition with the run's JSON; nothing is retyped between them, so a document cannot claim an expected result the spec does not contain.
 - `testing/automation/` — Playwright: `lib/servicenow.ts` (Table API), `lib/shiftpay.ts` (selectors and date maths), `lib/evidence.ts`, `specs/shiftpay-cases.spec.ts`.
 - `testing/evidence-generator/` — Python; `branding.py` is the only file to touch for a rebrand.
 
-> **Three of the nine automated cases are expected to FAIL. A green run is the broken one.**
+> **One of the nine automated cases is expected to FAIL (TC-SP-005). A green run is the broken one.** TC-SP-004 and TC-SP-009 are fixed in source (SP-164, SP-57) and pass once the calendar and Manager Approval widgets are redeployed.
 > Read [`testing/README.md`](testing/README.md) before "fixing" a red case.
 
 Writing cases touch only the signed-in account's own calendar, two months ahead, and reverse themselves. Nothing in the pack approves, rejects or corrects a timesheet.
@@ -643,7 +661,7 @@ Set `enable_co_entitlement = false` on the calendar, approval **and** reports wi
 1. Open `/shiftpay` and click the calendar card
 2. Navigate to the month you want
 3. **Single entry:** click a day, select a shift type, optionally add a comment, save
-4. **Bulk entry:** click "Bulk Edit", select multiple weekdays, choose a shift type, apply
+4. **Bulk entry:** click "Bulk Edit", select days (click, shift-click for a range, a weekday chip, *Unlogged only* or *Invert*; Space/Enter toggles and Shift+Arrow extends from the keyboard), choose a shift type, apply
 5. **Submit:** once every weekday is logged, submit within the submission window
 
 ### For managers
@@ -706,7 +724,7 @@ Outbound email must be enabled on the instance.
 3. Standalone CO is selectable only when a valid, unused entitlement covers that date
 4. Each entitlement can be consumed once; saving the CO consumes the **earliest** eligible one
 5. Clearing or changing an entry releases or deletes the entitlement, and the server **blocks** removing an OC entry a CO still depends on
-6. `consumes_co` and `grants_co` shifts are deliberately rejected in bulk apply
+6. `consumes_co` and `grants_co` shifts are deliberately rejected in bulk apply, and skipped when last month's roster is copied forward for the same reason
 
 ### Submission and approval
 
@@ -725,11 +743,11 @@ Recorded in [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md), 
 
 | ID | Severity | Finding |
 |---|---|---|
-| **TC-SP-004** | P1 | Every server-side refusal in the calendar is invisible **and** the client repaints as if the write succeeded. `c.saveCell` / `c.clearCell` / `c.bulkApply` branch on `r.data.error`; the server sets it nowhere, using `gs.addErrorMessage()` in all six refusal paths. The Manager Approval widget's `fail()` shows the correct pattern. |
+| **TC-SP-004** | P1 | **Fixed in source by SP-164; open on the instance until the calendar widget is redeployed.** Every server-side refusal in the calendar used to be invisible and the client repainted as if the write succeeded. The server now sets `data.error` on every refusal path (keeping `gs.addErrorMessage()`), and the client shows it in `c.saveError` / `c.bulkError` / `c.copyError` / `c.submitError` instead of repainting. The case is now expected to pass. |
 | **TC-SP-005** | P2 | `L` and `Not Eligible` carry `allow_weekend_holiday = true`, so a Saturday offers six shifts where the business rules allow four. A data fix — untick the flag on those two catalogue rows. |
 | **TC-SP-030** | — | `x_shiftpay.holiday_schedule` does not exist — no `x_shiftpay.*` property does — so `holidays()` returns `{}`, no date is ever a holiday, and nothing warns. Not automated: it produces no screenshot. |
 | **TC-SP-031** | — | The employee calendar's five default option table names name no table. It runs only on its `sp_instance` overrides. Not automated, for the same reason. Fixed in source by SP-61, with the Landing Page's two; open on the instance until the widgets are redeployed. |
-| **TC-SP-009** | P2 | **A deliberate demo defect.** The `.shift-mgr__stat--lead` tile in the Manager Approval template is bound to `c.data.counts.all` instead of `c.data.counts.submitted`. Display-only — no write path reads `data.counts`. **Fixing it requires updating `TEST-CASES-SHIFTPAY.md` in the same change**, or the pack goes green for no visible reason. |
+| **TC-SP-009** | P2 | **Fixed in source by SP-57; SP-177 reconciled the pack.** The `.shift-mgr__stat--lead` tile was bound to `c.data.counts.all` instead of `c.data.counts.submitted`. It now reads `submitted`, the status filter shows the same counts, and `testing/unit/manager-stat-tiles.test.mjs` pins the bindings. Open on the instance until the Manager Approval widget is redeployed. |
 
 ---
 

@@ -1,0 +1,9 @@
+timesheet_id,shift_id,worker_id,hours_worked,status
+T001,S001,W01,8.00,approved
+T002,S002,W02,8.00,approved
+T003,S003,W03,0.00,approved
+T004,S999,W04,8.00,approved
+T005,S005,W09,8.00,approved
+T006,S007,W06,7.50,
+T007,S008,W07,30.00,approved
+T007,S001,W01,4.00,approved

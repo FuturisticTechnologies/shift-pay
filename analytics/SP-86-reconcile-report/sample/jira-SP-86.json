@@ -1,0 +1,23 @@
+{
+  "key": "SP-86",
+  "summary": "Reconcile report totals against the widget for August",
+  "type": "Task",
+  "parent": {"key": "SP-4", "summary": "Power BI reporting layer", "status": "Done"},
+  "status": "Done",
+  "resolution": "Done",
+  "resolutiondate": "2026-09-03",
+  "labels": ["reporting"],
+  "description": "Tie the monthly cost figures in the report back to what the Manager Approval widget shows for the same month.",
+  "closing_comment": {
+    "date": "2026-09-03",
+    "author": "closing comment (ticket)",
+    "text": "Closed 03 Sep. Reconciled August across four reportees; report and widget agree to the rupee. Both read the summary snapshot rather than live catalogue rates, so they cannot drift. The first reconciliation attempt was out by roughly double until the period type filter was applied, which is the failure SP-46 exists to prevent."
+  },
+  "referenced_ticket": "SP-46",
+  "development": {"pull_request_state": "DECLINED", "pull_request_count": 1, "build_failed": 1, "snapshot_date": "2026-12-03"},
+  "pr_state": "DECLINED",
+  "branch_requested": "feature/SP-86-Reconcile-report-totals-against-the-widget",
+  "branch_checked_out": "feature/SP-86-Reconcile-report",
+  "branch_remote_also_present": "feature/SP-86-Reconcile_report_totals_against_the_widget_for_August",
+  "snapshot_note": "Recorded from the Jira issue on 2026-12-03. The development field shows one declined pull request on GitHub; the repo branch history was checked separately."
+}

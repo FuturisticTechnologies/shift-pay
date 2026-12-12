@@ -1,0 +1,3 @@
+measures: 21, reading money or volume: 9, filtered to month or inheriting it: 9
+currency INR: month 42000, week 42000, unfiltered 84000 (2.00x)
+findings: 0

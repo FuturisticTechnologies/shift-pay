@@ -1,0 +1,6 @@
+{
+  "description": "Maps the holiday CSV columns to the import set. The import set table must be created on the instance before the first load.",
+  "import_set_table": "x_1995110_shift_0_holiday_import",
+  "field_map": { "date": "holiday_date", "name": "holiday_name" },
+  "duplicate_key": "holiday_date"
+}

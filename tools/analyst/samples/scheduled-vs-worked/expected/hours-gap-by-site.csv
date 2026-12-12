@@ -1,0 +1,4 @@
+site,weeks,scheduled_hours,worked_hours,paid_hours,average_variance,largest_variance,largest_week,paid_minus_worked
+BHM,3,60.00,71.00,71.00,3.67,6.00,2026-09-07,0.00
+LDN,6,240.00,236.50,236.00,-0.58,-8.00,2026-09-07,-0.50
+MAN,3,90.00,82.50,82.50,-2.50,-6.00,2026-09-14,0.00

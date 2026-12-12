@@ -1,0 +1,37 @@
+name: docs-release
+
+# On a release tag: checks the version and the guides, builds version-stamped HTML and PDF, and attaches
+# them to the release for the Store evidence bundle. Fails the release if the docs build fails.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  guides:
+    name: build the guides
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the tag and the guides
+        run: node tools/docs/check.mjs "${GITHUB_REF_NAME}" "$(node -p "require('./package.json').version")" docs/guides/admin-guide.md docs/guides/user-guide.md
+      - name: Install pandoc
+        run: sudo apt-get install -y pandoc texlive-latex-base
+      - name: Build HTML and PDF
+        run: |
+          mkdir -p out
+          for g in admin-guide user-guide; do
+            pandoc "docs/guides/$g.md" -s -o "out/$g-${GITHUB_REF_NAME}.html"
+            pandoc "docs/guides/$g.md" -o "out/$g-${GITHUB_REF_NAME}.pdf"
+          done
+      - name: Attach to the release
+        run: gh release upload "${GITHUB_REF_NAME}" out/* --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
