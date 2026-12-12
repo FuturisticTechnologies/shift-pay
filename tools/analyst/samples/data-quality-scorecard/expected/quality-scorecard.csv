@@ -1,0 +1,15 @@
+check_id,table,check,rows_checked,failed,pass_rate_pct,status
+S1,shifts,required fields present,8,1,87.50,FAIL
+S2,shifts,shift_id is unique,8,2,75.00,FAIL
+S3,shifts,start_date is a real date,8,1,87.50,FAIL
+S4,shifts,hours are above 0 and at most 24,8,2,75.00,FAIL
+T1,timesheets,required fields present,8,1,87.50,FAIL
+T2,timesheets,timesheet_id is unique,8,2,75.00,FAIL
+T3,timesheets,hours_worked are 0 to 24,8,1,87.50,FAIL
+T4,timesheets,shift_id exists in shifts,8,1,87.50,FAIL
+T5,timesheets,worker matches the shift,7,1,85.71,FAIL
+P1,pay-runs,required fields present,8,1,87.50,FAIL
+P2,pay-runs,pay_line_id is unique,8,2,75.00,FAIL
+P3,pay-runs,paid_hours are 0 to 24,7,0,100.00,PASS
+P4,pay-runs,timesheet_id exists in timesheets,8,1,87.50,FAIL
+P5,pay-runs,amount is not negative,8,1,87.50,FAIL

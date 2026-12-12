@@ -144,3 +144,126 @@ node tools/analyst/deduction-check.mjs \
 ```
 
 Writes `deduction-check.csv` and `deduction-summary.csv`. `--grace-minutes` and `--late-basis` (`full` or `excess`) are required. `deduction-check-definitions.md` states each rule.
+
+## Pay run exceptions (SP-276)
+
+`payrun-exceptions.mjs` lists, for each pay run, the workers paid zero hours or well above their scheduled hours, checks the approved timesheet and leave behind each, and judges every exception `GENUINE` or `DATA_ERROR`.
+
+```
+node tools/analyst/payrun-exceptions.mjs \
+  --pay-runs tools/analyst/samples/payrun-exceptions/pay-runs.csv \
+  --schedule tools/analyst/samples/payrun-exceptions/schedule.csv \
+  --timesheets tools/analyst/samples/payrun-exceptions/timesheets.csv \
+  --leave tools/analyst/samples/payrun-exceptions/leave.csv --above-hours 4 --out-dir out
+```
+
+Writes `payrun-exceptions.csv` and `payrun-exceptions-by-run.csv`. `--above-hours` is required; `--leave` is optional. `payrun-exceptions-definitions.md` states how each verdict is reached.
+
+## Public holiday and weekend premium check (SP-277)
+
+`premium-check.mjs` identifies the shifts worked on public holidays and weekends, works out the pay the premium multiplier should give, and reports the underpaid and overpaid shifts with the total value of each.
+
+```
+node tools/analyst/premium-check.mjs \
+  --shifts tools/analyst/samples/premium-check/shifts.csv \
+  --holidays tools/analyst/samples/premium-check/holidays.csv \
+  --weekend-multiplier 1.5 --holiday-multiplier 2 --out-dir out
+```
+
+Writes `premium-check.csv` and `premium-summary.csv`. Both multipliers are required; `--tolerance` is optional. `premium-check-definitions.md` states how the expected pay is worked out.
+
+## Payment file against bank confirmations (SP-278)
+
+`payment-reconcile.mjs` matches every line of a payment file with the bank confirmation for the same pay date and reference, reports missing, failed and duplicated payments, and checks that the file total equals the confirmed total, breaking any difference into its causes.
+
+```
+node tools/analyst/payment-reconcile.mjs \
+  --payment-file tools/analyst/samples/payment-reconcile/payment-file.csv \
+  --bank tools/analyst/samples/payment-reconcile/bank-confirmations.csv --out-dir out
+```
+
+Writes `payment-lines.csv` and `payment-totals.csv`. `unexplained` in the totals should be `0.00`. `payment-reconcile-definitions.md` states how lines and totals are matched.
+
+## Worker onboarding data quality (SP-279)
+
+`onboarding-quality.mjs` checks new worker records for missing or invalid fields, reports the completeness rate by field and by month, and lists the fields that caused the most payment delays.
+
+```
+node tools/analyst/onboarding-quality.mjs \
+  --workers tools/analyst/samples/onboarding-quality/workers.csv \
+  --rules tools/analyst/samples/onboarding-quality/rules.json \
+  --delays tools/analyst/samples/onboarding-quality/delays.csv --out-dir out
+```
+
+Writes `onboarding-completeness.csv`, `onboarding-errors.csv` and `onboarding-delay-causes.csv`. `--rules` is required; `--delays` is optional. The error list never contains the values themselves. `onboarding-quality-definitions.md` states what is checked.
+
+## Labour cost against budget (SP-280)
+
+`budget-variance.mjs` compares the actual labour cost from the pay runs with the budgeted cost for each site and month, splits the variance into hours, rate and overtime effects, and ranks the sites by the size of the variance.
+
+```
+node tools/analyst/budget-variance.mjs \
+  --actuals tools/analyst/samples/budget-variance/actuals.csv \
+  --budget tools/analyst/samples/budget-variance/budget.csv --out-dir out
+```
+
+Writes `variance-by-site-month.csv` and `variance-by-site.csv`. A positive variance is an overspend; the three effects add up to it exactly. `budget-variance-definitions.md` states how the effects are worked out.
+
+## Absence and sickness patterns (SP-281)
+
+`absence-patterns.mjs` analyses absence and sickness by site, day of week and month, flags sites and workers with repeated Monday or Friday sickness, and totals the cost of paid sickness.
+
+```
+node tools/analyst/absence-patterns.mjs \
+  --absences tools/analyst/samples/absence-patterns/absences.csv \
+  --flag-share-pct 55 --min-days 3 --out-dir out
+```
+
+Writes `absence-by-weekday.csv`, `absence-by-month.csv` and `absence-flags.csv`. `--flag-share-pct` and `--min-days` are required. A flag is a pattern, not a finding about a person. `absence-patterns-definitions.md` states what is counted.
+
+## Retroactive pay adjustments (SP-282)
+
+`backpay-analysis.mjs` lists the back-pay and retroactive adjustments made after a pay run closed, groups them by cause, reports how many workers and how much money each cause affected, and shows whether the volume is falling.
+
+```
+node tools/analyst/backpay-analysis.mjs \
+  --adjustments tools/analyst/samples/backpay-analysis/adjustments.csv --out-dir out
+```
+
+Writes `backpay-by-cause.csv`, `backpay-by-month.csv` and `backpay-cause-by-month.csv`. Adjustments made on or before the day the run closed are left out and counted. `backpay-analysis-definitions.md` states how causes are ranked and the trend is read.
+
+## Scheduled against worked hours (SP-283)
+
+`scheduled-vs-worked.mjs` compares scheduled hours with the hours actually worked and paid for each worker and site, reports the average and largest weekly variance, and shows whether over-scheduling or under-scheduling is the main source of the gap.
+
+```
+node tools/analyst/scheduled-vs-worked.mjs \
+  --weekly-hours tools/analyst/samples/scheduled-vs-worked/weekly-hours.csv --out-dir out
+```
+
+Writes `hours-gap-by-worker.csv`, `hours-gap-by-site.csv` and `hours-gap-source.csv`. For the threshold-based weekly flags by manager see `hours-vs-roster.mjs` (SP-161). `scheduled-vs-worked-definitions.md` states how the gap is read.
+
+## Pay queries by cause (SP-284)
+
+`pay-queries.mjs` categorises worker pay queries by cause, reports the volume and average resolution time for each, and identifies the top causes that a data or process fix could remove.
+
+```
+node tools/analyst/pay-queries.mjs \
+  --queries tools/analyst/samples/pay-queries/pay-queries.csv --out-dir out
+```
+
+Writes `pay-queries-by-cause.csv` and `pay-queries-removable.csv`. `--top` is optional (default 3). Open tickets are counted but have no resolution time. `pay-queries-definitions.md` states what is removable.
+
+## Data quality scorecard (SP-285)
+
+`data-quality-scorecard.mjs` runs checks for nulls, duplicates, out-of-range values and broken links across the shift, timesheet and pay run tables, and publishes the pass rate for each check and the workers with the most failures.
+
+```
+node tools/analyst/data-quality-scorecard.mjs \
+  --shifts tools/analyst/samples/data-quality-scorecard/shifts.csv \
+  --timesheets tools/analyst/samples/data-quality-scorecard/timesheets.csv \
+  --pay-runs tools/analyst/samples/data-quality-scorecard/pay-runs.csv \
+  --target-pass-pct 90 --out-dir out
+```
+
+Writes `quality-scorecard.csv`, `quality-failures.csv` and `quality-worst-offenders.csv`. `--target-pass-pct` is required; `--offenders` is optional (default 3). `data-quality-scorecard-definitions.md` lists the checks and how they are scored.

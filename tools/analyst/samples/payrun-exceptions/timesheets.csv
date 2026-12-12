@@ -1,0 +1,7 @@
+run_id,worker_id,timesheet_hours,status
+R1,W01,40,approved
+R1,W03,38,approved
+R1,W04,52,approved
+R1,W05,20,approved
+R2,W01,40,approved
+R2,W02,0,approved

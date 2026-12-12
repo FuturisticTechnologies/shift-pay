@@ -1,0 +1,18 @@
+check_id,table,row_key,worker_id,detail
+S1,shifts,S007,W06,blank: site
+S2,shifts,S005,W05,shift_id S005 is used by more than one row
+S2,shifts,S005,W05,shift_id S005 is used by more than one row
+S3,shifts,S008,W07,"start_date ""2026-31-09"" is not a date"
+S4,shifts,S003,W03,hours 0.00 is outside the allowed range
+S4,shifts,S004,W04,hours 26.00 is outside the allowed range
+T1,timesheets,T006,W06,blank: status
+T2,timesheets,T007,W07,timesheet_id T007 is used by more than one row
+T2,timesheets,T007,W01,timesheet_id T007 is used by more than one row
+T3,timesheets,T007,W07,hours_worked 30.00 is outside the allowed range
+T4,timesheets,T004,W04,shift_id S999 is not in shifts
+T5,timesheets,T005,W09,worker W09 differs from W05 on shifts
+P1,pay-runs,L006,W06,blank: paid_hours
+P2,pay-runs,L001,W01,pay_line_id L001 is used by more than one row
+P2,pay-runs,L001,W07,pay_line_id L001 is used by more than one row
+P4,pay-runs,L004,W04,timesheet_id T999 is not in timesheets
+P5,pay-runs,L005,W09,amount -96.00 is negative

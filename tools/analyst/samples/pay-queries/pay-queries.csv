@@ -1,0 +1,15 @@
+ticket_id,opened_on,resolved_on,cause,fix_type
+T01,2026-08-03,2026-08-05,missing timesheet,process
+T02,2026-08-04,2026-08-04,missing timesheet,process
+T03,2026-08-05,2026-08-12,wrong rate,data
+T04,2026-08-06,2026-08-07,wrong rate,data
+T05,2026-08-07,2026-08-21,late back pay,process
+T06,2026-08-10,2026-08-11,payslip misunderstood,worker
+T07,2026-08-11,2026-08-12,payslip misunderstood,worker
+T08,2026-08-12,2026-08-14,bank details wrong,data
+T09,2026-08-13,2026-08-20,missing timesheet,process
+T10,2026-08-14,,wrong rate,data
+T11,2026-08-17,2026-08-18,tax code query,none
+T12,2026-08-18,2026-08-26,late back pay,process
+T13,2026-08-19,2026-08-19,duplicate payment,process
+T14,2026-08-20,,missing timesheet,process

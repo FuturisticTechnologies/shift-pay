@@ -1,0 +1,17 @@
+check_id,table,worker_id,failed_rows
+S1,shifts,W06,1
+S2,shifts,W05,2
+S3,shifts,W07,1
+S4,shifts,W03,1
+S4,shifts,W04,1
+T1,timesheets,W06,1
+T2,timesheets,W01,1
+T2,timesheets,W07,1
+T3,timesheets,W07,1
+T4,timesheets,W04,1
+T5,timesheets,W09,1
+P1,pay-runs,W06,1
+P2,pay-runs,W01,1
+P2,pay-runs,W07,1
+P4,pay-runs,W04,1
+P5,pay-runs,W09,1
