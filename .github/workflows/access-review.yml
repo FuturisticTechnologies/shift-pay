@@ -27,7 +27,7 @@ jobs:
         run: node tools/access/review.mjs access-holders.json deploy/access/role-owners.json > access-review.csv
 
       - name: Keep the review as evidence
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: access-review
           path: access-review.csv

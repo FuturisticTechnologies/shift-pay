@@ -27,7 +27,7 @@ jobs:
       - name: Build the report
         run: node tools/ops-report/run.mjs month-facts.json > ops-report.md
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ops-report
           path: ops-report.md

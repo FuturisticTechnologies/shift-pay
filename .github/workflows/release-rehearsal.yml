@@ -33,7 +33,7 @@ jobs:
 
       - name: Keep the record as evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: rehearsal-${{ inputs.version }}
           path: rehearsal-out/record.json
