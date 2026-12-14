@@ -1,0 +1,3 @@
+manager_id,week_start,employee_id,overtime_hours,premium_hours,extra_hours,over_threshold_by
+M01,2026-09-07,E101,7.50,2.00,9.50,1.50
+M01,2026-09-21,E101,9.00,0.00,9.00,1.00
