@@ -267,3 +267,16 @@ node tools/analyst/data-quality-scorecard.mjs \
 ```
 
 Writes `quality-scorecard.csv`, `quality-failures.csv` and `quality-worst-offenders.csv`. `--target-pass-pct` is required; `--offenders` is optional (default 3). `data-quality-scorecard-definitions.md` lists the checks and how they are scored.
+
+## Overtime and premium hours by manager and week (SP-268)
+
+`overtime-premium.mjs` totals the overtime and premium hours for each manager by week, flags the employees and manager-weeks whose extra hours are above the agreed threshold, and shows the trend over the last pay periods with its direction.
+
+```
+node tools/analyst/overtime-premium.mjs \
+  --hours tools/analyst/samples/overtime-premium/hours.csv \
+  --periods tools/analyst/samples/overtime-premium/periods.csv \
+  --threshold 8 --out-dir out
+```
+
+Writes `overtime-manager-weeks.csv`, `overtime-flagged-employees.csv`, `overtime-period-trend.csv` and `overtime-direction.csv`. `--threshold` is required and is per employee per week; `--last-periods` is optional (default 6). The output for this sample run is in `samples/overtime-premium/expected/`, and `overtime-premium-definitions.md` states what is counted and what is not.
