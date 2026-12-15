@@ -31,9 +31,13 @@
  *               unless it is approved and the export is held.
  *   affected    the hours on the timesheets that are LATE or PENDING_PAST_CUT_OFF.
  *
+ * Sharing: besides the report, share/manager-<id>.csv holds one manager's own timesheets, still
+ * waiting or late first, ready to send before the export. --export-id limits it to one export.
+ * The tool writes the files; it does not send them.
+ *
  * Usage:
  *   node tools/analyst/approval-turnaround.mjs --timesheets timesheets.csv --cut-offs cut-offs.csv \
- *     [--as-of "2026-09-30 09:00"] --out-dir out
+ *     [--as-of "2026-09-30 09:00"] [--export-id X1] --out-dir out
  */
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -211,6 +215,32 @@ export function buildApprovalReport({ timesheets, cutOffs, asOf = null }) {
   return { weeks, detail, exports, sheets };
 }
 
+// A manager id becomes part of a file name, so it must be plain.
+const SAFE_ID = /^[A-Za-z0-9._-]+$/;
+
+/**
+ * One file's worth of rows per manager, for sending before an export. A manager gets their own
+ * timesheets and no one else's. With exportId, only the timesheets meant for that export.
+ * Rows still waiting or late come first, since those are what the manager can act on.
+ */
+export function managerShares({ detail, exportId = null }) {
+  const order = { PENDING_PAST_CUT_OFF: 0, PENDING: 1, LATE: 2, REJECTED: 3, ON_TIME: 4 };
+  const byManager = new Map();
+  for (const d of detail) {
+    if (exportId && d.export_id !== exportId) continue;
+    if (!SAFE_ID.test(d.manager_id)) {
+      throw new Error(`manager_id "${d.manager_id}" cannot be used in a file name; use letters, digits, . _ -`);
+    }
+    if (!byManager.has(d.manager_id)) byManager.set(d.manager_id, []);
+    byManager.get(d.manager_id).push(d);
+  }
+  return [...byManager.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([manager, rows]) => ({
+    manager_id: manager,
+    file: `manager-${manager}.csv`,
+    rows: [...rows].sort((a, b) => order[a.standing] - order[b.standing] || a.timesheet_id.localeCompare(b.timesheet_id)),
+  }));
+}
+
 const stampTime = (s) => {
   const mins = s.minutes % 1440;
   return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
@@ -252,8 +282,13 @@ function main(argv) {
   writeFileSync(join(args['out-dir'], 'approval-turnaround-weeks.csv'), toCsv(r.weeks, WEEK_COLUMNS));
   writeFileSync(join(args['out-dir'], 'approval-timesheets.csv'), toCsv(r.detail, DETAIL_COLUMNS));
   writeFileSync(join(args['out-dir'], 'approval-manager-exports.csv'), toCsv(r.exports, EXPORT_COLUMNS));
+  const shares = managerShares({ detail: r.detail, exportId: args['export-id'] || null });
+  if (args['export-id'] && !shares.length) throw new Error(`no timesheets are meant for export "${args['export-id']}"`);
+  mkdirSync(join(args['out-dir'], 'share'), { recursive: true });
+  for (const s of shares) writeFileSync(join(args['out-dir'], 'share', s.file), toCsv(s.rows, DETAIL_COLUMNS));
   const affected = r.detail.filter((d) => d.standing === 'LATE' || d.standing === 'PENDING_PAST_CUT_OFF').length;
   console.log(`${r.sheets.length} timesheets; ${r.weeks.length} manager-weeks; ${affected} after the cut-off.`);
+  console.log(`${shares.length} manager files in ${join(args['out-dir'], 'share')}; nothing has been sent.`);
   if (!args['as-of']) console.log('No --as-of given: timesheets still waiting are PENDING, not PENDING_PAST_CUT_OFF.');
 }
 

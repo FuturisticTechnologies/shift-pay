@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildApprovalReport, parseStamp, hoursText, median,
+  buildApprovalReport, managerShares, parseStamp, hoursText, median,
 } from '../../tools/analyst/approval-turnaround.mjs';
 
 let n = 0;
@@ -240,5 +240,56 @@ describe('cut-off', () => {
 
   test('a timesheet with no export_id is refused', () => {
     assert.throws(() => cut([withExport(approved('M1', '2026-09-10 09:00'), '')]), /export_id is blank/);
+  });
+});
+
+describe('sharing with managers', () => {
+  const CUTS = [
+    { export_id: 'X1', export_date: '2026-09-14', cut_off: '2026-09-11 17:00' },
+    { export_id: 'X2', export_date: '2026-09-28', cut_off: '2026-09-25 17:00' },
+  ];
+  const withExport = (s, exportId) => ({ ...s, export_id: exportId });
+  const detailOf = (timesheets, asOf = '2026-09-13 09:00') =>
+    buildApprovalReport({ timesheets, cutOffs: CUTS, asOf }).detail;
+
+  const mixed = () => [
+    withExport(approved('M1', '2026-09-10 09:00', '2026-09-08 09:00'), 'X1'),
+    withExport(approved('M1', '2026-09-12 09:00', '2026-09-08 09:00'), 'X1'),
+    withExport(sheet('M1', 'submitted', '', '2026-09-08 09:00'), 'X1'),
+    withExport(approved('M1', '2026-09-20 09:00', '2026-09-15 09:00'), 'X2'),
+    withExport(approved('M2', '2026-09-12 09:00', '2026-09-08 09:00'), 'X1'),
+  ];
+
+  test('each manager gets a file of their own timesheets and no one else\'s', () => {
+    const shares = managerShares({ detail: detailOf(mixed()) });
+    assert.deepEqual(shares.map((s) => [s.manager_id, s.file, s.rows.length]),
+      [['M1', 'manager-M1.csv', 4], ['M2', 'manager-M2.csv', 1]]);
+    for (const s of shares) assert.ok(s.rows.every((r) => r.manager_id === s.manager_id));
+  });
+
+  test('timesheets that need action come first: past the cut-off, waiting, late, rejected, on time', () => {
+    const rows = managerShares({ detail: detailOf(mixed()), exportId: 'X1' })[0].rows;
+    assert.deepEqual(rows.map((r) => r.standing), ['PENDING_PAST_CUT_OFF', 'LATE', 'ON_TIME']);
+  });
+
+  test('an export id limits the files to the timesheets meant for that export', () => {
+    const shares = managerShares({ detail: detailOf(mixed()), exportId: 'X2' });
+    assert.deepEqual(shares.map((s) => [s.manager_id, s.rows.length]), [['M1', 1]]);
+  });
+
+  test('an export no timesheet is meant for gives no files', () => {
+    assert.deepEqual(managerShares({ detail: detailOf(mixed()), exportId: 'X9' }), []);
+  });
+
+  test('a manager id that could climb out of the folder is refused', () => {
+    const detail = detailOf([withExport(approved('..\\evil', '2026-09-10 09:00'), 'X1')]);
+    assert.throws(() => managerShares({ detail }), /cannot be used in a file name/);
+    const slash = detailOf([withExport(approved('a/b', '2026-09-10 09:00'), 'X1')]);
+    assert.throws(() => managerShares({ detail: slash }), /cannot be used in a file name/);
+  });
+
+  test('a manager id of letters, digits, dot, underscore and hyphen is accepted', () => {
+    const detail = detailOf([withExport(approved('mgr.01_a-b', '2026-09-10 09:00'), 'X1')]);
+    assert.equal(managerShares({ detail })[0].file, 'manager-mgr.01_a-b.csv');
   });
 });
