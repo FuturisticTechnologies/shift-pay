@@ -2,26 +2,38 @@
  * SP-269 — Timesheet approval turnaround, by manager and week.
  *
  * Measures the time from a timesheet being submitted to its manager approving it, by manager
- * and by the week it was submitted. Read-only; it takes a CSV extract and writes CSV.
+ * and by the week it was submitted, flags the approvals that arrived after the cut-off for the
+ * export they were meant for, and shows how many hours those approvals affect. Read-only; it
+ * takes CSV extracts and writes CSV.
  *
  * The approval state lives on the monthly-timesheet row (status, approver, actioned_on), so
- * that row is the input. It is not in the repository, so it is an extract. Nothing is assumed:
+ * that row is the input. The export calendar is not in the repository either. Nothing is assumed:
  *   - A status the tool does not know stops the run; it is never counted as approved.
  *   - A timesheet actioned before it was submitted stops the run. A negative turnaround is a
  *     data error, not a fast approval.
+ *   - A timesheet whose export_id is not in cut-offs.csv stops the run; it is never treated as on time.
  *
- * Input (UTF-8 CSV, header row; times YYYY-MM-DD HH:MM, 24 hour, one time zone throughout):
- *   timesheets.csv  timesheet_id, employee_id, manager_id, submitted_on, actioned_on, status, hours
+ * Inputs (UTF-8 CSV, header row; times YYYY-MM-DD HH:MM, 24 hour, one time zone throughout):
+ *   timesheets.csv  timesheet_id, employee_id, manager_id, export_id, submitted_on, actioned_on, status, hours
  *                   status is submitted, approved or rejected. actioned_on is blank while submitted.
+ *                   export_id is the export the timesheet is meant to be paid in.
  *                   hours is the total hours on the timesheet, at most 2 places.
+ *   cut-offs.csv    export_id, export_date, cut_off
+ *                   cut_off is the last moment an approval counts for that export; an approval
+ *                   at exactly the cut-off is on time. It may not be after the export date.
  *
  * Definitions:
  *   turnaround  hours from submitted_on to actioned_on, two places, half up. Measured for
  *               approved timesheets only; a rejection is not an approval.
  *   week        the ISO week the timesheet was submitted in, Monday to Sunday; week_start is the Monday.
+ *   LATE        approved after the cut-off.
+ *   PENDING_PAST_CUT_OFF  still submitted, and --as-of is after the cut-off. It has missed the export
+ *               unless it is approved and the export is held.
+ *   affected    the hours on the timesheets that are LATE or PENDING_PAST_CUT_OFF.
  *
  * Usage:
- *   node tools/analyst/approval-turnaround.mjs --timesheets timesheets.csv --out-dir out
+ *   node tools/analyst/approval-turnaround.mjs --timesheets timesheets.csv --cut-offs cut-offs.csv \
+ *     [--as-of "2026-09-30 09:00"] --out-dir out
  */
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -56,6 +68,20 @@ export function median(values) {
   return v.length % 2 ? { num: v[mid], den: 1 } : { num: v[mid - 1] + v[mid], den: 2 };
 }
 
+export function parseCutOffs(rows) {
+  const byId = new Map();
+  rows.forEach((r, i) => {
+    const where = `cut-offs row ${i + 2}`;
+    if (!r.export_id) throw new Error(`${where}: export_id is blank`);
+    if (byId.has(r.export_id)) throw new Error(`${where}: export_id ${r.export_id} appears twice`);
+    const cutOff = parseStamp(r.cut_off, `${where} cut_off`);
+    const exportDate = parseStamp(`${r.export_date} 00:00`, `${where} export_date`).date;
+    if (cutOff.date > exportDate) throw new Error(`${where}: the cut-off is after the export date`);
+    byId.set(r.export_id, { id: r.export_id, exportDate, cutOff });
+  });
+  return byId;
+}
+
 export function parseTimesheets(rows) {
   const seen = new Set();
   return rows.map((r, i) => {
@@ -64,6 +90,7 @@ export function parseTimesheets(rows) {
     if (seen.has(r.timesheet_id)) throw new Error(`${where}: timesheet_id ${r.timesheet_id} appears twice`);
     seen.add(r.timesheet_id);
     if (!r.manager_id) throw new Error(`${where}: manager_id is blank`);
+    if (!r.export_id) throw new Error(`${where}: export_id is blank`);
     if (!STATUSES.includes(r.status)) {
       throw new Error(`${where}: status "${r.status}" is not submitted, approved or rejected`);
     }
@@ -81,8 +108,8 @@ export function parseTimesheets(rows) {
     const hours = toMinor(r.hours);
     if (hours < 0n) throw new Error(`${where}: hours "${r.hours}" is negative`);
     return {
-      id: r.timesheet_id, employee: r.employee_id, manager: r.manager_id, status: r.status,
-      submitted, actioned, hours, week: weekStart(submitted.date),
+      id: r.timesheet_id, employee: r.employee_id, manager: r.manager_id, exportId: r.export_id,
+      status: r.status, submitted, actioned, hours, week: weekStart(submitted.date),
       turnaround: actioned ? actioned.minutes - submitted.minutes : null,
     };
   });
@@ -96,8 +123,28 @@ const byKeys = (...fields) => (a, b) => {
   return 0;
 };
 
-export function buildApprovalReport({ timesheets }) {
+const AFFECTED = ['LATE', 'PENDING_PAST_CUT_OFF'];
+
+// How a timesheet stands against the cut-off of its export. `asOf` is a parsed stamp or null.
+function classify(t, cutOff, asOf) {
+  if (t.status === 'rejected') return 'REJECTED';
+  if (t.status === 'approved') return t.actioned.minutes > cutOff.minutes ? 'LATE' : 'ON_TIME';
+  return asOf && asOf.minutes > cutOff.minutes ? 'PENDING_PAST_CUT_OFF' : 'PENDING';
+}
+
+export function buildApprovalReport({ timesheets, cutOffs, asOf = null }) {
   const sheets = parseTimesheets(timesheets);
+  const exportsById = parseCutOffs(cutOffs);
+  const asOfStamp = asOf ? parseStamp(asOf, '--as-of') : null;
+
+  for (const t of sheets) {
+    const x = exportsById.get(t.exportId);
+    if (!x) throw new Error(`timesheet ${t.id}: export_id "${t.exportId}" is not in cut-offs.csv`);
+    t.cutOff = x.cutOff;
+    t.exportDate = x.exportDate;
+    t.standing = classify(t, x.cutOff, asOfStamp);
+    t.affected = AFFECTED.includes(t.standing);
+  }
 
   const groups = new Map();
   for (const t of sheets) {
@@ -114,6 +161,8 @@ export function buildApprovalReport({ timesheets }) {
       rejected: g.rows.filter((t) => t.status === 'rejected').length,
       pending: g.rows.filter((t) => t.status === 'submitted').length,
       average_hours: '', median_hours: '', longest_hours: '',
+      after_cut_off: g.rows.filter((t) => t.affected).length,
+      hours_affected: fromMinor(g.rows.filter((t) => t.affected).reduce((n, t) => n + t.hours, 0n)),
     };
     if (times.length) {
       const total = times.reduce((n, x) => n + x, 0);
@@ -125,12 +174,59 @@ export function buildApprovalReport({ timesheets }) {
     return row;
   }).sort(byKeys('manager_id', 'week_start'));
 
-  return { weeks, sheets };
+  // One row per timesheet: the evidence behind every count above.
+  const detail = sheets.map((t) => ({
+    manager_id: t.manager, export_id: t.exportId, export_date: t.exportDate, timesheet_id: t.id,
+    employee_id: t.employee, submitted_on: `${t.submitted.date} ${stampTime(t.submitted)}`,
+    actioned_on: t.actioned ? `${t.actioned.date} ${stampTime(t.actioned)}` : '',
+    cut_off: `${t.cutOff.date} ${stampTime(t.cutOff)}`, status: t.status, standing: t.standing,
+    turnaround_hours: t.turnaround === null ? '' : hoursText(t.turnaround),
+    hours_after_cut_off: t.standing === 'LATE' ? hoursText(t.actioned.minutes - t.cutOff.minutes) : '',
+    timesheet_hours: fromMinor(t.hours),
+  })).sort(byKeys('manager_id', 'export_id', 'timesheet_id'));
+
+  // One row per manager per export: what a manager is told before that export.
+  const perExport = new Map();
+  for (const t of sheets) {
+    const k = `${t.manager}|${t.exportId}`;
+    if (!perExport.has(k)) {
+      perExport.set(k, {
+        manager_id: t.manager, export_id: t.exportId, export_date: t.exportDate, timesheets: 0,
+        approved_on_time: 0, approved_late: 0, pending_past_cut_off: 0, pending: 0, rejected: 0, affected: 0n,
+      });
+    }
+    const s = perExport.get(k);
+    s.timesheets += 1;
+    if (t.standing === 'ON_TIME') s.approved_on_time += 1;
+    if (t.standing === 'LATE') s.approved_late += 1;
+    if (t.standing === 'PENDING_PAST_CUT_OFF') s.pending_past_cut_off += 1;
+    if (t.standing === 'PENDING') s.pending += 1;
+    if (t.standing === 'REJECTED') s.rejected += 1;
+    if (t.affected) s.affected += t.hours;
+  }
+  const exports = [...perExport.values()].map((s) => ({
+    ...s, hours_affected: fromMinor(s.affected),
+  })).sort(byKeys('manager_id', 'export_date', 'export_id'));
+
+  return { weeks, detail, exports, sheets };
 }
+
+const stampTime = (s) => {
+  const mins = s.minutes % 1440;
+  return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+};
 
 const WEEK_COLUMNS = [
   'manager_id', 'week_start', 'submitted', 'approved', 'rejected', 'pending',
-  'average_hours', 'median_hours', 'longest_hours',
+  'average_hours', 'median_hours', 'longest_hours', 'after_cut_off', 'hours_affected',
+];
+const DETAIL_COLUMNS = [
+  'manager_id', 'export_id', 'export_date', 'timesheet_id', 'employee_id', 'submitted_on', 'actioned_on',
+  'cut_off', 'status', 'standing', 'turnaround_hours', 'hours_after_cut_off', 'timesheet_hours',
+];
+const EXPORT_COLUMNS = [
+  'manager_id', 'export_id', 'export_date', 'timesheets', 'approved_on_time', 'approved_late',
+  'pending_past_cut_off', 'pending', 'rejected', 'hours_affected',
 ];
 
 function parseArgs(argv) {
@@ -145,14 +241,20 @@ function parseArgs(argv) {
 
 function main(argv) {
   const args = parseArgs(argv);
-  const missing = ['timesheets', 'out-dir'].filter((k) => !args[k]);
+  const missing = ['timesheets', 'cut-offs', 'out-dir'].filter((k) => !args[k]);
   if (missing.length) throw new Error(`missing --${missing.join(', --')}`);
 
   const read = (p) => parseCsv(readFileSync(p, 'utf8'));
-  const r = buildApprovalReport({ timesheets: read(args.timesheets) });
+  const r = buildApprovalReport({
+    timesheets: read(args.timesheets), cutOffs: read(args['cut-offs']), asOf: args['as-of'] || null,
+  });
   mkdirSync(args['out-dir'], { recursive: true });
   writeFileSync(join(args['out-dir'], 'approval-turnaround-weeks.csv'), toCsv(r.weeks, WEEK_COLUMNS));
-  console.log(`${r.sheets.length} timesheets; ${r.weeks.length} manager-weeks.`);
+  writeFileSync(join(args['out-dir'], 'approval-timesheets.csv'), toCsv(r.detail, DETAIL_COLUMNS));
+  writeFileSync(join(args['out-dir'], 'approval-manager-exports.csv'), toCsv(r.exports, EXPORT_COLUMNS));
+  const affected = r.detail.filter((d) => d.standing === 'LATE' || d.standing === 'PENDING_PAST_CUT_OFF').length;
+  console.log(`${r.sheets.length} timesheets; ${r.weeks.length} manager-weeks; ${affected} after the cut-off.`);
+  if (!args['as-of']) console.log('No --as-of given: timesheets still waiting are PENDING, not PENDING_PAST_CUT_OFF.');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -7,12 +7,14 @@ import {
 let n = 0;
 // Submitted Tue 2026-09-08 09:00 (week of Mon 2026-09-07) unless given.
 const sheet = (manager, status, actioned = '', submitted = '2026-09-08 09:00', hours = '40') =>
-  ({ timesheet_id: `T${++n}`, employee_id: `E${n}`, manager_id: manager, submitted_on: submitted,
+  ({ timesheet_id: `T${++n}`, employee_id: `E${n}`, manager_id: manager, export_id: 'X1', submitted_on: submitted,
     actioned_on: actioned, status, hours });
 
 const approved = (manager, actioned, submitted, hours) => sheet(manager, 'approved', actioned, submitted, hours);
 
-const run = (timesheets) => buildApprovalReport({ timesheets });
+// One export with a cut-off far enough away that these tests, which are about turnaround, never reach it.
+const FAR = [{ export_id: 'X1', export_date: '2026-12-31', cut_off: '2026-12-30 17:00' }];
+const run = (timesheets) => buildApprovalReport({ timesheets, cutOffs: FAR });
 
 describe('time stamps', () => {
   test('a date and a 24 hour time are read; a space or a T may separate them', () => {
