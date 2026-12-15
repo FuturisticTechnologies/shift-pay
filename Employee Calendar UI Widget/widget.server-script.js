@@ -12,7 +12,7 @@
    *   x_1995110_shift_0_shift_co_entitlement      which compound-OC entries granted CO rights
    *
    * Holiday dates come from a cmn_schedule record whose sys_id is stored in
-   * system property x_shiftpay.holiday_schedule.
+   * system property x_1995110_shift_0.holiday_schedule.
    *
    * Month convention:
    *   client / JS / data.month / input.month  →  0-indexed (0 = January)
@@ -25,7 +25,7 @@
   var TABLE_SUM  = options.summary_table     || 'x_1995110_shift_0_shift_submission_summary';
   var TABLE_ENT  = options.entitlement_table || 'x_1995110_shift_0_shift_co_entitlement';
   var TABLE_CHG  = options.change_table      || 'x_1995110_shift_0_shift_day_change';
-  var HOLIDAY_PROP = 'x_shiftpay.holiday_schedule';
+  var HOLIDAY_PROP = 'x_1995110_shift_0.holiday_schedule';
   var USER_ID    = gs.getUserID();
 
   // CO entitlement is an optional capability. When disabled, the server skips
