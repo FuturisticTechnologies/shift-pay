@@ -633,7 +633,7 @@ Weekend/holiday detection reads a `cmn_schedule` (via `cmn_schedule_span`) whose
 
 | Property | Value |
 |----------|-------|
-| `x_shiftpay.holiday_schedule` | sys_id of your `cmn_schedule` record |
+| `x_1995110_shift_0.holiday_schedule` | sys_id of your `cmn_schedule` record |
 
 > ⚠ **This property does not currently exist on the instance**, so no date is ever classified
 > as a holiday and nothing warns. See [TC-SP-030](#known-defects--open-findings).
@@ -745,7 +745,7 @@ Recorded in [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md), 
 |---|---|---|
 | **TC-SP-004** | P1 | **Fixed in source by SP-164; open on the instance until the calendar widget is redeployed.** Every server-side refusal in the calendar used to be invisible and the client repainted as if the write succeeded. The server now sets `data.error` on every refusal path (keeping `gs.addErrorMessage()`), and the client shows it in `c.saveError` / `c.bulkError` / `c.copyError` / `c.submitError` instead of repainting. The case is now expected to pass. |
 | **TC-SP-005** | P2 | `L` and `Not Eligible` carry `allow_weekend_holiday = true`, so a Saturday offers six shifts where the business rules allow four. A data fix — untick the flag on those two catalogue rows. |
-| **TC-SP-030** | — | `x_shiftpay.holiday_schedule` does not exist — no `x_shiftpay.*` property does — so `holidays()` returns `{}`, no date is ever a holiday, and nothing warns. Not automated: it produces no screenshot. |
+| **TC-SP-030** | — | `x_1995110_shift_0.holiday_schedule` does not exist — no `x_shiftpay.*` property does — so `holidays()` returns `{}`, no date is ever a holiday, and nothing warns. Not automated: it produces no screenshot. |
 | **TC-SP-031** | — | The employee calendar's five default option table names name no table. It runs only on its `sp_instance` overrides. Not automated, for the same reason. Fixed in source by SP-61, with the Landing Page's two; open on the instance until the widgets are redeployed. |
 | **TC-SP-009** | P2 | **Fixed in source by SP-57; SP-177 reconciled the pack.** The `.shift-mgr__stat--lead` tile was bound to `c.data.counts.all` instead of `c.data.counts.submitted`. It now reads `submitted`, the status filter shows the same counts, and `testing/unit/manager-stat-tiles.test.mjs` pins the bindings. Open on the instance until the Manager Approval widget is redeployed. |
 

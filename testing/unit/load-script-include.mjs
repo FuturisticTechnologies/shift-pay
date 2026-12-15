@@ -34,7 +34,7 @@ export function loadScriptInclude(names, globals = {}) {
     gs: {
       getUserID: () => 'unit-test-user',
       // No system property is set, so every lookup takes its default. That is
-      // the instance today for x_shiftpay.holiday_schedule (TC-SP-030).
+      // the instance today for x_1995110_shift_0.holiday_schedule (TC-SP-030).
       getProperty: (_name, fallback) => fallback,
       info: () => {},
       warn: () => {},
