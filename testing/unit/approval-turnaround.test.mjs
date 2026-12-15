@@ -1,0 +1,129 @@
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildApprovalReport, parseStamp, hoursText, median,
+} from '../../tools/analyst/approval-turnaround.mjs';
+
+let n = 0;
+// Submitted Tue 2026-09-08 09:00 (week of Mon 2026-09-07) unless given.
+const sheet = (manager, status, actioned = '', submitted = '2026-09-08 09:00', hours = '40') =>
+  ({ timesheet_id: `T${++n}`, employee_id: `E${n}`, manager_id: manager, submitted_on: submitted,
+    actioned_on: actioned, status, hours });
+
+const approved = (manager, actioned, submitted, hours) => sheet(manager, 'approved', actioned, submitted, hours);
+
+const run = (timesheets) => buildApprovalReport({ timesheets });
+
+describe('time stamps', () => {
+  test('a date and a 24 hour time are read; a space or a T may separate them', () => {
+    assert.equal(parseStamp('2026-09-08 09:00', 'x').date, '2026-09-08');
+    assert.equal(parseStamp('2026-09-08T09:00', 'x').minutes - parseStamp('2026-09-08 08:00', 'x').minutes, 60);
+  });
+
+  test('a bad format, a bad time and a day in no month are refused', () => {
+    assert.throws(() => parseStamp('08/09/2026 09:00', 'x'), /not a time as/);
+    assert.throws(() => parseStamp('2026-09-08 24:00', 'x'), /not a time as/);
+    assert.throws(() => parseStamp('2026-09-08', 'x'), /not a time as/);
+    assert.throws(() => parseStamp('2026-02-30 09:00', 'x'), /not a real date/);
+  });
+
+  test('hours are shown to two places, half up', () => {
+    assert.equal(hoursText(90), '1.50');
+    assert.equal(hoursText(20), '0.33');
+    assert.equal(hoursText(40), '0.67');
+    assert.equal(hoursText(0), '0.00');
+  });
+
+  test('the median of an even count is the mean of the middle two', () => {
+    assert.deepEqual(median([60, 600, 120]), { num: 120, den: 1 });
+    assert.deepEqual(median([60, 120, 600, 1200]), { num: 720, den: 2 });
+  });
+});
+
+describe('turnaround by manager and week', () => {
+  test('time from submission to approval is measured in hours', () => {
+    const r = run([approved('M1', '2026-09-09 09:00')]);
+    assert.deepEqual(r.weeks, [{
+      manager_id: 'M1', week_start: '2026-09-07', submitted: 1, approved: 1, rejected: 0, pending: 0,
+      average_hours: '24.00', median_hours: '24.00', longest_hours: '24.00',
+    }]);
+  });
+
+  test('average, median and longest are separate measures', () => {
+    // 2h, 4h and 24h: average 10, median 4, longest 24.
+    const r = run([
+      approved('M1', '2026-09-08 11:00'), approved('M1', '2026-09-08 13:00'), approved('M1', '2026-09-09 09:00'),
+    ]);
+    const w = r.weeks[0];
+    assert.deepEqual([w.average_hours, w.median_hours, w.longest_hours], ['10.00', '4.00', '24.00']);
+  });
+
+  test('the average is rounded half up to two places', () => {
+    // 20, 20 and 21 minutes: 61 / 3 = 20.333 min = 0.339 h.
+    const r = run([
+      approved('M1', '2026-09-08 09:20'), approved('M1', '2026-09-08 09:20'), approved('M1', '2026-09-08 09:21'),
+    ]);
+    assert.equal(r.weeks[0].average_hours, '0.34');
+  });
+
+  test('the week is the one the timesheet was submitted in, not the one it was approved in', () => {
+    const r = run([approved('M1', '2026-09-15 10:00', '2026-09-11 17:00')]);
+    assert.equal(r.weeks[0].week_start, '2026-09-07');
+  });
+
+  test('a Sunday submission belongs to the week that began on the Monday before it', () => {
+    const r = run([approved('M1', '2026-09-14 09:00', '2026-09-13 20:00')]);
+    assert.equal(r.weeks[0].week_start, '2026-09-07');
+  });
+
+  test('a different manager or week is a separate row', () => {
+    const r = run([
+      approved('M1', '2026-09-09 09:00'), approved('M2', '2026-09-09 09:00'),
+      approved('M1', '2026-09-16 09:00', '2026-09-15 09:00'),
+    ]);
+    assert.deepEqual(r.weeks.map((w) => `${w.manager_id} ${w.week_start}`),
+      ['M1 2026-09-07', 'M1 2026-09-14', 'M2 2026-09-07']);
+  });
+
+  test('a rejection and a pending timesheet are counted but never measured', () => {
+    const r = run([
+      approved('M1', '2026-09-08 11:00'), sheet('M1', 'rejected', '2026-09-30 09:00'), sheet('M1', 'submitted'),
+    ]);
+    const w = r.weeks[0];
+    assert.deepEqual([w.submitted, w.approved, w.rejected, w.pending], [3, 1, 1, 1]);
+    assert.equal(w.average_hours, '2.00');
+  });
+
+  test('a week with nothing approved has blank measures, not zero', () => {
+    const r = run([sheet('M1', 'submitted'), sheet('M1', 'rejected', '2026-09-09 09:00')]);
+    const w = r.weeks[0];
+    assert.deepEqual([w.average_hours, w.median_hours, w.longest_hours], ['', '', '']);
+  });
+
+  test('approval in the same minute as submission is a turnaround of zero', () => {
+    const r = run([approved('M1', '2026-09-08 09:00')]);
+    assert.equal(r.weeks[0].longest_hours, '0.00');
+  });
+});
+
+describe('input checks', () => {
+  test('an unknown status stops the run rather than counting as approved', () => {
+    assert.throws(() => run([sheet('M1', 'auto-approved', '2026-09-09 09:00')]), /status "auto-approved"/);
+  });
+
+  test('a timesheet actioned before it was submitted stops the run', () => {
+    assert.throws(() => run([approved('M1', '2026-09-08 08:59')]), /actioned before it was submitted/);
+  });
+
+  test('an approved timesheet needs an actioned_on and a submitted one must not have one', () => {
+    assert.throws(() => run([sheet('M1', 'approved', '')]), /has no actioned_on/);
+    assert.throws(() => run([sheet('M1', 'submitted', '2026-09-09 09:00')]), /has an actioned_on/);
+  });
+
+  test('a blank manager, a repeated id and negative hours are refused', () => {
+    assert.throws(() => run([approved('', '2026-09-09 09:00')]), /manager_id is blank/);
+    const a = approved('M1', '2026-09-09 09:00');
+    assert.throws(() => run([a, { ...a }]), /appears twice/);
+    assert.throws(() => run([approved('M1', '2026-09-09 09:00', undefined, '-1')]), /negative/);
+  });
+});
