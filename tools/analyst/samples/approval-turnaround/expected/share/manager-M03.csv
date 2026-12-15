@@ -1,0 +1,5 @@
+manager_id,export_id,export_date,timesheet_id,employee_id,submitted_on,actioned_on,cut_off,status,standing,turnaround_hours,hours_after_cut_off,timesheet_hours
+M03,EXP-2026-09B,2026-09-28,TS-015,E109,2026-09-22 10:00,,2026-09-25 17:00,submitted,PENDING_PAST_CUT_OFF,,,42.00
+M03,EXP-2026-09A,2026-09-14,TS-009,E109,2026-09-09 09:00,2026-09-13 20:15,2026-09-11 17:00,approved,LATE,107.25,51.25,41.25
+M03,EXP-2026-09A,2026-09-14,TS-008,E108,2026-09-07 08:30,2026-09-07 12:30,2026-09-11 17:00,approved,ON_TIME,4.00,,32.00
+M03,EXP-2026-09B,2026-09-28,TS-014,E108,2026-09-21 09:00,2026-09-22 09:00,2026-09-25 17:00,approved,ON_TIME,24.00,,40.00
