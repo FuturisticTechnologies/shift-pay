@@ -204,8 +204,8 @@ export function buildApprovalReport({ timesheets, cutOffs, asOf = null }) {
     if (t.standing === 'REJECTED') s.rejected += 1;
     if (t.affected) s.affected += t.hours;
   }
-  const exports = [...perExport.values()].map((s) => ({
-    ...s, hours_affected: fromMinor(s.affected),
+  const exports = [...perExport.values()].map(({ affected, ...s }) => ({
+    ...s, hours_affected: fromMinor(affected),
   })).sort(byKeys('manager_id', 'export_date', 'export_id'));
 
   return { weeks, detail, exports, sheets };

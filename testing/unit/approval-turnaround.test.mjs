@@ -48,6 +48,7 @@ describe('turnaround by manager and week', () => {
     assert.deepEqual(r.weeks, [{
       manager_id: 'M1', week_start: '2026-09-07', submitted: 1, approved: 1, rejected: 0, pending: 0,
       average_hours: '24.00', median_hours: '24.00', longest_hours: '24.00',
+      after_cut_off: 0, hours_affected: '0.00',
     }]);
   });
 
@@ -127,5 +128,117 @@ describe('input checks', () => {
     const a = approved('M1', '2026-09-09 09:00');
     assert.throws(() => run([a, { ...a }]), /appears twice/);
     assert.throws(() => run([approved('M1', '2026-09-09 09:00', undefined, '-1')]), /negative/);
+  });
+});
+
+// Cut-off Fri 2026-09-11 17:00 for export X1; export on Mon 2026-09-14.
+describe('cut-off', () => {
+  const CUTS = [
+    { export_id: 'X1', export_date: '2026-09-14', cut_off: '2026-09-11 17:00' },
+    { export_id: 'X2', export_date: '2026-09-28', cut_off: '2026-09-25 17:00' },
+  ];
+  const withExport = (s, exportId) => ({ ...s, export_id: exportId });
+  const cut = (timesheets, asOf) => buildApprovalReport({ timesheets, cutOffs: CUTS, asOf });
+  const standing = (r) => r.detail.map((d) => d.standing);
+
+  test('an approval after the cut-off is LATE and says by how many hours', () => {
+    const r = cut([approved('M1', '2026-09-12 09:30', '2026-09-08 09:00', '37.50')]);
+    assert.deepEqual(standing(r), ['LATE']);
+    assert.equal(r.detail[0].hours_after_cut_off, '16.50');
+  });
+
+  test('an approval before the cut-off is ON_TIME', () => {
+    assert.deepEqual(standing(cut([approved('M1', '2026-09-11 16:59', '2026-09-08 09:00')])), ['ON_TIME']);
+  });
+
+  test('an approval at exactly the cut-off is on time; one minute later is late', () => {
+    const r = cut([
+      approved('M1', '2026-09-11 17:00', '2026-09-08 09:00'),
+      approved('M1', '2026-09-11 17:01', '2026-09-08 09:00'),
+    ]);
+    assert.deepEqual(r.detail.map((d) => d.standing).sort(), ['LATE', 'ON_TIME']);
+    assert.deepEqual(r.detail.filter((d) => d.standing === 'LATE').map((d) => d.actioned_on), ['2026-09-11 17:01']);
+  });
+
+  test('each timesheet is held to the cut-off of its own export', () => {
+    // Approved Mon 14 Sep: after X1's cut-off, well before X2's.
+    const r = cut([
+      withExport(approved('M1', '2026-09-14 10:00', '2026-09-08 09:00'), 'X1'),
+      withExport(approved('M1', '2026-09-14 10:00', '2026-09-08 09:00'), 'X2'),
+    ]);
+    assert.deepEqual(r.detail.map((d) => [d.export_id, d.standing]), [['X1', 'LATE'], ['X2', 'ON_TIME']]);
+  });
+
+  test('hours affected are the timesheet hours of the late approvals, not the lateness', () => {
+    const r = cut([
+      approved('M1', '2026-09-12 09:00', '2026-09-08 09:00', '40'),
+      approved('M1', '2026-09-13 09:00', '2026-09-09 09:00', '37.5'),
+      approved('M1', '2026-09-10 09:00', '2026-09-08 09:00', '38'),
+    ]);
+    assert.equal(r.weeks[0].after_cut_off, 2);
+    assert.equal(r.weeks[0].hours_affected, '77.50');
+    assert.equal(r.exports[0].hours_affected, '77.50');
+  });
+
+  test('a rejection is never late, whenever it was actioned', () => {
+    const r = cut([withExport(sheet('M1', 'rejected', '2026-09-20 09:00'), 'X1')]);
+    assert.deepEqual(standing(r), ['REJECTED']);
+    assert.equal(r.weeks[0].hours_affected, '0.00');
+  });
+
+  test('a timesheet still waiting is only past the cut-off when --as-of says time has passed it', () => {
+    const waiting = () => [withExport(sheet('M1', 'submitted', '', '2026-09-08 09:00', '40'), 'X1')];
+    assert.deepEqual(standing(cut(waiting())), ['PENDING']);
+    assert.deepEqual(standing(cut(waiting(), '2026-09-11 17:00')), ['PENDING']);
+    assert.deepEqual(standing(cut(waiting(), '2026-09-11 17:01')), ['PENDING_PAST_CUT_OFF']);
+    assert.equal(cut(waiting(), '2026-09-12 09:00').weeks[0].hours_affected, '40.00');
+    assert.equal(cut(waiting()).weeks[0].hours_affected, '0.00');
+  });
+
+  test('the manager summary has one row per manager and export with the counts', () => {
+    const r = cut([
+      approved('M1', '2026-09-10 09:00', '2026-09-08 09:00', '40'),
+      approved('M1', '2026-09-12 09:00', '2026-09-08 09:00', '30'),
+      sheet('M1', 'rejected', '2026-09-10 09:00'),
+      sheet('M1', 'submitted', '', '2026-09-08 09:00', '20'),
+      approved('M2', '2026-09-10 09:00', '2026-09-08 09:00', '40'),
+    ].map((s) => withExport(s, 'X1')), '2026-09-13 09:00');
+    assert.deepEqual(r.exports, [
+      { manager_id: 'M1', export_id: 'X1', export_date: '2026-09-14', timesheets: 4, approved_on_time: 1,
+        approved_late: 1, pending_past_cut_off: 1, pending: 0, rejected: 1, hours_affected: '50.00' },
+      { manager_id: 'M2', export_id: 'X1', export_date: '2026-09-14', timesheets: 1, approved_on_time: 1,
+        approved_late: 0, pending_past_cut_off: 0, pending: 0, rejected: 0, hours_affected: '0.00' },
+    ]);
+  });
+
+  test('the detail rows carry the evidence: times, cut-off, turnaround and hours', () => {
+    const r = cut([approved('M1', '2026-09-12 09:30', '2026-09-08 09:00', '37.5')]);
+    assert.deepEqual(r.detail[0], {
+      manager_id: 'M1', export_id: 'X1', export_date: '2026-09-14', timesheet_id: r.detail[0].timesheet_id,
+      employee_id: r.detail[0].employee_id, submitted_on: '2026-09-08 09:00', actioned_on: '2026-09-12 09:30',
+      cut_off: '2026-09-11 17:00', status: 'approved', standing: 'LATE', turnaround_hours: '96.50',
+      hours_after_cut_off: '16.50', timesheet_hours: '37.50',
+    });
+  });
+
+  test('a timesheet for an export that is not in the cut-offs stops the run', () => {
+    assert.throws(() => cut([withExport(approved('M1', '2026-09-10 09:00'), 'X9')]), /export_id "X9" is not in cut-offs/);
+  });
+
+  test('a bad cut-off row stops the run', () => {
+    const t = [approved('M1', '2026-09-10 09:00')].map((s) => withExport(s, 'X1'));
+    const bad = (row) => () => buildApprovalReport({ timesheets: t, cutOffs: [row] });
+    assert.throws(bad({ export_id: 'X1', export_date: '2026-09-14', cut_off: '2026-09-15 09:00' }), /cut-off is after the export date/);
+    assert.throws(bad({ export_id: 'X1', export_date: '2026-09-14', cut_off: '14/09/2026' }), /not a time as/);
+    assert.throws(bad({ export_id: '', export_date: '2026-09-14', cut_off: '2026-09-11 17:00' }), /export_id is blank/);
+    assert.throws(() => buildApprovalReport({ timesheets: t, cutOffs: [CUTS[0], CUTS[0]] }), /appears twice/);
+  });
+
+  test('a bad --as-of stops the run', () => {
+    assert.throws(() => cut([withExport(approved('M1', '2026-09-10 09:00'), 'X1')], 'yesterday'), /--as-of/);
+  });
+
+  test('a timesheet with no export_id is refused', () => {
+    assert.throws(() => cut([withExport(approved('M1', '2026-09-10 09:00'), '')]), /export_id is blank/);
   });
 });
