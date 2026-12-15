@@ -280,3 +280,16 @@ node tools/analyst/overtime-premium.mjs \
 ```
 
 Writes `overtime-manager-weeks.csv`, `overtime-flagged-employees.csv`, `overtime-period-trend.csv` and `overtime-direction.csv`. `--threshold` is required and is per employee per week; `--last-periods` is optional (default 6). The output for this sample run is in `samples/overtime-premium/expected/`, and `overtime-premium-definitions.md` states what is counted and what is not.
+
+## Timesheet approval turnaround (SP-269)
+
+`approval-turnaround.mjs` measures the time from timesheet submission to manager approval by manager and week, flags approvals that arrive after the export cut-off with the hours they affect, and writes a file per manager to share before each export date.
+
+```
+node tools/analyst/approval-turnaround.mjs \
+  --timesheets tools/analyst/samples/approval-turnaround/timesheets.csv \
+  --cut-offs tools/analyst/samples/approval-turnaround/cut-offs.csv \
+  --as-of "2026-09-26 09:00" --out-dir out
+```
+
+Writes `approval-turnaround-weeks.csv`, `approval-timesheets.csv`, `approval-manager-exports.csv` and `share/manager-<id>.csv`. `--as-of` is optional: without it a timesheet still waiting is `PENDING`, never `PENDING_PAST_CUT_OFF`. `--export-id` limits the manager files to one export. Standings: `ON_TIME`, `LATE`, `PENDING`, `PENDING_PAST_CUT_OFF`, `REJECTED`. The tool writes the files and sends nothing. The output for this sample run is in `samples/approval-turnaround/expected/`, and `approval-turnaround-definitions.md` states what is counted and what is not.
