@@ -173,7 +173,7 @@ describe('holidays', () => {
     gs: {
       getUserID: () => 'unit-test-user',
       getProperty: (name, fallback) =>
-        name === 'x_shiftpay.holiday_schedule' ? 'sched-1' : fallback,
+        name === 'x_1995110_shift_0.holiday_schedule' ? 'sched-1' : fallback,
     },
     GlideRecord: function (table) {
       assert.equal(table, 'cmn_schedule_span');

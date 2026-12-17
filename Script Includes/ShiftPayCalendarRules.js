@@ -61,7 +61,7 @@ ShiftPayCalendarRules.prototype = {
     config = config || {};
     this.userId          = config.userId          || gs.getUserID();
     this.catalogTable    = config.catalogTable    || 'x_1995110_shift_0_shift_type';
-    this.holidayProperty = config.holidayProperty || 'x_shiftpay.holiday_schedule';
+    this.holidayProperty = config.holidayProperty || 'x_1995110_shift_0.holiday_schedule';
 
     // Matches the enable_co_entitlement widget option. When off, the
     // consumes_co row stops being special-cased and is allowed purely on its own

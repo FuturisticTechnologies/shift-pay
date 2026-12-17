@@ -633,7 +633,7 @@ Weekend/holiday detection reads a `cmn_schedule` (via `cmn_schedule_span`) whose
 
 | Property | Value |
 |----------|-------|
-| `x_shiftpay.holiday_schedule` | sys_id of your `cmn_schedule` record |
+| `x_1995110_shift_0.holiday_schedule` | sys_id of your `cmn_schedule` record |
 
 > ⚠ **This property does not currently exist on the instance**, so no date is ever classified
 > as a holiday and nothing warns. See [TC-SP-030](#known-defects--open-findings).
@@ -745,7 +745,7 @@ Recorded in [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md), 
 |---|---|---|
 | **TC-SP-004** | P1 | **Fixed in source by SP-164; open on the instance until the calendar widget is redeployed.** Every server-side refusal in the calendar used to be invisible and the client repainted as if the write succeeded. The server now sets `data.error` on every refusal path (keeping `gs.addErrorMessage()`), and the client shows it in `c.saveError` / `c.bulkError` / `c.copyError` / `c.submitError` instead of repainting. The case is now expected to pass. |
 | **TC-SP-005** | P2 | `L` and `Not Eligible` carry `allow_weekend_holiday = true`, so a Saturday offers six shifts where the business rules allow four. A data fix — untick the flag on those two catalogue rows. |
-| **TC-SP-030** | — | `x_shiftpay.holiday_schedule` does not exist — no `x_shiftpay.*` property does — so `holidays()` returns `{}`, no date is ever a holiday, and nothing warns. Not automated: it produces no screenshot. |
+| **TC-SP-030** | — | `x_1995110_shift_0.holiday_schedule` does not exist — no `x_shiftpay.*` property does — so `holidays()` returns `{}`, no date is ever a holiday, and nothing warns. Not automated: it produces no screenshot. |
 | **TC-SP-031** | — | The employee calendar's five default option table names name no table. It runs only on its `sp_instance` overrides. Not automated, for the same reason. Fixed in source by SP-61, with the Landing Page's two; open on the instance until the widgets are redeployed. |
 | **TC-SP-009** | P2 | **Fixed in source by SP-57; SP-177 reconciled the pack.** The `.shift-mgr__stat--lead` tile was bound to `c.data.counts.all` instead of `c.data.counts.submitted`. It now reads `submitted`, the status filter shows the same counts, and `testing/unit/manager-stat-tiles.test.mjs` pins the bindings. Open on the instance until the Manager Approval widget is redeployed. |
 
@@ -759,3 +759,51 @@ Recorded in [`testing/TEST-CASES-SHIFTPAY.md`](testing/TEST-CASES-SHIFTPAY.md), 
 - When adding a widget option that names a table, mirror the default in `option-schema.json` **and** the `options.x || 'default'` fallback at the top of the server script.
 - New columns on this app's custom tables are created **without** the `u_` prefix.
 - Never fork the Script Includes. Two copies of payroll or entitlement maths will drift.
+
+# Scope and certification checks 
+
+ShiftPay has to be upgrade-safe, pass store certification, and stay inside its own
+scope. The repo checks what it can; the instance checks the rest.
+
+## What the repo checks (every PR and every push to main)
+
+`node tools/scope/check-scope.mjs` fails the build if:
+
+- Code queries a table that isn't in the app scope (`x_1995110_shift_0_*`) and isn't in `cross-scope-allowlist.json`.
+- An allowlist entry has no real justification (20+ characters).
+- An allowlist entry is no longer used by any code.
+
+Scope of the check: `Script Includes/` and each UI widget's `widget.server-script.js`.
+One-time scripts in `One Time Scripts/` are excluded on purpose. They run once in
+Global and are retired, not deployed.
+
+Run it locally before you push:
+
+```bash
+node tools/scope/check-scope.mjs
+```
+
+## What you check on the instance (before each release)
+
+These need the instance, so the repo can't run them.
+
+1. **Scope.** In Studio or the Application Navigator, confirm every ShiftPay record
+   belongs to the scope `x_1995110_shift_0`. Records in another scope are a defect
+   unless they're on the allowlist.
+2. **Global changes.** Confirm ShiftPay changed nothing in Global or other scopes.
+   The reattribution scripts in `One Time Scripts/` are the only exception, and they
+   are run once and recorded.
+3. **Cross-scope access.** Under Cross-scope access, check that each entry matches
+   `cross-scope-allowlist.json`. Any extra entry needs a justification added to the
+   allowlist first.
+4. **AppCheck / Certification Self-Test.** Run it from the instance and save the
+   report with the release notes. The exact menu path depends on your instance's
+   version, so confirm it with your instance admin.
+
+## Adding a cross-scope table
+
+1. Add an entry to `cross-scope-allowlist.json` with `table`, `used_by`, `access`
+   (read or write), and a `justification` that says why ShiftPay needs it.
+2. Keep access to read where you can. A write to a platform table needs a stronger
+   justification and a reviewer.
+3. Run `node tools/scope/check-scope.mjs` and confirm it passes.
